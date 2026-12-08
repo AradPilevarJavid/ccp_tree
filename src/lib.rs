@@ -37,6 +37,7 @@ pub use render::{
     render_raw_with_options, render_structure, render_structure_with_cache,
     render_structure_with_options, render_structure_with_options_and_tokens,
     render_tree_definition, render_tree_definition_with_cache, render_tree_definition_with_options,
+    render_xml, render_xml_with_cache, render_xml_with_options, render_xml_with_options_and_tokens,
 };
 pub use scaffold::{create_tree, GenerateEvent, GenerateOptions};
 pub use secret::{scan_snapshot_for_secrets, scan_snapshot_for_secrets_with_cache, SecretFinding};

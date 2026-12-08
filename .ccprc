@@ -17,6 +17,7 @@
 # structure = false
 # reverse = false
 # raw = false
+# xml = false
 # dry_run = false
 # verbose = false
 # quiet = false

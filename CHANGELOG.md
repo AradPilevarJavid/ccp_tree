@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- XML output format via `--xml` (or `xml = true` in `.ccprc`), emitting the project
+  tree, statistics, Git metadata, and file contents as a structured XML document.
+
 ## [1.2.0] - 2026-10-13
 
 ### Added

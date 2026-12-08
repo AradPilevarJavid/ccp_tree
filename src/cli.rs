@@ -90,6 +90,10 @@ pub struct Cli {
     #[arg(long)]
     pub raw: bool,
 
+    /// Output a structured XML snapshot instead of Markdown
+    #[arg(long, conflicts_with_all = ["raw", "reverse", "structure"])]
+    pub xml: bool,
+
     /// Preview filesystem operations or scan output only
     #[arg(long)]
     pub dry_run: bool,

@@ -29,6 +29,7 @@ pub struct Config {
     pub structure: Option<bool>,
     pub reverse: Option<bool>,
     pub raw: Option<bool>,
+    pub xml: Option<bool>,
     pub dry_run: Option<bool>,
     pub verbose: Option<bool>,
     pub quiet: Option<bool>,
@@ -227,7 +228,7 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
         &mut cli.no_content,
         config.no_content,
     );
-    let output_mode_on_cli = ["structure", "reverse", "raw"]
+    let output_mode_on_cli = ["structure", "reverse", "raw", "xml"]
         .iter()
         .any(|id| is_command_line(matches, id));
     if !output_mode_on_cli {
@@ -239,6 +240,9 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
         }
         if let Some(raw) = config.raw {
             cli.raw = raw;
+        }
+        if let Some(xml) = config.xml {
+            cli.xml = xml;
         }
     }
     set_if_not_cli(matches, "dry_run", &mut cli.dry_run, config.dry_run);
@@ -261,6 +265,9 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
     validate_content_options(cli.head, cli.tail, cli.from_end, cli.max_chars)?;
     if cli.raw && cli.structure {
         anyhow::bail!("Config enables both 'raw' and 'structure'; choose only one output mode");
+    }
+    if cli.xml && (cli.raw || cli.reverse || cli.structure) {
+        anyhow::bail!("Config enables 'xml' alongside another output mode; choose only one");
     }
     Ok(())
 }
@@ -359,10 +366,12 @@ impl Config {
         if higher_priority.structure.is_some()
             || higher_priority.reverse.is_some()
             || higher_priority.raw.is_some()
+            || higher_priority.xml.is_some()
         {
             self.structure = None;
             self.reverse = None;
             self.raw = None;
+            self.xml = None;
         }
 
         macro_rules! merge_fields {
@@ -389,6 +398,7 @@ impl Config {
             structure,
             reverse,
             raw,
+            xml,
             dry_run,
             verbose,
             quiet,
@@ -541,6 +551,23 @@ mod tests {
         apply_config(&mut cli, &matches, &config).expect("config should apply");
 
         assert!(!cli.clipboard);
+    }
+
+    #[test]
+    fn configured_xml_mode_applies_unless_another_output_mode_is_on_the_cli() {
+        let config = Config {
+            xml: Some(true),
+            ..Config::default()
+        };
+
+        let (mut cli, matches) = parse(&["ccp"]);
+        apply_config(&mut cli, &matches, &config).expect("xml config should apply");
+        assert!(cli.xml);
+
+        let (mut cli, matches) = parse(&["ccp", "--raw"]);
+        apply_config(&mut cli, &matches, &config).expect("config should apply");
+        assert!(!cli.xml);
+        assert!(cli.raw);
     }
 
     #[test]

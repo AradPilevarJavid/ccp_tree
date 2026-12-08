@@ -6,7 +6,7 @@ use ccp_tree::{
     cli::{Cli, Command, GenerateCommand, LauncherCommand, ReverseCommand, TemplatesCommand},
     create_launcher, create_tree, estimate_tokens, fmt_colored_tree, list_templates, load_template,
     nodes_to_entries, parse_tree_definition, render_markdown_with_cache, render_raw_with_cache,
-    render_structure_with_cache, render_tree_definition_with_cache,
+    render_structure_with_cache, render_tree_definition_with_cache, render_xml_with_cache,
     scan_snapshot_for_secrets_with_cache, snapshot, ContentOptions, FileInspectionCache,
     GenerateOptions, SecretFinding, Snapshot, WalkOptions,
 };
@@ -165,6 +165,14 @@ fn run_copy(cli: Cli) -> Result<()> {
     }
     let output = if cli.raw {
         render_raw_with_cache(&scan, cli.max_size, &content_options, &mut cache)
+    } else if cli.xml {
+        render_xml_with_cache(
+            &scan,
+            cli.max_size,
+            &content_options,
+            cli.tokens,
+            &mut cache,
+        )
     } else if cli.reverse {
         render_tree_definition_with_cache(
             &scan,
@@ -206,6 +214,12 @@ fn run_copy(cli: Cli) -> Result<()> {
                 } else {
                     "Raw project snapshot copied to clipboard."
                 }
+            } else if cli.xml {
+                if cli.all {
+                    "XML snapshot (all files) copied to clipboard."
+                } else {
+                    "XML snapshot copied to clipboard."
+                }
             } else if cli.reverse {
                 if cli.all {
                     "Tree definition (all files) copied to clipboard."
@@ -242,6 +256,11 @@ fn run_copy(cli: Cli) -> Result<()> {
 fn validate_copy_options(cli: &Cli) -> Result<()> {
     if cli.raw && cli.structure {
         anyhow::bail!("Options --raw and -s (structure with statistics) cannot be used together.");
+    }
+    if cli.xml && (cli.raw || cli.reverse || cli.structure) {
+        anyhow::bail!(
+            "Option --xml cannot be combined with --raw, --reverse, or -s (structure with statistics)."
+        );
     }
 
     Ok(())
@@ -413,6 +432,20 @@ fn write_output(output_path: Option<PathBuf>, output: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn xml_output_mode_parses() {
+        let cli = Cli::try_parse_from(["ccp", "--xml"]).expect("--xml should parse");
+
+        assert!(cli.xml);
+    }
+
+    #[test]
+    fn xml_output_mode_conflicts_with_other_output_modes() {
+        assert!(Cli::try_parse_from(["ccp", "--xml", "--raw"]).is_err());
+        assert!(Cli::try_parse_from(["ccp", "--xml", "--reverse"]).is_err());
+        assert!(Cli::try_parse_from(["ccp", "--xml", "-s"]).is_err());
+    }
 
     #[test]
     fn raw_and_structure_together_error() {

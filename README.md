@@ -25,6 +25,7 @@ It’s built for quick pasting into chat windows, code reviews, bug reports, and
 ## Features ✨
 
 - 📄 **Markdown output** – full project tree + every file inside fenced code blocks.
+- 🧾 **XML output** (`--xml`) – the same snapshot as a structured, machine-readable XML document.
 - 🌲 **Tree‑only mode** (`--structure`) – just the directory hierarchy and structure.
 - 🔁 **Reverse mode** – emit a `.tree` definition that can later be rebuilt.
 - 🛠️ **Generate / Create** – turn a `.tree` definition (file, inline, or template) into real files.
@@ -215,7 +216,7 @@ array instead of being appended.
 
 Most reusable flags can be configured, including `include_hidden`, `no_ignore`,
 `all`, `file_type`, `head`, `tail`, `from_end`, `no_content`, `structure`,
-`reverse`, `raw`, `dry_run`, `verbose`, `quiet`, `security_scan`, and `force`.
+`reverse`, `raw`, `xml`, `dry_run`, `verbose`, `quiet`, `security_scan`, and `force`.
 
 If `clipboard = true`, use `--no-clipboard` for a single command that should
 print or write normally instead.
@@ -233,6 +234,7 @@ Work from any directory; by default `ccp` scans the current folder.
 ccp                    # full Markdown snapshot → stdout
 ccp > snapshot.md      # save to file
 ccp -o output.md       # write directly to a file
+ccp --xml              # structured XML snapshot → stdout
 ccp -s                 # only the folder tree, no contents
 ccp --reverse          # output a .tree definition
 ```
@@ -264,6 +266,7 @@ ccp reverse /path/to/project --file-type rs  # Rust-only .tree definition
 ccp /path/to/project -s --file-type rs  # only Rust files and their parent directories
 ccp path/to/notebook.ipynb   # snapshot one notebook directly
 ccp --raw                    # raw file contents only
+ccp --xml                    # structured XML snapshot
 ccp --reverse                # .tree definition
 ccp --reverse --no-content   # .tree definition without file contents
 ```
@@ -392,6 +395,42 @@ This definition can be saved as a `.tree` file and reused with `ccp generate`.
 
 ---
 
+## XML Output 🧾
+
+`ccp --xml` emits the same snapshot as an XML document that is easy to parse
+with standard tooling:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="my-project">
+  <statistics files="2" directories="1" lines="12" size="345"/>
+  <git branch="main" commit="0123456789abcdef" remote="git@example.com:owner/repo.git"/>
+  <tree>
+    <file name="README.md"/>
+    <directory name="src">
+      <file name="main.rs"/>
+    </directory>
+  </tree>
+  <files>
+    <file path="README.md"><content># My Project
+</content></file>
+    <file path="src/main.rs"><content>fn main() {}
+</content></file>
+  </files>
+</project>
+```
+
+- `statistics` reports file, directory, line, and byte counts; a `tokens`
+  attribute is added when `-t` / `--tokens` is used.
+- `git` appears only inside a Git repository and lists the metadata that exists.
+- File contents are XML-escaped but otherwise preserved verbatim inside
+  `<content>`; control characters that XML cannot represent are replaced.
+- Binary or oversized files become `<file ... binary="true" .../>` or
+  `<file ... too-large="true" .../>` with MIME type, detection method, size,
+  and detected extension instead of content.
+
+---
+
 ## Options ⚙️
 
 ### Global / `ccp` (snapshot) & `ccp reverse` options
@@ -410,6 +449,7 @@ This definition can be saved as a `.tree` file and reused with `ccp generate`.
 | `--raw`                     | Output raw file contents only; cannot be combined with `-s`. |
 | `-r`                        | Apply character limits from the end of each file. |
 | `--reverse`                 | Output in `.tree` definition format. |
+| `--xml`                     | Output a structured XML snapshot; cannot be combined with `--raw`, `--reverse`, or `-s`. |
 | `--no-content`              | Omit file contents in `.tree` output. |
 | `--security-scan`           | Analyze exported file contents for potential credentials. |
 | `--dry-run`                 | Preview the tree (colored) without writing. |
@@ -593,11 +633,11 @@ You can also create a `.mktreeignore` file in your project root to add custom ig
 some of these are already partly done.
 - [x] Implement a button(possibly as a file) that if clicked would function like `ccp -c`.
 - [ ] make updating easy. when i run the project it must auto-update(I'm still not sure about this one) 
-- [ ] Support XML output format
+- [x] Support XML output format
 - [ ] make MCP server + make a Claude/AI “Skill” package.
 - [ ] Support scanning remote Git repositories without cloning manually -> I'm not fully sure if this is a great idea but I might end up making it:)
 - [ ] Add Git metadata (branch, commit hash, remote URL) to snapshots
-- [ ] Support multiple output formats (`markdown`, `xml`, `json`, `raw`) -> ccp already supports markdown and raw
+- [ ] Support multiple output formats (`markdown`, `xml`, `json`, `raw`) -> ccp already supports markdown, xml, and raw
 - [ ] Handle files that are too large (more than 1048576 bytes)
 - [ ] Better binary‑file detection and handeling (checksums)
 - [ ] make the --help short and let the manual remain long.
