@@ -30,6 +30,7 @@ pub struct Config {
     pub reverse: Option<bool>,
     pub raw: Option<bool>,
     pub xml: Option<bool>,
+    pub json: Option<bool>,
     pub dry_run: Option<bool>,
     pub verbose: Option<bool>,
     pub quiet: Option<bool>,
@@ -228,7 +229,7 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
         &mut cli.no_content,
         config.no_content,
     );
-    let output_mode_on_cli = ["structure", "reverse", "raw", "xml"]
+    let output_mode_on_cli = ["structure", "reverse", "raw", "xml", "json"]
         .iter()
         .any(|id| is_command_line(matches, id));
     if !output_mode_on_cli {
@@ -243,6 +244,9 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
         }
         if let Some(xml) = config.xml {
             cli.xml = xml;
+        }
+        if let Some(json) = config.json {
+            cli.json = json;
         }
     }
     set_if_not_cli(matches, "dry_run", &mut cli.dry_run, config.dry_run);
@@ -266,8 +270,11 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
     if cli.raw && cli.structure {
         anyhow::bail!("Config enables both 'raw' and 'structure'; choose only one output mode");
     }
-    if cli.xml && (cli.raw || cli.reverse || cli.structure) {
+    if cli.xml && (cli.raw || cli.reverse || cli.structure || cli.json) {
         anyhow::bail!("Config enables 'xml' alongside another output mode; choose only one");
+    }
+    if cli.json && (cli.raw || cli.reverse || cli.structure) {
+        anyhow::bail!("Config enables 'json' alongside another output mode; choose only one");
     }
     Ok(())
 }
@@ -367,11 +374,13 @@ impl Config {
             || higher_priority.reverse.is_some()
             || higher_priority.raw.is_some()
             || higher_priority.xml.is_some()
+            || higher_priority.json.is_some()
         {
             self.structure = None;
             self.reverse = None;
             self.raw = None;
             self.xml = None;
+            self.json = None;
         }
 
         macro_rules! merge_fields {
@@ -399,6 +408,7 @@ impl Config {
             reverse,
             raw,
             xml,
+            json,
             dry_run,
             verbose,
             quiet,
@@ -568,6 +578,24 @@ mod tests {
         apply_config(&mut cli, &matches, &config).expect("config should apply");
         assert!(!cli.xml);
         assert!(cli.raw);
+    }
+
+    #[test]
+    fn configured_json_mode_applies_unless_another_output_mode_is_on_the_cli() {
+        let config = Config {
+            json: Some(true),
+            ..Config::default()
+        };
+
+        let (mut cli, matches) = parse(&["ccp"]);
+        apply_config(&mut cli, &matches, &config).expect("json config should apply");
+        assert!(cli.json);
+        assert!(!cli.xml);
+
+        let (mut cli, matches) = parse(&["ccp", "--xml"]);
+        apply_config(&mut cli, &matches, &config).expect("config should apply");
+        assert!(!cli.json);
+        assert!(cli.xml);
     }
 
     #[test]

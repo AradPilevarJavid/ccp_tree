@@ -18,6 +18,7 @@
 # reverse = false
 # raw = false
 # xml = false
+# json = false
 # dry_run = false
 # verbose = false
 # quiet = false

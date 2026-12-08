@@ -32,9 +32,10 @@ pub use git::{detect_git_metadata, GitMetadata};
 pub use launcher::{create_launcher, LAUNCHER_FILE_NAME};
 pub use parser::{nodes_to_entries, parse_tree_definition, TreeNode};
 pub use render::{
-    fmt_colored_tree, render_markdown, render_markdown_with_cache, render_markdown_with_options,
-    render_markdown_with_options_and_tokens, render_raw, render_raw_with_cache,
-    render_raw_with_options, render_structure, render_structure_with_cache,
+    fmt_colored_tree, render_json, render_json_with_cache, render_json_with_options,
+    render_json_with_options_and_tokens, render_markdown, render_markdown_with_cache,
+    render_markdown_with_options, render_markdown_with_options_and_tokens, render_raw,
+    render_raw_with_cache, render_raw_with_options, render_structure, render_structure_with_cache,
     render_structure_with_options, render_structure_with_options_and_tokens,
     render_tree_definition, render_tree_definition_with_cache, render_tree_definition_with_options,
     render_xml, render_xml_with_cache, render_xml_with_options, render_xml_with_options_and_tokens,

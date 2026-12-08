@@ -26,6 +26,7 @@ It’s built for quick pasting into chat windows, code reviews, bug reports, and
 
 - 📄 **Markdown output** – full project tree + every file inside fenced code blocks.
 - 🧾 **XML output** (`--xml`) – the same snapshot as a structured, machine-readable XML document.
+- 🗂️ **JSON output** (`--json`) – the same snapshot as a JSON document for programmatic use.
 - 🌲 **Tree‑only mode** (`--structure`) – just the directory hierarchy and structure.
 - 🔁 **Reverse mode** – emit a `.tree` definition that can later be rebuilt.
 - 🛠️ **Generate / Create** – turn a `.tree` definition (file, inline, or template) into real files.
@@ -235,6 +236,7 @@ ccp                    # full Markdown snapshot → stdout
 ccp > snapshot.md      # save to file
 ccp -o output.md       # write directly to a file
 ccp --xml              # structured XML snapshot → stdout
+ccp --json             # structured JSON snapshot → stdout
 ccp -s                 # only the folder tree, no contents
 ccp --reverse          # output a .tree definition
 ```
@@ -267,6 +269,7 @@ ccp /path/to/project -s --file-type rs  # only Rust files and their parent direc
 ccp path/to/notebook.ipynb   # snapshot one notebook directly
 ccp --raw                    # raw file contents only
 ccp --xml                    # structured XML snapshot
+ccp --json                   # structured JSON snapshot
 ccp --reverse                # .tree definition
 ccp --reverse --no-content   # .tree definition without file contents
 ```
@@ -431,6 +434,38 @@ with standard tooling:
 
 ---
 
+## JSON Output 🗂️
+
+`ccp --json` emits the same snapshot as a JSON document, which is convenient
+for scripts, dashboards, and other tools that already speak JSON:
+
+```json
+{
+  "project": "my-project",
+  "statistics": { "files": 2, "directories": 1, "lines": 12, "size": 345 },
+  "git": { "branch": "main", "commit": "0123456789abcdef", "remote": "git@example.com:owner/repo.git" },
+  "tree": [
+    { "name": "README.md", "type": "file" },
+    { "name": "src", "type": "directory", "children": [{ "name": "main.rs", "type": "file" }] }
+  ],
+  "files": [
+    { "path": "README.md", "content": "# My Project\n" },
+    { "path": "src/main.rs", "content": "fn main() {}\n" }
+  ]
+}
+```
+
+- `statistics` reports file, directory, line, and byte counts; a `tokens` field
+  is added when `-t` / `--tokens` is used.
+- `git` appears only inside a Git repository and lists the metadata that exists.
+- File contents are preserved verbatim as JSON strings, so newlines and quotes
+  are escaped by the encoder rather than by `ccp`.
+- Binary or oversized files become
+  `{ "path": …, "binary": true, "mime": …, "detected-by": …, "size": … }` or
+  `{ "path": …, "too-large": true, …, "limit": … }` instead of carrying content.
+
+---
+
 ## Options ⚙️
 
 ### Global / `ccp` (snapshot) & `ccp reverse` options
@@ -449,7 +484,8 @@ with standard tooling:
 | `--raw`                     | Output raw file contents only; cannot be combined with `-s`. |
 | `-r`                        | Apply character limits from the end of each file. |
 | `--reverse`                 | Output in `.tree` definition format. |
-| `--xml`                     | Output a structured XML snapshot; cannot be combined with `--raw`, `--reverse`, or `-s`. |
+| `--xml`                     | Output a structured XML snapshot; cannot be combined with `--raw`, `--reverse`, `-s`, or `--json`. |
+| `--json`                    | Output a structured JSON snapshot; cannot be combined with `--raw`, `--reverse`, `-s`, or `--xml`. |
 | `--no-content`              | Omit file contents in `.tree` output. |
 | `--security-scan`           | Analyze exported file contents for potential credentials. |
 | `--dry-run`                 | Preview the tree (colored) without writing. |
@@ -636,9 +672,9 @@ some of these are already partly done.
 - [x] Support XML output format
 - [ ] make MCP server + make a Claude/AI “Skill” package.
 - [ ] Support scanning remote Git repositories without cloning manually -> I'm not fully sure if this is a great idea but I might end up making it:)
-- [ ] Add Git metadata (branch, commit hash, remote URL) to snapshots
-- [ ] Support multiple output formats (`markdown`, `xml`, `json`, `raw`) -> ccp already supports markdown, xml, and raw
-- [ ] Handle files that are too large (more than 1048576 bytes)
+- [x] Add Git metadata (branch, commit hash, remote URL) to snapshots
+- [x] Support multiple output formats (`markdown`, `xml`, `json`, `raw`) -> ccp supports markdown, xml, json, and raw
+- [x] Handle files that are too large (more than 1048576 bytes)
 - [ ] Better binary‑file detection and handeling (checksums)
 - [ ] make the --help short and let the manual remain long.
   * [ ] Add graph traversal engine for finding paths and relationships between project components.

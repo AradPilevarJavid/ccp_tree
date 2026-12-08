@@ -5,6 +5,8 @@
 ### Added
 - XML output format via `--xml` (or `xml = true` in `.ccprc`), emitting the project
   tree, statistics, Git metadata, and file contents as a structured XML document.
+- JSON output format via `--json` (or `json = true` in `.ccprc`), emitting the same
+  snapshot as a JSON document for programmatic consumption.
 
 ## [1.2.0] - 2026-10-13
 
