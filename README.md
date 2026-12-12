@@ -475,7 +475,7 @@ for scripts, dashboards, and other tools that already speak JSON:
 |-----------------------------|-------------|
 | `--include-hidden`          | Include dot‑files and dot‑folders. |
 | `--no-ignore`               | Ignore `.gitignore` and `.ignore` files. |
-| `-a`, `--all`               | Include default‑excluded directories (target, node_modules, …). |
+| `-a`, `--all`               | Include default‑excluded directories (target, node_modules, skills, …). |
 | `-e`, `--exclude <PAT>`     | Exclude additional glob patterns (repeatable). |
 | `--file-type <EXTENSION>`   | Include only files with this final extension (for example `rs` or `.rs`). |
 | `--max-size <BYTES>`        | Skip files larger than this size (default: 1 MB). |
