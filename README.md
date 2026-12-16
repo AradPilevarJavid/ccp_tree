@@ -956,7 +956,7 @@ The goal is to let a developer ask a natural-language question about a repositor
 | 2 | Tree-sitter parsing and symbol-aware chunks | [x] Accepted |
 | 3 | SQLite persistence and full-text index foundation | [x] Accepted |
 | 4 | Lexical search with BM25 | [x] Accepted |
-| 5 | Local semantic search with embeddings | [x] Verified |
+| 5 | Local semantic search with embeddings | [x] Accepted |
 | 6 | Hybrid retrieval, ranking, and evaluation | [ ] Not started |
 | 7 | Optional LLM provider integration | [ ] Not started |
 | 8 | Hardening, documentation, and release readiness | [ ] Not started |
