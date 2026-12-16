@@ -955,7 +955,7 @@ The goal is to let a developer ask a natural-language question about a repositor
 | 1 | Repository scanning and file inventory | [x] Accepted |
 | 2 | Tree-sitter parsing and symbol-aware chunks | [x] Accepted |
 | 3 | SQLite persistence and full-text index foundation | [x] Accepted |
-| 4 | Lexical search with BM25 | [ ] Not started |
+| 4 | Lexical search with BM25 | [x] Verified |
 | 5 | Local semantic search with embeddings | [ ] Not started |
 | 6 | Hybrid retrieval, ranking, and evaluation | [ ] Not started |
 | 7 | Optional LLM provider integration | [ ] Not started |
@@ -1102,23 +1102,23 @@ The normal `ccp search` command must not call an LLM. `ccp explain` is an explic
 
 **Implementation tasks**
 
-- [ ] Implement lexical retrieval over indexed code chunks using SQLite FTS5 ranking/BM25.
-- [ ] Process query input safely and handle punctuation, identifiers, quoted phrases, and common code-search terms without constructing unsafe SQL.
-- [ ] Support result limits and repository-relative path filters.
-- [ ] Return a structured search result containing path, symbol metadata, source line range, snippet, and lexical rank/score.
-- [ ] Deduplicate overlapping or repeated results where appropriate without hiding distinct useful symbols.
-- [ ] Add the initial `ccp search <QUERY>` CLI command and readable terminal output.
-- [ ] Make ranking and result ordering deterministic when scores tie.
-- [ ] Keep retrieval logic in the library layer, independent of terminal formatting.
+- [x] Implement lexical retrieval over indexed code chunks using SQLite FTS5 ranking/BM25.
+- [x] Process query input safely and handle punctuation, identifiers, quoted phrases, and common code-search terms without constructing unsafe SQL.
+- [x] Support result limits and repository-relative path filters.
+- [x] Return a structured search result containing path, symbol metadata, source line range, snippet, and lexical rank/score.
+- [x] Deduplicate overlapping or repeated results where appropriate without hiding distinct useful symbols.
+- [x] Add the initial `ccp search <QUERY>` CLI command and readable terminal output.
+- [x] Make ranking and result ordering deterministic when scores tie.
+- [x] Keep retrieval logic in the library layer, independent of terminal formatting.
 
 **Acceptance criteria**
 
-- [ ] Tests cover exact identifiers, partial terms, phrases, common words, punctuation, and queries with no matches.
-- [ ] Tests verify path filters, result limits, stable ordering, and accurate file/line references.
-- [ ] Search results include enough context to identify why a candidate matched.
-- [ ] The command works without embeddings, network access, an LLM, or an API key.
-- [ ] A small set of manually reviewed code-search queries has expected relevant results.
-- [ ] Existing ccp commands continue to pass their tests.
+- [x] Tests cover exact identifiers, partial terms, phrases, common words, punctuation, and queries with no matches.
+- [x] Tests verify path filters, result limits, stable ordering, and accurate file/line references.
+- [x] Search results include enough context to identify why a candidate matched.
+- [x] The command works without embeddings, network access, an LLM, or an API key.
+- [x] A small set of manually reviewed code-search queries has expected relevant results.
+- [x] Existing ccp commands continue to pass their tests.
 
 **Deliverable:** a working keyword-based `ccp search` implementation.
 
