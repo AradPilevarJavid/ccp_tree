@@ -91,7 +91,14 @@ impl IndexLocation {
         self.check_location()?;
         let flags = if writable {
             let directory = self.database.parent().expect("index path has a parent");
-            fs::create_dir_all(directory).with_context(|| {
+            let mut builder = fs::DirBuilder::new();
+            builder.recursive(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            builder.create(directory).with_context(|| {
                 format!(
                     "Cannot create index directory {}; choose a writable --index-dir",
                     directory.display()
@@ -114,18 +121,24 @@ impl IndexLocation {
             )
         })?;
         connection.busy_timeout(Duration::from_secs(2))?;
-        connection.pragma_update(None, "foreign_keys", "ON")?;
-        let enabled: bool =
-            connection.pragma_query_value(None, "foreign_keys", |row| row.get(0))?;
-        ensure!(enabled, "SQLite foreign key enforcement is unavailable");
         connection
-            .execute_batch(
-                "CREATE VIRTUAL TABLE temp.ccp_fts_probe USING fts5(content);
-             DROP TABLE temp.ccp_fts_probe;",
-            )
+            .pragma_update(None, "foreign_keys", "ON")
             .context(
-                "SQLite FTS5 is unavailable; install a ccp build with bundled SQLite and FTS5",
-            )?;
+            "Cannot configure SQLite index; if corrupt, preserve it and choose a fresh --index-dir",
+        )?;
+        let enabled: bool = connection
+            .pragma_query_value(None, "foreign_keys", |row| row.get(0))
+            .context("Cannot verify SQLite settings; if corrupt, preserve the index and choose a fresh --index-dir")?;
+        ensure!(enabled, "SQLite foreign key enforcement is unavailable");
+        let fts: bool = connection.query_row(
+            "SELECT sqlite_compileoption_used('ENABLE_FTS5')",
+            [],
+            |row| row.get(0),
+        ).context("Cannot verify SQLite FTS5; if corrupt, preserve the index and choose a fresh --index-dir")?;
+        ensure!(
+            fts,
+            "SQLite FTS5 is unavailable; install a ccp build with bundled SQLite and FTS5"
+        );
         Ok(connection)
     }
 
