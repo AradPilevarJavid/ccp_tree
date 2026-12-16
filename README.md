@@ -952,8 +952,8 @@ The goal is to let a developer ask a natural-language question about a repositor
 
 | Milestone | Scope | Status |
 |---|---|---|
-| 1 | Repository scanning and file inventory | [ ] Not started |
-| 2 | Tree-sitter parsing and symbol-aware chunks | [ ] Not started |
+| 1 | Repository scanning and file inventory | [x] Accepted |
+| 2 | Tree-sitter parsing and symbol-aware chunks | [x] Accepted |
 | 3 | SQLite persistence and full-text index foundation | [ ] Not started |
 | 4 | Lexical search with BM25 | [ ] Not started |
 | 5 | Local semantic search with embeddings | [ ] Not started |
@@ -1022,22 +1022,22 @@ The normal `ccp search` command must not call an LLM. `ccp explain` is an explic
 
 **Implementation tasks**
 
-- [ ] Inspect and reuse the current `ignore`-based traversal and relevant snapshot/filtering code. Avoid duplicating ignore semantics.
-- [ ] Define a search-specific file record containing at least the repository-relative path, file size, content hash, and enough metadata to identify the file type.
-- [ ] Respect `.gitignore`, `.ignore`, the project's existing default exclusions, and user-specified exclusions. Define and document how hidden files and explicit include/exclude options behave.
-- [ ] Exclude binary files, unsupported file types, and files over a configurable size limit from code parsing. Do not read an entire large repository into memory.
-- [ ] Avoid following symbolic links by default and prevent paths from escaping the selected repository root.
-- [ ] Detect additions, modifications, and deletions so later milestones can update the index incrementally.
-- [ ] Keep scanner output independent of CLI formatting so it can be reused by tests and the library API.
+- [x] Inspect and reuse the current `ignore`-based traversal and relevant snapshot/filtering code. Avoid duplicating ignore semantics.
+- [x] Define a search-specific file record containing at least the repository-relative path, file size, content hash, and enough metadata to identify the file type.
+- [x] Respect `.gitignore`, `.ignore`, the project's existing default exclusions, and user-specified exclusions. Define and document how hidden files and explicit include/exclude options behave.
+- [x] Exclude binary files, unsupported file types, and files over a configurable size limit from code parsing. Do not read an entire large repository into memory.
+- [x] Avoid following symbolic links by default and prevent paths from escaping the selected repository root.
+- [x] Detect additions, modifications, and deletions so later milestones can update the index incrementally.
+- [x] Keep scanner output independent of CLI formatting so it can be reused by tests and the library API.
 
 **Acceptance criteria**
 
-- [ ] Tests demonstrate correct handling of nested directories, `.gitignore`, `.ignore`, default exclusions, custom exclusions, hidden files, binary files, oversized files, and unreadable paths.
-- [ ] Tests demonstrate stable repository-relative paths and content hashes.
-- [ ] Tests demonstrate that added, changed, and deleted files can be identified between scans.
-- [ ] Symlinks do not cause traversal outside the selected root or unexpected recursive loops.
-- [ ] Existing snapshot and scaffold commands continue to pass their tests.
-- [ ] The scanner handles large file inventories without retaining all file contents in memory.
+- [x] Tests demonstrate correct handling of nested directories, `.gitignore`, `.ignore`, default exclusions, custom exclusions, hidden files, binary files, oversized files, and unreadable paths.
+- [x] Tests demonstrate stable repository-relative paths and content hashes.
+- [x] Tests demonstrate that added, changed, and deleted files can be identified between scans.
+- [x] Symlinks do not cause traversal outside the selected root or unexpected recursive loops.
+- [x] Existing snapshot and scaffold commands continue to pass their tests.
+- [x] The scanner handles large file inventories without retaining all file contents in memory.
 
 **Deliverable:** a tested scanner/file-inventory API that later indexing stages can consume.
 
@@ -1047,24 +1047,24 @@ The normal `ccp search` command must not call an LLM. `ccp explain` is an explic
 
 **Implementation tasks**
 
-- [ ] Add Tree-sitter and compatible grammar dependencies for Rust, Python, and TypeScript/JavaScript. Verify runtime/grammar compatibility before choosing versions.
-- [ ] Parse supported files and extract useful declarations such as functions, methods, classes, structs, enums, traits, interfaces, and module-level declarations where the grammar supports them.
-- [ ] Associate documentation comments and relevant declaration context with the appropriate code chunk where practical.
-- [ ] Preserve exact source line ranges and, where useful, byte ranges. Preserve file paths and symbol names.
-- [ ] Define a stable `CodeChunk` representation with an identifier, path, optional symbol name and kind, source range, source text, and content hash.
-- [ ] Handle nested declarations without accidentally indexing the same source range multiple times unless the overlap is intentional and documented.
-- [ ] Define a fallback strategy for unsupported languages and parser errors. Do not silently discard useful source code or pretend a failed parse succeeded.
-- [ ] Split exceptionally large declarations using bounded, deterministic sub-chunks while retaining their parent symbol and source locations. Do not make arbitrary fixed-size windows the primary chunking strategy.
-- [ ] Document that Tree-sitter extracts syntax and does not by itself resolve types, imports, dynamic calls, or complete cross-file semantics.
+- [x] Add Tree-sitter and compatible grammar dependencies for Rust, Python, and TypeScript/JavaScript. Verify runtime/grammar compatibility before choosing versions.
+- [x] Parse supported files and extract useful declarations such as functions, methods, classes, structs, enums, traits, interfaces, and module-level declarations where the grammar supports them.
+- [x] Associate documentation comments and relevant declaration context with the appropriate code chunk where practical.
+- [x] Preserve exact source line ranges and, where useful, byte ranges. Preserve file paths and symbol names.
+- [x] Define a stable `CodeChunk` representation with an identifier, path, optional symbol name and kind, source range, source text, and content hash.
+- [x] Handle nested declarations without accidentally indexing the same source range multiple times unless the overlap is intentional and documented.
+- [x] Define a fallback strategy for unsupported languages and parser errors. Do not silently discard useful source code or pretend a failed parse succeeded.
+- [x] Split exceptionally large declarations using bounded, deterministic sub-chunks while retaining their parent symbol and source locations. Do not make arbitrary fixed-size windows the primary chunking strategy.
+- [x] Document that Tree-sitter extracts syntax and does not by itself resolve types, imports, dynamic calls, or complete cross-file semantics.
 
 **Acceptance criteria**
 
-- [ ] Fixture-based tests cover representative Rust, Python, and TypeScript/JavaScript source files.
-- [ ] Tests verify symbol names, kinds, parent/context metadata where available, and exact line ranges.
-- [ ] Malformed or partially edited source files produce controlled parser errors or useful partial results without crashing the indexer.
-- [ ] Large declarations are split deterministically and retain source traceability.
-- [ ] Unsupported languages have an explicit, tested fallback behavior.
-- [ ] Existing ccp functionality continues to pass its tests.
+- [x] Fixture-based tests cover representative Rust, Python, and TypeScript/JavaScript source files.
+- [x] Tests verify symbol names, kinds, parent/context metadata where available, and exact line ranges.
+- [x] Malformed or partially edited source files produce controlled parser errors or useful partial results without crashing the indexer.
+- [x] Large declarations are split deterministically and retain source traceability.
+- [x] Unsupported languages have an explicit, tested fallback behavior.
+- [x] Existing ccp functionality continues to pass its tests.
 
 **Deliverable:** a deterministic parser/chunker that returns source-linked code chunks.
 
