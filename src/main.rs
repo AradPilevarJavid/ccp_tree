@@ -4,11 +4,12 @@ use ccp_tree::update;
 use ccp_tree::{
     apply_config,
     cli::{Cli, Command, GenerateCommand, LauncherCommand, ReverseCommand, TemplatesCommand},
-    create_launcher, create_tree, estimate_tokens, fmt_colored_tree, list_templates, load_template,
-    nodes_to_entries, parse_tree_definition, render_json_with_cache, render_markdown_with_cache,
-    render_raw_with_cache, render_structure_with_cache, render_tree_definition_with_cache,
-    render_xml_with_cache, scan_snapshot_for_secrets_with_cache, snapshot, ContentOptions,
-    FileInspectionCache, GenerateOptions, SecretFinding, Snapshot, WalkOptions,
+    compute_stats_with_options, create_launcher, create_tree, estimate_tokens, fmt_colored_tree,
+    list_templates, load_template, nodes_to_entries, parse_tree_definition, render_json_with_cache,
+    render_markdown_with_cache, render_raw_with_cache, render_structure_with_cache,
+    render_tree_definition_with_cache, render_xml_with_cache, scan_snapshot_for_secrets_with_cache,
+    snapshot, ContentOptions, FileInspectionCache, GenerateOptions, SecretFinding, Snapshot,
+    WalkOptions,
 };
 #[cfg(test)]
 use clap::Parser;
@@ -147,7 +148,7 @@ fn run_copy(cli: Cli) -> Result<()> {
     };
     let scan = snapshot(&cli.root, &options)?;
 
-    if cli.dry_run && !cli.tokens {
+    if cli.dry_run && !cli.tokens && !cli.lines {
         aprintln!("{}", fmt_colored_tree(&scan.tree, ""));
         return Ok(());
     }
@@ -158,6 +159,11 @@ fn run_copy(cli: Cli) -> Result<()> {
         tail: cli.tail,
         from_end: cli.from_end,
     };
+    if cli.lines {
+        let stats = compute_stats_with_options(&scan, cli.max_size, &content_options);
+        println!("{}", stats.lines);
+        return Ok(());
+    }
     let skips_content_export = cli.tokens || cli.structure || cli.reverse && cli.no_content;
     let mut cache = FileInspectionCache::new();
     if cli.security_scan && !skips_content_export {

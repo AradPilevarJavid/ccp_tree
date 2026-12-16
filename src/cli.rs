@@ -74,6 +74,10 @@ pub struct Cli {
     #[arg(short = 't', long = "tokens")]
     pub tokens: bool,
 
+    /// Output only the number of lines of code and exit
+    #[arg(short = 'l', long = "lines")]
+    pub lines: bool,
+
     /// Omit file contents from reverse .tree output
     #[arg(long)]
     pub no_content: bool,
