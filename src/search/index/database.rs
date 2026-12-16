@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 const APPLICATION_ID: u32 = 0x4343_5049;
 
 #[derive(Debug, Clone)]
@@ -153,19 +153,25 @@ impl IndexLocation {
             );
             connection.execute_batch(include_str!("schema.sql"))?;
             connection.pragma_update(None, "application_id", APPLICATION_ID)?;
-            connection.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+            connection.pragma_update(None, "user_version", 1)?;
             connection.execute(
                 "INSERT INTO repository (singleton, id, root) VALUES (1, ?1, ?2)",
                 params![self.id, self.root.as_os_str().as_encoded_bytes()],
             )?;
-        } else {
-            self.validate(connection)?;
+        }
+        if self.validate(connection)? == 1 {
+            connection
+                .execute_batch(include_str!("schema_v2.sql"))
+                .context(
+                    "Cannot migrate index from schema 1 to 2; the existing index was preserved",
+                )?;
+            connection.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
         Ok(())
     }
 
     pub(super) fn read_status(&self, connection: &Connection) -> Result<IndexStatus> {
-        self.validate(connection)?;
+        let schema_version = self.validate(connection)?;
         connection.query_row(
             "SELECT (SELECT count(*) FROM files), (SELECT count(*) FROM chunks), indexed_at
              FROM repository WHERE singleton = 1",
@@ -176,27 +182,27 @@ impl IndexLocation {
                 database: self.database.clone(),
                 file_count: row.get(0)?,
                 chunk_count: row.get(1)?,
-                schema_version: SCHEMA_VERSION,
+                schema_version,
                 last_indexed_at: row.get(2)?,
             }),
         ).context("Cannot read index metadata; preserve the database and use a fresh --index-dir if it is damaged")
     }
 
-    pub(super) fn validate(&self, connection: &Connection) -> Result<()> {
+    pub(super) fn validate(&self, connection: &Connection) -> Result<u32> {
         let (application, version) = versions(connection)?;
         ensure!(
             application == APPLICATION_ID,
             "The database is not a ccp index; preserve it and choose another --index-dir"
         );
-        ensure!(version == SCHEMA_VERSION,
-            "Incompatible index schema {version} (expected {SCHEMA_VERSION}); preserve the database and rebuild in a fresh --index-dir");
+        ensure!((1..=SCHEMA_VERSION).contains(&version),
+            "Incompatible index schema {version} (supported: 1 to {SCHEMA_VERSION}); preserve the database and rebuild in a fresh --index-dir");
         let (id, root): (String, Vec<u8>) = connection.query_row(
             "SELECT id, root FROM repository WHERE singleton = 1", [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         ).context("Cannot read index identity; preserve the database and use a fresh --index-dir if it is damaged")?;
         ensure!(id == self.id && root == self.root.as_os_str().as_encoded_bytes(),
             "The index belongs to a different repository; check the repository root and --index-dir");
-        Ok(())
+        Ok(version)
     }
 
     fn check_location(&self) -> Result<()> {
@@ -371,5 +377,75 @@ pub(super) mod tests {
         assert_eq!((hits("firstword"), hits("secondword")), (0, 1));
         connection.execute("DELETE FROM files", []).unwrap();
         assert_eq!(hits("secondword OR example OR docword"), 0);
+    }
+
+    #[test]
+    fn migrates_version_one_without_touching_existing_chunks_or_fts() {
+        use crate::search::index::SearchOptions;
+
+        let fixture = Fixture::new();
+        let location = &fixture.location;
+        let connection = location.connect(true).unwrap();
+        connection
+            .execute_batch(include_str!("schema.sql"))
+            .unwrap();
+        connection
+            .pragma_update(None, "application_id", APPLICATION_ID)
+            .unwrap();
+        connection.pragma_update(None, "user_version", 1).unwrap();
+        connection
+            .execute(
+                "INSERT INTO repository(singleton, id, root) VALUES (1, ?1, ?2)",
+                params![location.id, location.root.as_os_str().as_encoded_bytes()],
+            )
+            .unwrap();
+        connection.execute_batch(
+            "INSERT INTO files
+                 SELECT 1, id, x'746573742e7273', 'test.rs', 7, zeroblob(32), 'rs', 'rust', 'parsed' FROM repository;
+             INSERT INTO chunks
+                 VALUES (1, zeroblob(32), 1, 'test.rs', 'rust', 'function', 'oldword', 'oldword', NULL,
+                         0, 1, 1, 0, 7, 'oldword', zeroblob(32), '[]', '');",
+        ).unwrap();
+        let query = || {
+            location
+                .search_lexical("oldword", &SearchOptions::default())
+                .unwrap()
+        };
+        assert_eq!(location.status().unwrap().schema_version, 1);
+        let before = query();
+        assert_eq!(before.len(), 1);
+
+        connection
+            .execute_batch("CREATE TABLE chunk_embeddings (already_exists TEXT);")
+            .unwrap();
+        assert!(
+            format!("{:#}", location.initialize().unwrap_err()).contains("Cannot migrate index")
+        );
+        assert_eq!(location.status().unwrap().schema_version, 1);
+        assert_eq!(query(), before);
+        assert_eq!(
+            connection
+                .query_row(
+                    "SELECT count(*) FROM sqlite_schema WHERE name = 'embedding_model'",
+                    [],
+                    |row| row.get::<_, i64>(0)
+                )
+                .unwrap(),
+            0
+        );
+
+        connection
+            .execute_batch("DROP TABLE chunk_embeddings;")
+            .unwrap();
+        location.initialize().unwrap();
+        assert_eq!(location.status().unwrap().schema_version, 2);
+        assert_eq!(query(), before);
+        assert_eq!(
+            connection
+                .query_row("SELECT count(*) FROM chunk_embeddings", [], |row| row
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
     }
 }

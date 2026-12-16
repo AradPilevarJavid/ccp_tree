@@ -104,7 +104,7 @@ fn indexes_current_directory_and_reports_status_rebuild_and_changes() {
         "Repository: ",
         "Files: 1",
         "Chunks: 1",
-        "Schema version: 1",
+        "Schema version: 2",
         "Last successful indexing: ",
     ] {
         assert!(output.contains(key), "{output}");
