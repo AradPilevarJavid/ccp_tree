@@ -1,9 +1,16 @@
 use anstream::println as aprintln;
 use anyhow::{Context, Result};
+use ccp_tree::search::{
+    index::{IndexLocation, IndexOptions},
+    scanner::ScanOptions,
+};
 use ccp_tree::update;
 use ccp_tree::{
     apply_config,
-    cli::{Cli, Command, GenerateCommand, LauncherCommand, ReverseCommand, TemplatesCommand},
+    cli::{
+        Cli, Command, GenerateCommand, IndexCommand, LauncherCommand, ReverseCommand,
+        TemplatesCommand,
+    },
     compute_stats_with_options, create_launcher, create_tree, estimate_tokens, fmt_colored_tree,
     list_templates, load_template, nodes_to_entries, parse_tree_definition, render_json_with_cache,
     render_markdown_with_cache, render_raw_with_cache, render_structure_with_cache,
@@ -34,19 +41,68 @@ fn main() -> Result<()> {
     let matches = compact_help_command(Cli::command()).get_matches();
     let mut cli = Cli::from_arg_matches(&matches)?;
     validate_root_options(&cli, &matches)?;
-    let config = ccp_tree::load_default_config()?;
+    let config = match &cli.command {
+        Some(Command::Index(command)) => {
+            ccp_tree::config::load_config_for_directory(&command.root)?
+        }
+        _ => ccp_tree::load_default_config()?,
+    };
     apply_config(&mut cli, &matches, &config)?;
-    if !matches!(cli.command, Some(Command::Update)) {
+    if !matches!(cli.command, Some(Command::Update | Command::Index(_))) {
         update::notify_if_available();
     }
     match cli.command {
         Some(Command::Update) => run_update(),
+        Some(Command::Index(command)) => run_index(command),
         Some(Command::Launcher(command)) => run_launcher(command),
         Some(Command::Generate(command)) | Some(Command::Create(command)) => run_generate(command),
         Some(Command::Reverse(command)) => run_reverse(command),
         Some(Command::Templates(command)) => run_templates(command),
         None => run_copy(cli),
     }
+}
+
+fn run_index(command: IndexCommand) -> Result<()> {
+    let location = IndexLocation::resolve(&command.root, command.index_dir.as_deref())?;
+    if command.status {
+        let status = location.status()?;
+        println!(
+            "Repository: {} ({})",
+            status.root.display(),
+            status.repository_id
+        );
+        println!("Index: {}", status.database.display());
+        println!("Files: {}", status.file_count);
+        println!("Chunks: {}", status.chunk_count);
+        println!("Schema version: {}", status.schema_version);
+        println!(
+            "Last successful indexing: {}",
+            status.last_indexed_at.as_deref().unwrap_or("never")
+        );
+    } else {
+        eprintln!("Indexing {}…", location.root().display());
+        let report = location.synchronize(&IndexOptions {
+            scan: ScanOptions {
+                include_hidden: command.include_hidden,
+                exclude: command.exclude,
+                max_size: command.max_size,
+            },
+            rebuild: command.rebuild,
+            ..IndexOptions::default()
+        })?;
+        println!("Index: {}", report.status.database.display());
+        println!(
+            "{} files, {} chunks ({} added, {} modified, {} removed, {} unchanged; {} processed)",
+            report.status.file_count,
+            report.status.chunk_count,
+            report.added,
+            report.modified,
+            report.removed,
+            report.unchanged,
+            report.reprocessed,
+        );
+    }
+    Ok(())
 }
 
 fn validate_root_options(cli: &Cli, matches: &clap::ArgMatches) -> Result<()> {
@@ -75,12 +131,13 @@ fn run_update() -> Result<()> {
 }
 
 fn help_command_from_args() -> Option<ClapCommand> {
-    let args = env::args().skip(1).collect::<Vec<_>>();
+    let args = env::args_os().skip(1).collect::<Vec<_>>();
     let help_index = args.iter().position(|arg| arg == "--help" || arg == "-h")?;
     let mut command = Cli::command();
 
     for arg in args[..help_index]
         .iter()
+        .map(|arg| arg.to_str().unwrap_or_default())
         .filter(|arg| !arg.starts_with('-'))
     {
         let subcommand = command

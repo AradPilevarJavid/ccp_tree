@@ -121,6 +121,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Create, update, or inspect a local code index
+    Index(IndexCommand),
     /// Install the latest version from crates.io
     Update,
     /// Create a desktop launcher that runs `ccp -c` for its folder
@@ -133,6 +135,37 @@ pub enum Command {
     Reverse(ReverseCommand),
     /// List built-in and custom .tree templates
     Templates(TemplatesCommand),
+}
+
+#[derive(Parser)]
+pub struct IndexCommand {
+    /// Repository directory to index
+    #[arg(default_value = ".")]
+    pub root: PathBuf,
+
+    /// Show the existing index without scanning or writing
+    #[arg(long, conflicts_with = "rebuild")]
+    pub status: bool,
+
+    /// Reprocess all eligible files, even if unchanged
+    #[arg(long)]
+    pub rebuild: bool,
+
+    /// Directory containing per-repository index directories
+    #[arg(long)]
+    pub index_dir: Option<PathBuf>,
+
+    /// Include hidden entries, subject to ignore rules
+    #[arg(long)]
+    pub include_hidden: bool,
+
+    /// Glob patterns to exclude (can be repeated)
+    #[arg(short, long)]
+    pub exclude: Vec<String>,
+
+    /// Maximum file size in bytes
+    #[arg(long, default_value_t = crate::search::scanner::ScanOptions::default().max_size)]
+    pub max_size: u64,
 }
 
 #[derive(Parser)]

@@ -211,9 +211,9 @@ security_scan = false
 quiet = false
 ```
 
-Relative `templates_dir` paths are resolved from the directory containing the
-`.ccprc` that defines them. Arrays such as `exclude` replace the lower-priority
-array instead of being appended.
+Relative `templates_dir` and `index_dir` paths are resolved from the directory
+containing the `.ccprc` that defines them. Arrays such as `exclude` replace the
+lower-priority array instead of being appended.
 
 Most reusable flags can be configured, including `include_hidden`, `no_ignore`,
 `all`, `file_type`, `head`, `tail`, `from_end`, `no_content`, `structure`,
@@ -1292,6 +1292,51 @@ breaks. Very long tokens may split at a UTF-8 character boundary. Each piece
 retains the same symbol and parent information. Chunk IDs hash the native
 relative path, byte range, and SHA-256 content digest under a version tag;
 moving a declaration changes its ID, and path identity is platform-specific.
+
+## Local code index
+
+```bash
+ccp index
+ccp index /path/to/project
+ccp index --status
+ccp index --rebuild
+ccp index --index-dir /path/to/indexes
+```
+
+The default index is `ccp/indexes/<repository-id>/index.db` under the platform's
+user cache directory (on Linux, `$XDG_CACHE_HOME` or `~/.cache`). The default
+location must be outside the repository. Override the parent of the
+per-repository directories with `--index-dir` or `index_dir` in `.ccprc`.
+For `index`, local configuration comes from the selected repository. Explicit
+CLI flags override global configuration, which overrides local configuration.
+Relative CLI paths are resolved from the working directory; relative config
+paths are resolved next to their config file. Use the same override for
+updates, status, and rebuilds.
+
+The index stores source locally. SQLite is bundled through `rusqlite`; a build
+needs a C compiler but no system SQLite install. The index checks for FTS5 and
+uses its `unicode61` tokenizer for exact chunk text, symbol names, display paths,
+and documentation. Paths used as keys are native bytes, separate from the
+display text used by FTS. The repository ID hashes the canonical root. Moving
+the root or copying an index between platforms is outside this format's
+compatibility guarantees.
+
+Each update scans eligible files using the existing ignore rules and
+`include_hidden`, `exclude`, and `max_size` settings. Unchanged file hashes skip
+parsing and writes to file, chunk, diagnostic, and FTS records. A failed scan,
+stale source read, or write rolls back the update. SQLite serializes writers;
+if an update is locked, retry once the other operation finishes. A scan is a
+point-in-time inventory of individual files, so rerun after concurrent edits.
+
+Use `--rebuild` when scanner or chunking settings change or when implementation
+revisions invalidate saved chunks. Rebuilding replaces indexed data in one
+transaction. Schema version 1 has no older released schema to migrate; for a
+corrupt or incompatible database, keep the original and use a fresh
+`--index-dir`. The index API is available in `search::index`.
+
+When grammar, chunk extraction, or scanner policy changes invalidate saved
+chunks, update the corresponding implementation revision in
+`src/search/index/sync.rs`.
 
 ## License 📜
 

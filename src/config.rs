@@ -13,6 +13,7 @@ pub const CONFIG_FILE_NAME: &str = ".ccprc";
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub templates_dir: Option<PathBuf>,
+    pub index_dir: Option<PathBuf>,
     pub clipboard: Option<bool>,
     pub include_hidden: Option<bool>,
     pub no_ignore: Option<bool>,
@@ -39,10 +40,14 @@ pub struct Config {
 }
 
 pub fn load_default_config() -> Result<Config> {
+    load_config_for_directory(
+        &std::env::current_dir().context("Failed to determine current directory")?,
+    )
+}
+
+pub fn load_config_for_directory(directory: &Path) -> Result<Config> {
     let global = global_config_path();
-    let local = std::env::current_dir()
-        .context("Failed to determine current directory")?
-        .join(CONFIG_FILE_NAME);
+    let local = directory.join(CONFIG_FILE_NAME);
     load_config_files(global.as_deref(), Some(&local))
 }
 
@@ -65,7 +70,7 @@ pub fn load_config_files(global: Option<&Path>, local: Option<&Path>) -> Result<
 
 pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Result<()> {
     #[cfg(not(feature = "clipboard"))]
-    if config.clipboard == Some(true) {
+    if config.clipboard == Some(true) && !matches!(cli.command, Some(Command::Index(_))) {
         anyhow::bail!(
             "Config enables 'clipboard', but this ccp build does not include clipboard support"
         );
@@ -73,6 +78,31 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
 
     match &mut cli.command {
         None => apply_copy_config(cli, matches, config),
+        Some(Command::Index(command)) => {
+            let matches = matches
+                .subcommand_matches("index")
+                .expect("index matches should exist");
+            set_optional_if_not_cli(
+                matches,
+                "index_dir",
+                &mut command.index_dir,
+                config.index_dir.clone(),
+            );
+            set_if_not_cli(
+                matches,
+                "include_hidden",
+                &mut command.include_hidden,
+                config.include_hidden,
+            );
+            set_if_not_cli(
+                matches,
+                "exclude",
+                &mut command.exclude,
+                config.exclude.clone(),
+            );
+            set_if_not_cli(matches, "max_size", &mut command.max_size, config.max_size);
+            Ok(())
+        }
         Some(Command::Reverse(command)) => {
             let matches = matches
                 .subcommand_matches("reverse")
@@ -338,12 +368,12 @@ fn read_config(path: &Path) -> Result<Config> {
         .with_context(|| format!("Failed to read config {}", path.display()))?;
     let mut config: Config = toml::from_str(&contents)
         .with_context(|| format!("Failed to parse config {}", path.display()))?;
-    if let Some(templates_dir) = &config.templates_dir {
-        if templates_dir.is_relative() {
-            config.templates_dir = Some(
+    for directory in [&mut config.templates_dir, &mut config.index_dir] {
+        if let Some(relative) = directory.as_ref().filter(|path| path.is_relative()) {
+            *directory = Some(
                 path.parent()
                     .unwrap_or_else(|| Path::new("."))
-                    .join(templates_dir),
+                    .join(relative),
             );
         }
     }
@@ -392,6 +422,7 @@ impl Config {
         }
         merge_fields!(
             templates_dir,
+            index_dir,
             clipboard,
             include_hidden,
             no_ignore,
