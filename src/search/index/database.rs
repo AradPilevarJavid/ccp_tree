@@ -182,7 +182,7 @@ impl IndexLocation {
         ).context("Cannot read index metadata; preserve the database and use a fresh --index-dir if it is damaged")
     }
 
-    fn validate(&self, connection: &Connection) -> Result<()> {
+    pub(super) fn validate(&self, connection: &Connection) -> Result<()> {
         let (application, version) = versions(connection)?;
         ensure!(
             application == APPLICATION_ID,
