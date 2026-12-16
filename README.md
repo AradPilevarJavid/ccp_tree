@@ -1338,6 +1338,33 @@ When grammar, chunk extraction, or scanner policy changes invalidate saved
 chunks, update the corresponding implementation revision in
 `src/search/index/sync.rs`.
 
+## Keyword search
+
+```bash
+ccp index
+ccp search "authentication middleware"
+ccp search '"request validation"' --path src/ --limit 5
+ccp search handleReq --root /path/to/project
+```
+
+Search reads the existing index without scanning the repository or contacting
+any service. Use the same `--root` and `--index-dir` settings as the index
+(the root is positional for `ccp index`). Run `ccp index` again to pick up
+source changes. Paths in results and in `--path` are relative to the root.
+
+Unquoted words must all match in a chunk and can match token prefixes. Code
+punctuation such as underscores, dots, and parentheses separates terms. Put
+double quotes around words to require a contiguous phrase. Raw FTS operators
+are treated as ordinary input. An unclosed quote returns an error; a query
+without words returns no results.
+
+Results show the indexed line range, symbol, and a snippet with matched
+text in brackets. BM25 gives extra weight to symbol names; equal scores sort
+by native path and source position. Repeated or overlapping matches for the
+same symbol are coalesced; distinct symbols can appear at overlapping ranges.
+The default result limit is 10, and the maximum is 100. Library callers can
+use `search::index::IndexLocation::search_lexical`.
+
 ## License 📜
 
 GPLv3 (GPL-3.0-or-later) – see [LICENSE](LICENSE).  

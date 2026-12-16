@@ -70,7 +70,9 @@ pub fn load_config_files(global: Option<&Path>, local: Option<&Path>) -> Result<
 
 pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Result<()> {
     #[cfg(not(feature = "clipboard"))]
-    if config.clipboard == Some(true) && !matches!(cli.command, Some(Command::Index(_))) {
+    if config.clipboard == Some(true)
+        && !matches!(cli.command, Some(Command::Index(_) | Command::Search(_)))
+    {
         anyhow::bail!(
             "Config enables 'clipboard', but this ccp build does not include clipboard support"
         );
@@ -101,6 +103,18 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
                 config.exclude.clone(),
             );
             set_if_not_cli(matches, "max_size", &mut command.max_size, config.max_size);
+            Ok(())
+        }
+        Some(Command::Search(command)) => {
+            let matches = matches
+                .subcommand_matches("search")
+                .expect("search matches should exist");
+            set_optional_if_not_cli(
+                matches,
+                "index_dir",
+                &mut command.index_dir,
+                config.index_dir.clone(),
+            );
             Ok(())
         }
         Some(Command::Reverse(command)) => {

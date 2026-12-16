@@ -35,13 +35,18 @@ impl Fixture {
         }
     }
 
-    fn command(&self, cwd: &Path) -> Command {
+    fn ccp(&self, cwd: &Path) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_ccp"));
         cmd.current_dir(cwd)
             .env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
-            .env("XDG_CACHE_HOME", self.home.join("cache"))
-            .arg("index");
+            .env("XDG_CACHE_HOME", self.home.join("cache"));
+        cmd
+    }
+
+    fn command(&self, cwd: &Path) -> Command {
+        let mut cmd = self.ccp(cwd);
+        cmd.arg("index");
         cmd
     }
 }
@@ -153,6 +158,64 @@ fn index_config_uses_selected_root_and_cli_overrides_global_and_local() {
     assert!(database(&explicit).starts_with(fixture.directory.join("explicit")));
     assert!(explicit.contains("1 files, 1 chunks"));
     assert_eq!(database(&run(&["--status"])), database(&global));
+}
+
+#[test]
+fn search_uses_existing_index_and_displays_ranked_snippets() {
+    let fixture = Fixture::new();
+    let search = |args: &[&str]| {
+        fixture
+            .ccp(&fixture.directory)
+            .arg("search")
+            .arg("--root")
+            .arg(&fixture.repo)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let missing = search(&["authentication middleware"]);
+    assert!(!missing.status.success());
+    let error = String::from_utf8_lossy(&missing.stderr);
+    assert!(
+        error.contains("No index") && error.contains("ccp index"),
+        "{error}"
+    );
+
+    fs::write(fixture.repo.join(".ccprc"), "index_dir = '../indexes'\n").unwrap();
+    fs::write(
+        fixture.repo.join("auth.rs"),
+        "\n/// Handles authentication middleware.\nfn authentication_middleware() {}\n",
+    )
+    .unwrap();
+    fs::write(
+        fixture.repo.join("other.py"),
+        "# External authentication middleware notes\n",
+    )
+    .unwrap();
+    stdout(fixture.command(&fixture.repo).output().unwrap());
+    fs::remove_file(fixture.repo.join("auth.rs")).unwrap();
+
+    let result = stdout(search(&[
+        "authentication middleware",
+        "--path",
+        "auth.rs",
+        "--limit",
+        "1",
+    ]));
+    assert!(
+        result.contains("1. auth.rs:2-3  function authentication_middleware"),
+        "{result}"
+    );
+    assert!(
+        result.contains("[authentication]")
+            && result.contains("[middleware]")
+            && !result.contains("other.py"),
+        "{result}"
+    );
+    assert!(stdout(search(&["noindexedcode"])).contains("No matching indexed code."));
+    let query_error = search(&["\"unclosed"]);
+    assert!(!query_error.status.success());
+    assert!(String::from_utf8_lossy(&query_error.stderr).contains("Unclosed quoted phrase"));
 }
 
 #[cfg(unix)]

@@ -1,7 +1,7 @@
 use anstream::println as aprintln;
 use anyhow::{Context, Result};
 use ccp_tree::search::{
-    index::{IndexLocation, IndexOptions},
+    index::{IndexLocation, IndexOptions, SearchOptions},
     scanner::ScanOptions,
 };
 use ccp_tree::update;
@@ -9,7 +9,7 @@ use ccp_tree::{
     apply_config,
     cli::{
         Cli, Command, GenerateCommand, IndexCommand, LauncherCommand, ReverseCommand,
-        TemplatesCommand,
+        SearchCommand, TemplatesCommand,
     },
     compute_stats_with_options, create_launcher, create_tree, estimate_tokens, fmt_colored_tree,
     list_templates, load_template, nodes_to_entries, parse_tree_definition, render_json_with_cache,
@@ -45,15 +45,22 @@ fn main() -> Result<()> {
         Some(Command::Index(command)) => {
             ccp_tree::config::load_config_for_directory(&command.root)?
         }
+        Some(Command::Search(command)) => {
+            ccp_tree::config::load_config_for_directory(&command.root)?
+        }
         _ => ccp_tree::load_default_config()?,
     };
     apply_config(&mut cli, &matches, &config)?;
-    if !matches!(cli.command, Some(Command::Update | Command::Index(_))) {
+    if !matches!(
+        cli.command,
+        Some(Command::Update | Command::Index(_) | Command::Search(_))
+    ) {
         update::notify_if_available();
     }
     match cli.command {
         Some(Command::Update) => run_update(),
         Some(Command::Index(command)) => run_index(command),
+        Some(Command::Search(command)) => run_search(command),
         Some(Command::Launcher(command)) => run_launcher(command),
         Some(Command::Generate(command)) | Some(Command::Create(command)) => run_generate(command),
         Some(Command::Reverse(command)) => run_reverse(command),
@@ -103,6 +110,54 @@ fn run_index(command: IndexCommand) -> Result<()> {
         );
     }
     Ok(())
+}
+
+fn run_search(command: SearchCommand) -> Result<()> {
+    let location = IndexLocation::resolve(&command.root, command.index_dir.as_deref())?;
+    let results = location.search_lexical(
+        &command.query,
+        &SearchOptions {
+            limit: command.limit,
+            path: command.path,
+        },
+    )?;
+    if results.is_empty() {
+        println!("No matching indexed code.");
+    }
+    for result in results {
+        let path = escape_controls(&result.display_path);
+        let symbol = result
+            .qualified_name
+            .as_deref()
+            .or(result.symbol_name.as_deref())
+            .map(escape_controls)
+            .unwrap_or_else(|| "unnamed".into());
+        let snippet = escape_controls(
+            &result
+                .snippet
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+        println!(
+            "{}. {}:{}-{}  {} {}",
+            result.rank, path, result.start_line, result.end_line, result.symbol_kind, symbol,
+        );
+        println!("   {snippet}");
+    }
+    Ok(())
+}
+
+fn escape_controls(text: &str) -> String {
+    let mut escaped = String::new();
+    for character in text.chars() {
+        if character.is_control() {
+            escaped.extend(character.escape_default());
+        } else {
+            escaped.push(character);
+        }
+    }
+    escaped
 }
 
 fn validate_root_options(cli: &Cli, matches: &clap::ArgMatches) -> Result<()> {

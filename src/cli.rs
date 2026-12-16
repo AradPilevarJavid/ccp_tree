@@ -123,6 +123,8 @@ pub struct Cli {
 pub enum Command {
     /// Create, update, or inspect a local code index
     Index(IndexCommand),
+    /// Search the local code index by keyword
+    Search(SearchCommand),
     /// Install the latest version from crates.io
     Update,
     /// Create a desktop launcher that runs `ccp -c` for its folder
@@ -166,6 +168,28 @@ pub struct IndexCommand {
     /// Maximum file size in bytes
     #[arg(long, default_value_t = crate::search::scanner::ScanOptions::default().max_size)]
     pub max_size: u64,
+}
+
+#[derive(Parser)]
+pub struct SearchCommand {
+    /// Words or double-quoted phrases to find
+    pub query: String,
+
+    /// Repository directory whose index to search
+    #[arg(long, default_value = ".")]
+    pub root: PathBuf,
+
+    /// Maximum number of results
+    #[arg(long, default_value_t = crate::search::index::DEFAULT_SEARCH_LIMIT)]
+    pub limit: usize,
+
+    /// Restrict results to a repository-relative file or directory
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+
+    /// Directory containing per-repository index directories
+    #[arg(long)]
+    pub index_dir: Option<PathBuf>,
 }
 
 #[derive(Parser)]
