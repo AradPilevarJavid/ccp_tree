@@ -941,6 +941,325 @@ The goal of this roadmap is to evolve ccp from a project snapshot/scaffolding CL
   - [ ] Interview users and measure outcomes before adding cloud hosting, synchronization, billing, or enterprise administration.
   - [ ] Publish clear examples and limitations with each release, and promote only capabilities that are implemented and tested.
 
+
+## AI-Powered Hybrid Code Search Roadmap
+
+This roadmap tracks the planned implementation of local-first, AI-assisted code search in `ccp`. It is the source of truth for the feature's objectives, architecture decisions, milestone scope, and acceptance criteria. Update the checkboxes and status table only after a milestone has been implemented, tested, reviewed, and accepted.
+
+The goal is to let a developer ask a natural-language question about a repository and quickly find the most relevant implementation, with accurate file paths and line numbers. Search must remain useful without an LLM or a remote API.
+
+### Delivery status
+
+| Milestone | Scope | Status |
+|---|---|---|
+| 1 | Repository scanning and file inventory | [ ] Not started |
+| 2 | Tree-sitter parsing and symbol-aware chunks | [ ] Not started |
+| 3 | SQLite persistence and full-text index foundation | [ ] Not started |
+| 4 | Lexical search with BM25 | [ ] Not started |
+| 5 | Local semantic search with embeddings | [ ] Not started |
+| 6 | Hybrid retrieval, ranking, and evaluation | [ ] Not started |
+| 7 | Optional LLM provider integration | [ ] Not started |
+| 8 | Hardening, documentation, and release readiness | [ ] Not started |
+
+A milestone is complete only when its acceptance criteria pass. A pushed commit by itself does not mean that a milestone is accepted. Keep the status table and milestone checkboxes synchronized after review.
+
+### Product requirements
+
+- **Local-first:** repository scanning, indexing, lexical retrieval, semantic retrieval, and hybrid ranking run locally.
+- **Useful without an LLM:** no LLM account, API key, or remote model is required for indexing or searching.
+- **Hybrid by default:** the normal search mode combines lexical and semantic results. Users can select either retrieval method independently for diagnosis and comparison.
+- **Code-aware:** prefer syntax-aware chunks such as functions, methods, classes, structs, enums, and other declarations over arbitrary fixed-size text windows.
+- **Traceable results:** every result identifies its repository-relative path, symbol when available, and exact source line range. Search results must never invent source locations.
+- **Incremental:** unchanged files should not be reparsed or re-embedded unnecessarily. Modified and deleted files must be reflected in the index.
+- **Privacy-conscious:** source code stays on the machine unless the user explicitly configures and invokes a remote provider. Remote LLM features must be opt-in and clearly disclosed.
+- **Composable:** the search engine should be reusable from the CLI and future integrations; core search logic must not depend on terminal presentation.
+- **Additive:** existing snapshot, reverse, generate/create, launcher, configuration, and update functionality must continue to work.
+
+### Architecture decisions
+
+These decisions are the initial implementation direction. Revisit them only when implementation evidence or benchmarks justify a change, and document the reason in the relevant milestone.
+
+1. **Keep the current single-package Cargo project initially.** Implement search as a module under `src/search/` and expose a reusable library API. Do not convert the repository into a Cargo workspace or split out a new crate just to begin this feature. Consider a separate crate only if a real reuse or maintenance boundary emerges.
+2. **Reuse existing repository traversal.** The project already depends on `ignore`; reuse its ignore-aware traversal and existing filtering behavior where practical instead of creating a competing scanner.
+3. **Use Tree-sitter for syntax-aware extraction.** Begin with Rust, Python, and TypeScript/JavaScript. Treat parsing as syntax extraction, not full type resolution or guaranteed semantic understanding.
+4. **Use SQLite for persistent metadata and lexical search.** Use `rusqlite` and SQLite FTS5 for the first persistent index. Verify at build and test time that the selected SQLite build actually has FTS5 enabled.
+5. **Use FastEmbed for local embeddings.** Keep embedding generation behind a provider abstraction. Record the embedding model and dimensions in the index; changing models requires regenerating vectors.
+6. **Start vector retrieval with a simple exact similarity search.** Store vectors locally, for example as binary blobs in SQLite, and use cosine similarity. Do not add a separate vector database or HNSW dependency until repository-size benchmarks show that exact search is insufficient.
+7. **Use Reciprocal Rank Fusion (RRF) for hybrid retrieval.** Fuse ranked lexical and semantic result lists rather than directly adding incomparable BM25 and cosine scores.
+8. **Keep LLM and embedding providers separate.** Embeddings power semantic retrieval; an optional LLM may explain retrieved results or rerank a bounded candidate set. Neither should be required for the other.
+9. **Preserve the current synchronous CLI initially.** Do not add an async runtime solely for this feature. Reassess if measured needs justify asynchronous provider or indexing work.
+10. **Store indexes outside project directories by default.** Use a platform-appropriate user cache location, with a documented override. Do not create untracked index files inside repositories by default.
+
+### Intended CLI
+
+The following is the target interface, not a claim that these commands already exist. Keep names and behavior consistent across milestones; document any deliberate change here before implementation.
+
+```bash
+# Create an index, or incrementally update an existing one
+ccp index
+ccp index --status
+ccp index --rebuild
+
+# Search using hybrid retrieval by default
+ccp search "Where are incoming HTTP requests handled?"
+ccp search "Where is authentication enforced?" --limit 10
+ccp search "database connection pooling" --path src/database/
+
+# Select one retrieval channel for comparison or troubleshooting
+ccp search "JWT validation" --lexical-only
+ccp search "JWT validation" --semantic-only
+
+# Inspect exact source context and optionally ask an LLM to explain results
+ccp show src/auth/middleware.rs --lines 40:85
+ccp explain "Explain the authentication flow"
+```
+
+The normal `ccp search` command must not call an LLM. `ccp explain` is an explicit, optional model-assisted operation built on top of the same retrieval engine. `ccp show` must read the current source file rather than treating an old indexed copy as authoritative.
+
+## Milestone 1 — Repository scanning and file inventory
+
+**Goal:** Build a reliable, reusable inventory of files eligible for code indexing, using the repository's existing ignore and filtering behavior.
+
+**Implementation tasks**
+
+- [ ] Inspect and reuse the current `ignore`-based traversal and relevant snapshot/filtering code. Avoid duplicating ignore semantics.
+- [ ] Define a search-specific file record containing at least the repository-relative path, file size, content hash, and enough metadata to identify the file type.
+- [ ] Respect `.gitignore`, `.ignore`, the project's existing default exclusions, and user-specified exclusions. Define and document how hidden files and explicit include/exclude options behave.
+- [ ] Exclude binary files, unsupported file types, and files over a configurable size limit from code parsing. Do not read an entire large repository into memory.
+- [ ] Avoid following symbolic links by default and prevent paths from escaping the selected repository root.
+- [ ] Detect additions, modifications, and deletions so later milestones can update the index incrementally.
+- [ ] Keep scanner output independent of CLI formatting so it can be reused by tests and the library API.
+
+**Acceptance criteria**
+
+- [ ] Tests demonstrate correct handling of nested directories, `.gitignore`, `.ignore`, default exclusions, custom exclusions, hidden files, binary files, oversized files, and unreadable paths.
+- [ ] Tests demonstrate stable repository-relative paths and content hashes.
+- [ ] Tests demonstrate that added, changed, and deleted files can be identified between scans.
+- [ ] Symlinks do not cause traversal outside the selected root or unexpected recursive loops.
+- [ ] Existing snapshot and scaffold commands continue to pass their tests.
+- [ ] The scanner handles large file inventories without retaining all file contents in memory.
+
+**Deliverable:** a tested scanner/file-inventory API that later indexing stages can consume.
+
+## Milestone 2 — Tree-sitter parsing and symbol-aware chunks
+
+**Goal:** Turn source files into meaningful, traceable code units instead of arbitrary text fragments.
+
+**Implementation tasks**
+
+- [ ] Add Tree-sitter and compatible grammar dependencies for Rust, Python, and TypeScript/JavaScript. Verify runtime/grammar compatibility before choosing versions.
+- [ ] Parse supported files and extract useful declarations such as functions, methods, classes, structs, enums, traits, interfaces, and module-level declarations where the grammar supports them.
+- [ ] Associate documentation comments and relevant declaration context with the appropriate code chunk where practical.
+- [ ] Preserve exact source line ranges and, where useful, byte ranges. Preserve file paths and symbol names.
+- [ ] Define a stable `CodeChunk` representation with an identifier, path, optional symbol name and kind, source range, source text, and content hash.
+- [ ] Handle nested declarations without accidentally indexing the same source range multiple times unless the overlap is intentional and documented.
+- [ ] Define a fallback strategy for unsupported languages and parser errors. Do not silently discard useful source code or pretend a failed parse succeeded.
+- [ ] Split exceptionally large declarations using bounded, deterministic sub-chunks while retaining their parent symbol and source locations. Do not make arbitrary fixed-size windows the primary chunking strategy.
+- [ ] Document that Tree-sitter extracts syntax and does not by itself resolve types, imports, dynamic calls, or complete cross-file semantics.
+
+**Acceptance criteria**
+
+- [ ] Fixture-based tests cover representative Rust, Python, and TypeScript/JavaScript source files.
+- [ ] Tests verify symbol names, kinds, parent/context metadata where available, and exact line ranges.
+- [ ] Malformed or partially edited source files produce controlled parser errors or useful partial results without crashing the indexer.
+- [ ] Large declarations are split deterministically and retain source traceability.
+- [ ] Unsupported languages have an explicit, tested fallback behavior.
+- [ ] Existing ccp functionality continues to pass its tests.
+
+**Deliverable:** a deterministic parser/chunker that returns source-linked code chunks.
+
+## Milestone 3 — SQLite persistence and full-text index foundation
+
+**Goal:** Persist repository metadata and parsed chunks so indexing does not need to be repeated for every search.
+
+**Implementation tasks**
+
+- [ ] Add SQLite access through `rusqlite` and create an explicit, versioned schema with migrations or a controlled rebuild path.
+- [ ] Store repository identity and root metadata, indexed files, code chunks, hashes, source ranges, and index metadata.
+- [ ] Create an FTS5 virtual table for searchable chunk content and useful metadata. Verify that FTS5 is available in the SQLite library used by supported builds.
+- [ ] Store indexes in a platform-appropriate user cache directory by default and provide a documented configuration override.
+- [ ] Use transactions for related file/chunk updates so a failed update cannot leave a partially updated index.
+- [ ] Upsert changed files, remove stale chunks for modified/deleted files, and skip unchanged content based on hashes.
+- [ ] Store schema version, parser/chunker version, and other metadata needed to determine whether an index must be rebuilt.
+- [ ] Define behavior for corrupt, missing, locked, or incompatible index databases and provide actionable errors.
+- [ ] Keep database operations behind an index API; do not make CLI code issue ad hoc SQL.
+
+**Acceptance criteria**
+
+- [ ] Tests cover creating, opening, closing, and reopening an index.
+- [ ] Tests verify that unchanged files are not unnecessarily reprocessed and that modifications/deletions remove stale records.
+- [ ] Tests verify transaction rollback and recovery behavior after an injected indexing failure.
+- [ ] FTS5 availability is tested rather than assumed.
+- [ ] Schema incompatibility is detected and handled explicitly.
+- [ ] Index data is not written into the project directory by default.
+- [ ] Existing ccp commands continue to pass their tests.
+
+**Deliverable:** a persistent, versioned SQLite index with an FTS5 foundation.
+
+## Milestone 4 — Lexical search with BM25
+
+**Goal:** Deliver a useful first version of `ccp search` using conventional full-text retrieval.
+
+**Implementation tasks**
+
+- [ ] Implement lexical retrieval over indexed code chunks using SQLite FTS5 ranking/BM25.
+- [ ] Process query input safely and handle punctuation, identifiers, quoted phrases, and common code-search terms without constructing unsafe SQL.
+- [ ] Support result limits and repository-relative path filters.
+- [ ] Return a structured search result containing path, symbol metadata, source line range, snippet, and lexical rank/score.
+- [ ] Deduplicate overlapping or repeated results where appropriate without hiding distinct useful symbols.
+- [ ] Add the initial `ccp search <QUERY>` CLI command and readable terminal output.
+- [ ] Make ranking and result ordering deterministic when scores tie.
+- [ ] Keep retrieval logic in the library layer, independent of terminal formatting.
+
+**Acceptance criteria**
+
+- [ ] Tests cover exact identifiers, partial terms, phrases, common words, punctuation, and queries with no matches.
+- [ ] Tests verify path filters, result limits, stable ordering, and accurate file/line references.
+- [ ] Search results include enough context to identify why a candidate matched.
+- [ ] The command works without embeddings, network access, an LLM, or an API key.
+- [ ] A small set of manually reviewed code-search queries has expected relevant results.
+- [ ] Existing ccp commands continue to pass their tests.
+
+**Deliverable:** a working keyword-based `ccp search` implementation.
+
+## Milestone 5 — Local semantic search with embeddings
+
+**Goal:** Find relevant code by meaning even when the query and implementation use different words.
+
+**Implementation tasks**
+
+- [ ] Define an embedding-provider abstraction that supports batching and reports model identity and vector dimensions.
+- [ ] Integrate FastEmbed as the first local embedding backend.
+- [ ] Select and document an initial embedding model suitable for code and natural-language queries; record its exact identity and revision when available.
+- [ ] Embed code chunks with useful surrounding metadata, such as file path, symbol name, and parent declaration, without allowing metadata to overwhelm the source content.
+- [ ] Store vectors locally and associate each vector with its chunk, model identity, and dimensions.
+- [ ] Implement cosine-similarity retrieval with input validation and deterministic handling of invalid or zero-length vectors.
+- [ ] Generate embeddings only for new or changed chunks. Reuse existing vectors for unchanged chunks when the model and chunking inputs match.
+- [ ] Detect model/dimension changes and require a controlled re-embedding or index rebuild rather than mixing incompatible vectors.
+- [ ] Explain first-run model download behavior and provide a way to use an already available model in offline workflows.
+- [ ] Start with exact vector comparison. Defer HNSW or a separate vector database until benchmarks demonstrate a need.
+
+**Acceptance criteria**
+
+- [ ] Tests cover vector serialization/deserialization, dimension validation, cosine similarity, and nearest-result ordering.
+- [ ] Tests verify that changing a file only regenerates embeddings for its changed chunks.
+- [ ] Tests verify that incompatible embedding model metadata is detected.
+- [ ] A documented set of natural-language queries retrieves relevant code even when exact query terms are absent from the source.
+- [ ] Semantic indexing and querying work locally; no source code is sent to a remote service.
+- [ ] The lexical search path remains functional if the embedding model is unavailable or semantic indexing has not been run.
+
+**Deliverable:** local semantic retrieval over indexed code chunks.
+
+## Milestone 6 — Hybrid retrieval, ranking, and evaluation
+
+**Goal:** Make hybrid retrieval the default search behavior and measure whether it improves result quality.
+
+**Implementation tasks**
+
+- [ ] Run lexical and semantic retrieval for a normal search query and retain their ranked result lists.
+- [ ] Implement Reciprocal Rank Fusion (RRF) to combine result rankings without directly adding incomparable BM25 and cosine-similarity scores.
+- [ ] Use a documented default RRF smoothing constant (initially 60) and make tuning possible without requiring users to understand ranking internals.
+- [ ] Add `--lexical-only` and `--semantic-only` search modes for comparison and troubleshooting.
+- [ ] Add sensible deduplication and optional ranking signals such as exact symbol-name matches, path matches, or chunk specificity only when their effect is tested and documented.
+- [ ] Keep optional model-based reranking out of the default retrieval path; it belongs to the later LLM milestone.
+- [ ] Build a small, version-controlled evaluation dataset of repository questions and manually reviewed relevant code chunks/files.
+- [ ] Compare lexical-only, semantic-only, and hybrid retrieval using Recall@5, Precision@5, and Mean Reciprocal Rank (MRR).
+- [ ] Record representative indexing time, query latency, and memory use. Treat benchmarks as measurements, not marketing claims.
+
+**Acceptance criteria**
+
+- [ ] Unit tests verify RRF scores, rank ordering, duplicate handling, and behavior when a candidate appears in only one retrieval list.
+- [ ] Integration tests cover the default hybrid mode and both single-channel modes.
+- [ ] Evaluation results are reproducible and include dataset version, index/model settings, and relevant code references.
+- [ ] Hybrid results are compared against lexical and semantic baselines; any regression or trade-off is documented.
+- [ ] Search output identifies the matched file, symbol when available, and exact source lines.
+- [ ] The default hybrid search remains fully functional without an LLM or network access after local models are available.
+
+**Deliverable:** hybrid search with measured retrieval quality and documented ranking behavior.
+
+## Milestone 7 — Optional LLM provider integration
+
+**Goal:** Add explanations and optional reranking without making an LLM part of indexing or ordinary search.
+
+**Implementation tasks**
+
+- [ ] Define an LLM-provider interface independent of the embedding-provider interface.
+- [ ] Support an Ollama local provider and an OpenAI-compatible remote API provider. Keep provider-specific behavior behind adapters.
+- [ ] Reuse the existing HTTP dependency where appropriate; do not add an async runtime solely for this milestone.
+- [ ] Implement `ccp explain <QUERY>` by retrieving a bounded set of code chunks through the same hybrid search engine and asking the selected model to explain the evidence.
+- [ ] Require explanations to reference the supplied file paths and line ranges. Make clear when the retrieved context is incomplete or insufficient to answer confidently.
+- [ ] Optionally support LLM reranking of a limited candidate set, disabled by default and measured against the non-LLM baseline.
+- [ ] Add configuration for provider, model, endpoint, credentials, timeouts, and context limits. Never commit credentials or print them in diagnostics.
+- [ ] Make remote execution explicit and opt-in. Do not transmit repository source code to a remote endpoint during indexing or normal `ccp search`.
+- [ ] Bound the amount of source sent to a model and explain what will be transmitted before the first remote operation.
+- [ ] Handle unavailable providers, invalid credentials, rate limits, timeouts, malformed responses, and cancellation without breaking ordinary local search.
+
+**Acceptance criteria**
+
+- [ ] Tests use mocked provider responses and do not require live credentials.
+- [ ] Tests verify that `ccp index` and ordinary `ccp search` do not invoke an LLM.
+- [ ] Tests verify that local retrieval works when no provider is configured or a provider is unavailable.
+- [ ] Remote source transmission requires explicit configuration and an explicit model-assisted command.
+- [ ] Explanations cite retrieved source locations and do not present unsupported claims as verified code behavior.
+- [ ] Provider errors are actionable and do not expose credentials or full source content in logs.
+
+**Deliverable:** optional model-assisted explanation and, if justified, opt-in reranking.
+
+## Milestone 8 — Hardening, documentation, and release readiness
+
+**Goal:** Make code search dependable to install, maintain, use, and troubleshoot alongside the existing ccp commands.
+
+**Implementation tasks**
+
+- [ ] Review CLI consistency, command help, exit codes, quiet/verbose behavior, and configuration precedence.
+- [ ] Add machine-readable JSON output for search results if the library and CLI interfaces are stable enough to support it.
+- [ ] Generate/update relevant man pages and document every implemented search/index option.
+- [ ] Document supported languages, parser limitations, indexing storage, model downloads, offline behavior, privacy, and recovery/rebuild procedures.
+- [ ] Add integration tests for new repositories, empty repositories, large repositories, ignored files, malformed files, interrupted indexing, and stale indexes.
+- [ ] Test performance and memory use on representative small, medium, and large repositories. Set documented limits only after measurement.
+- [ ] Check concurrency and database locking behavior when multiple ccp processes access the same index.
+- [ ] Verify that existing snapshot, reverse, generate/create, launcher, configuration, update, and man-page workflows remain intact.
+- [ ] Review dependency footprint, platform support, package installation, and model download size.
+- [ ] Add troubleshooting guidance for missing grammars, unavailable FTS5, unavailable embedding models, incompatible indexes, and provider failures.
+- [ ] Publish a release note that distinguishes implemented capabilities from future ideas.
+
+**Acceptance criteria**
+
+- [ ] The complete test suite passes on supported development platforms.
+- [ ] Existing ccp workflows have regression coverage and remain compatible.
+- [ ] A clean installation can index and search a sample repository using the documented commands.
+- [ ] Offline lexical and hybrid search behavior is documented accurately, including any first-run local-model download requirement.
+- [ ] Privacy and network behavior are documented and match actual implementation.
+- [ ] CLI help, README, configuration examples, and man pages agree with the implemented interface.
+- [ ] Performance measurements and known limitations are published without unsupported claims.
+
+**Deliverable:** release-ready local-first hybrid code search integrated into ccp.
+
+### Out of scope for the initial eight milestones
+
+These ideas may be considered later, but must not delay the first reliable search release:
+
+- [ ] Cross-file type resolution, complete call graphs, and whole-program semantic analysis.
+- [ ] Agentic repository exploration that autonomously performs repeated searches and reads.
+- [ ] MCP server, IDE extensions, editor integrations, or hosted services.
+- [ ] HNSW or a dedicated vector database before exact-search benchmarks justify it.
+- [ ] Automatic code modification, patch generation, or command execution.
+- [ ] Cloud indexing, telemetry, repository uploads, or account-based features.
+
+### Milestone execution and review protocol
+
+Implementation is deliberately divided into small, reviewable pushes:
+
+1. Work on one milestone at a time. Do not begin the next milestone in the same implementation task.
+2. Before implementation, prepare an agent prompt that names the current milestone, links it to this roadmap, lists the relevant acceptance criteria, and requires tests and a concise implementation report.
+3. The coding agent must inspect the current repository before editing, preserve existing behavior, and avoid implementing unchecked future milestones.
+4. After implementation, review the actual diff, run the relevant tests and checks, and compare the result against every acceptance criterion. Do not accept claims of completion without evidence.
+5. Fix or document failures before proceeding. Push the milestone commit only after the implementation has been reviewed.
+6. Mark a milestone accepted here only after its acceptance criteria pass. Then prepare the prompt for the next milestone using the current repository state and this roadmap.
+7. If a design change becomes necessary, update this roadmap with the rationale before allowing the implementation to drift.
+
+The milestone status table above is authoritative. Unchecked items are not implemented or have not yet been verified and accepted.
+
 ## License 📜
 
 GPLv3 (GPL-3.0-or-later) – see [LICENSE](LICENSE).  
