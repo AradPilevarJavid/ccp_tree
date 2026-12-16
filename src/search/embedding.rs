@@ -2,6 +2,11 @@
 
 use anyhow::Result;
 
+#[cfg(feature = "semantic-fastembed")]
+mod fastembed;
+#[cfg(feature = "semantic-fastembed")]
+pub use self::fastembed::{FastEmbedProvider, JINA_MODEL_ID, JINA_REVISION};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmbeddingModel {
     pub id: String,
