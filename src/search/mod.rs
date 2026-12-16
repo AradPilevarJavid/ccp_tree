@@ -1,3 +1,5 @@
-//! Repository inventory for code search.
+//! Repository inventory and syntax-aware code chunks.
 
+pub mod chunker;
+pub mod parser;
 pub mod scanner;

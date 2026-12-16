@@ -104,17 +104,7 @@ pub fn compare_inventories<'a>(
 /// `.git/info/exclude` are outside this scan policy. Symlink entries are not
 /// followed. Like snapshot traversal, this is not an atomic filesystem view.
 pub fn scan_repository(root: &Path, options: &ScanOptions) -> Result<ScanReport> {
-    let root: PathBuf = root.components().collect();
-    ensure!(
-        fs::symlink_metadata(&root)
-            .with_context(|| format!("Inspect repository root {}", root.display()))?
-            .is_dir(),
-        "Repository root must be a real directory: {}",
-        root.display()
-    );
-    let root = root
-        .canonicalize()
-        .with_context(|| format!("Resolve repository root {}", root.display()))?;
+    let root = canonical_repository_root(root)?;
     check_ignore_files(&root, &[".gitignore", ".ignore", ".mktreeignore"])?;
 
     let report = Arc::new(Mutex::new(ScanReport::default()));
@@ -209,7 +199,20 @@ pub fn scan_repository(root: &Path, options: &ScanOptions) -> Result<ScanReport>
     Ok(result)
 }
 
-fn check_path(path: &Path) -> Result<()> {
+pub(super) fn canonical_repository_root(root: &Path) -> Result<PathBuf> {
+    let root: PathBuf = root.components().collect();
+    ensure!(
+        fs::symlink_metadata(&root)
+            .with_context(|| format!("Inspect repository root {}", root.display()))?
+            .is_dir(),
+        "Repository root must be a real directory: {}",
+        root.display()
+    );
+    root.canonicalize()
+        .with_context(|| format!("Resolve repository root {}", root.display()))
+}
+
+pub(super) fn check_path(path: &Path) -> Result<()> {
     let resolved = path
         .canonicalize()
         .with_context(|| format!("Resolve {}", path.display()))?;

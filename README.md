@@ -1260,6 +1260,39 @@ Implementation is deliberately divided into small, reviewable pushes:
 
 The milestone status table above is authoritative. Unchecked items are not implemented or have not yet been verified and accepted.
 
+## Code chunking library
+
+Use `search::chunker::chunk_inventory_file` with a reusable
+`search::parser::SourceParser`, an inventory from `scan_repository`, and the
+same scan options. The file is read once and checked against its recorded size
+and SHA-256 hash before parsing. Rescan if the file changed. For source already
+in memory, use `SourceParser::parse` followed by `chunk_parsed`.
+
+File extensions select the Rust, Python, TypeScript, TSX, or JavaScript
+grammar. The official JavaScript grammar also handles JSX. Tree-sitter
+extracts syntax; it does not resolve types, imports, dynamic calls, or
+cross-file relationships. The result distinguishes clean parses, recovered
+parses with positioned diagnostics, and unsupported languages. Fatal parser
+or file access failures return errors. Unsupported files and files with no
+recognized declarations produce labeled file chunks; recovered files also
+keep nonblank text outside recognized declarations. Empty files yield no chunks.
+
+Chunks hold exact UTF-8 slices. Byte offsets are zero-based and half-open;
+line numbers are one-based and inclusive, counting LF line endings. Adjacent
+Rust doc comments and JSDoc are included when they start on their own line and
+there is no intervening blank line or ordinary comment. Python groups
+decorators with their declarations and records a first-statement docstring.
+Documentation spans point into the same original source.
+
+Parent and child chunks can overlap so callers can retrieve either the
+container or the individual symbol. Equal byte ranges keep the innermost
+declaration. Splitting caps each chunk at 4096 bytes by default and prefers
+statement or member boundaries, followed by other syntax boundaries and line
+breaks. Very long tokens may split at a UTF-8 character boundary. Each piece
+retains the same symbol and parent information. Chunk IDs hash the native
+relative path, byte range, and SHA-256 content digest under a version tag;
+moving a declaration changes its ID, and path identity is platform-specific.
+
 ## License 📜
 
 GPLv3 (GPL-3.0-or-later) – see [LICENSE](LICENSE).  
