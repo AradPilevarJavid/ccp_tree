@@ -6,7 +6,7 @@ use crate::search::parser::{Language, ParseStatus, SourceParser, SyntaxIssueKind
 use crate::search::scanner::{scan_repository, FileInventory, FileRecord, ScanOptions, ScanReport};
 use anyhow::{ensure, Context, Result};
 use rusqlite::{params, Connection, TransactionBehavior};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 const PARSER_CHUNKER_VERSION: u32 = 1;
@@ -92,9 +92,6 @@ impl IndexLocation {
                     path.display()
                 )
             })?;
-            if let Some((id, _)) = old {
-                tx.execute("DELETE FROM files WHERE id = ?1", [id])?;
-            }
             store_file(&tx, path, file, chunked)
                 .with_context(|| format!("Cannot store {}", path.display()))?;
             reprocessed += 1;
@@ -178,6 +175,10 @@ fn store_file(
         "INSERT INTO files
              (repository_id, path, display_path, size_bytes, content_hash, extension, language, parse_status)
          VALUES ((SELECT id FROM repository WHERE singleton = 1), ?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(repository_id, path) DO UPDATE SET
+             display_path = excluded.display_path, size_bytes = excluded.size_bytes,
+             content_hash = excluded.content_hash, extension = excluded.extension,
+             language = excluded.language, parse_status = excluded.parse_status
          RETURNING id",
         params![
             path.as_os_str().as_encoded_bytes(),
@@ -190,6 +191,7 @@ fn store_file(
         ],
         |row| row.get(0),
     )?;
+    connection.execute("DELETE FROM diagnostics WHERE file_id = ?1", [id])?;
     if !diagnostics.is_empty() {
         let mut insert = connection.prepare_cached(
             "INSERT INTO diagnostics (file_id, ordinal, kind, start_byte, end_byte, line, node_kind)
@@ -211,8 +213,17 @@ fn store_file(
             ])?;
         }
     }
+    let mut select = connection.prepare_cached("SELECT id FROM chunks WHERE file_id = ?1")?;
+    let mut old: BTreeSet<[u8; 32]> = select
+        .query_map([id], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
     for chunk in chunked.chunks {
+        old.remove(&chunk.id);
         store_chunk(connection, id, &display_path, chunk)?;
+    }
+    let mut delete = connection.prepare_cached("DELETE FROM chunks WHERE id = ?1")?;
+    for stale in old {
+        delete.execute([stale])?;
     }
     Ok(())
 }
@@ -255,7 +266,19 @@ fn store_chunk(
              (id, file_id, display_path, language, symbol_kind, symbol_name, qualified_name, parent_symbol,
               is_async, start_line, end_line, start_byte, end_byte, content, content_hash,
               documentation_ranges, documentation)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
+         ON CONFLICT(id) DO UPDATE SET
+             language = excluded.language, symbol_kind = excluded.symbol_kind,
+             symbol_name = excluded.symbol_name, qualified_name = excluded.qualified_name,
+             parent_symbol = excluded.parent_symbol, is_async = excluded.is_async,
+             start_line = excluded.start_line, end_line = excluded.end_line,
+             documentation_ranges = excluded.documentation_ranges, documentation = excluded.documentation
+         WHERE (chunks.language, chunks.symbol_kind, chunks.symbol_name, chunks.qualified_name,
+                chunks.parent_symbol, chunks.is_async, chunks.start_line, chunks.end_line,
+                chunks.documentation_ranges, chunks.documentation)
+            IS NOT (excluded.language, excluded.symbol_kind, excluded.symbol_name, excluded.qualified_name,
+                    excluded.parent_symbol, excluded.is_async, excluded.start_line, excluded.end_line,
+                    excluded.documentation_ranges, excluded.documentation)",
     )?.execute(params![
         chunk.id, file_id, display_path, chunk.language.map(language_name),
         symbol_name(chunk.symbol_kind), chunk.symbol_name, chunk.qualified_name, chunk.parent_symbol,

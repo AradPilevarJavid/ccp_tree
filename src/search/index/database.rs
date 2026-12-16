@@ -88,8 +88,16 @@ impl IndexLocation {
     }
 
     pub(super) fn connect(&self, writable: bool) -> Result<Connection> {
+        self.open(writable, writable)
+    }
+
+    pub(super) fn connect_for_embedding(&self) -> Result<Connection> {
+        self.open(true, false)
+    }
+
+    fn open(&self, writable: bool, create: bool) -> Result<Connection> {
         self.check_location()?;
-        let flags = if writable {
+        let flags = if create {
             let directory = self.database.parent().expect("index path has a parent");
             let mut builder = fs::DirBuilder::new();
             builder.recursive(true);
@@ -112,7 +120,11 @@ impl IndexLocation {
                 "No index at {}; run ccp index with the same repository and index directory",
                 self.database.display()
             );
-            OpenFlags::SQLITE_OPEN_READ_ONLY
+            if writable {
+                OpenFlags::SQLITE_OPEN_READ_WRITE
+            } else {
+                OpenFlags::SQLITE_OPEN_READ_ONLY
+            }
         };
         let connection = Connection::open_with_flags(&self.database, flags).with_context(|| {
             format!(

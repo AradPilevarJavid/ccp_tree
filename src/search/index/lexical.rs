@@ -155,14 +155,14 @@ impl Candidate {
     }
 }
 
-struct PathFilter {
-    exact: Vec<u8>,
-    first_child: Vec<u8>,
-    end_children: Vec<u8>,
+pub(super) struct PathFilter {
+    pub(super) exact: Vec<u8>,
+    pub(super) first_child: Vec<u8>,
+    pub(super) end_children: Vec<u8>,
 }
 
 impl PathFilter {
-    fn new(path: &Path) -> Result<Option<Self>> {
+    pub(super) fn new(path: &Path) -> Result<Option<Self>> {
         ensure!(
             path.components()
                 .all(|component| matches!(component, Component::Normal(_) | Component::CurDir)),
