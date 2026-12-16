@@ -956,7 +956,7 @@ The goal is to let a developer ask a natural-language question about a repositor
 | 2 | Tree-sitter parsing and symbol-aware chunks | [x] Accepted |
 | 3 | SQLite persistence and full-text index foundation | [x] Accepted |
 | 4 | Lexical search with BM25 | [x] Accepted |
-| 5 | Local semantic search with embeddings | [ ] Not started |
+| 5 | Local semantic search with embeddings | [x] Verified |
 | 6 | Hybrid retrieval, ranking, and evaluation | [ ] Not started |
 | 7 | Optional LLM provider integration | [ ] Not started |
 | 8 | Hardening, documentation, and release readiness | [ ] Not started |
@@ -1128,25 +1128,25 @@ The normal `ccp search` command must not call an LLM. `ccp explain` is an explic
 
 **Implementation tasks**
 
-- [ ] Define an embedding-provider abstraction that supports batching and reports model identity and vector dimensions.
-- [ ] Integrate FastEmbed as the first local embedding backend.
-- [ ] Select and document an initial embedding model suitable for code and natural-language queries; record its exact identity and revision when available.
-- [ ] Embed code chunks with useful surrounding metadata, such as file path, symbol name, and parent declaration, without allowing metadata to overwhelm the source content.
-- [ ] Store vectors locally and associate each vector with its chunk, model identity, and dimensions.
-- [ ] Implement cosine-similarity retrieval with input validation and deterministic handling of invalid or zero-length vectors.
-- [ ] Generate embeddings only for new or changed chunks. Reuse existing vectors for unchanged chunks when the model and chunking inputs match.
-- [ ] Detect model/dimension changes and require a controlled re-embedding or index rebuild rather than mixing incompatible vectors.
-- [ ] Explain first-run model download behavior and provide a way to use an already available model in offline workflows.
-- [ ] Start with exact vector comparison. Defer HNSW or a separate vector database until benchmarks demonstrate a need.
+- [x] Define an embedding-provider abstraction that supports batching and reports model identity and vector dimensions.
+- [x] Integrate FastEmbed as the first local embedding backend.
+- [x] Select and document an initial embedding model suitable for code and natural-language queries; record its exact identity and revision when available.
+- [x] Embed code chunks with useful surrounding metadata, such as file path, symbol name, and parent declaration, without allowing metadata to overwhelm the source content.
+- [x] Store vectors locally and associate each vector with its chunk, model identity, and dimensions.
+- [x] Implement cosine-similarity retrieval with input validation and deterministic handling of invalid or zero-length vectors.
+- [x] Generate embeddings only for new or changed chunks. Reuse existing vectors for unchanged chunks when the model and chunking inputs match.
+- [x] Detect model/dimension changes and require a controlled re-embedding or index rebuild rather than mixing incompatible vectors.
+- [x] Explain first-run model download behavior and provide a way to use an already available model in offline workflows.
+- [x] Start with exact vector comparison. Defer HNSW or a separate vector database until benchmarks demonstrate a need.
 
 **Acceptance criteria**
 
-- [ ] Tests cover vector serialization/deserialization, dimension validation, cosine similarity, and nearest-result ordering.
-- [ ] Tests verify that changing a file only regenerates embeddings for its changed chunks.
-- [ ] Tests verify that incompatible embedding model metadata is detected.
-- [ ] A documented set of natural-language queries retrieves relevant code even when exact query terms are absent from the source.
-- [ ] Semantic indexing and querying work locally; no source code is sent to a remote service.
-- [ ] The lexical search path remains functional if the embedding model is unavailable or semantic indexing has not been run.
+- [x] Tests cover vector serialization/deserialization, dimension validation, cosine similarity, and nearest-result ordering.
+- [x] Tests verify that changing a file only regenerates embeddings for its changed chunks.
+- [x] Tests verify that incompatible embedding model metadata is detected.
+- [x] A documented set of natural-language queries retrieves relevant code even when exact query terms are absent from the source.
+- [x] Semantic indexing and querying work locally; no source code is sent to a remote service.
+- [x] The lexical search path remains functional if the embedding model is unavailable or semantic indexing has not been run.
 
 **Deliverable:** local semantic retrieval over indexed code chunks.
 
@@ -1330,8 +1330,9 @@ point-in-time inventory of individual files, so rerun after concurrent edits.
 
 Use `--rebuild` when scanner or chunking settings change or when implementation
 revisions invalidate saved chunks. Rebuilding replaces indexed data in one
-transaction. Schema version 1 has no older released schema to migrate; for a
-corrupt or incompatible database, keep the original and use a fresh
+transaction. Schema version 2 adds vectors through an atomic migration on the
+next index or embedding update. Lexical search can still read version 1 directly.
+For a corrupt or incompatible database, keep the original and use a fresh
 `--index-dir`. The index API is available in `search::index`.
 
 When grammar, chunk extraction, or scanner policy changes invalidate saved
@@ -1364,6 +1365,68 @@ by native path and source position. Repeated or overlapping matches for the
 same symbol are coalesced; distinct symbols can appear at overlapping ranges.
 The default result limit is 10, and the maximum is 100. Library callers can
 use `search::index::IndexLocation::search_lexical`.
+
+## Local semantic retrieval
+
+The library's `IndexLocation::synchronize_embeddings` embeds the chunks saved
+by `ccp index`. `IndexLocation::search_semantic` compares them by exact cosine
+similarity. Vectors are stored in SQLite as little-endian 32-bit floats, with
+model ID, revision, dimensions, and input format version. Short symbol,
+parent, and path context is prepended within a quarter of the source character
+count, capped at 128 characters. Removed chunks lose their vectors in the same
+transaction. Stable chunk IDs retain their vectors unless their input context
+changes; moving code to different byte offsets can change its ID.
+
+After a lexical update, synchronize embeddings again before semantic search.
+To replace the model or recompute all vectors, pass `EmbeddingUpdate::Reembed`
+(or `--reembed` to the example). This replaces only vectors and model metadata
+and rolls back on failure. `ccp search` remains lexical, even with no model.
+
+The optional `semantic-fastembed` feature uses quantized Jina Embeddings v2
+Base Code (`jinaai/jina-embeddings-v2-base-code`, revision
+`516f4baf13dec4ddddda8631e019b5737c8bc250`), with mean pooling, 768 dimensions,
+and a 512-token input limit. Install a trusted ONNX Runtime CPU library
+compatible with API 24 or newer and pass its path with `--runtime`. Building
+and running the tests does not download a model or require the runtime.
+
+Provision the model once using these commands, or copy the same files from
+another machine. The example uses the platform cache by default. On Linux:
+
+```bash
+revision=516f4baf13dec4ddddda8631e019b5737c8bc250
+model_dir="${XDG_CACHE_HOME:-$HOME/.cache}/ccp/models/jina-embeddings-v2-base-code/$revision"
+mkdir -p "$model_dir"
+for file in config.json tokenizer.json tokenizer_config.json special_tokens_map.json onnx/model_quantized.onnx; do
+  curl --fail --location "https://huggingface.co/jinaai/jina-embeddings-v2-base-code/resolve/$revision/$file" \
+    --output "$model_dir/${file##*/}" || break
+done
+```
+
+The five files total about 157 MiB. The backend verifies their SHA-256 hashes
+and loads them from disk, with no download fallback or telemetry. Set
+`--model-dir` to reuse a cache on another machine or in another directory.
+Once build dependencies and model files are available, run the example offline:
+
+```bash
+cargo run --offline --features semantic-fastembed --example semantic_search -- \
+  --root examples/semantic-fixture --model-dir "$model_dir" \
+  --runtime /path/to/libonnxruntime.so --index-dir "$(mktemp -d)" \
+  'Progressively wait longer after each failed request' \
+  'Hide credentials before writing diagnostic output' \
+  'Discard outdated entries from memory'
+```
+
+On Linux with ONNX Runtime 1.29.0, the five-function fixture returned these
+top results even though the matching functions do not use the query's terms:
+
+| Query | Top symbol | Cosine |
+|---|---|---:|
+| Progressively wait longer after each failed request | `backoff` | 0.4193 |
+| Hide credentials before writing diagnostic output | `redact` | 0.3900 |
+| Discard outdated entries from memory | `evict_expired` | 0.5277 |
+
+The cached rerun generated zero vectors and reused all five. This fixture is
+a reproducible relevance check; it does not measure quality across repositories.
 
 ## License 📜
 
