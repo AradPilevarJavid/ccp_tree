@@ -1,6 +1,6 @@
 use crate::exclude::{load_default_exclude_patterns, load_ignore_patterns, should_exclude};
 use anyhow::{Context, Result};
-use ignore::WalkBuilder;
+use ignore::{DirEntry, WalkBuilder};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -100,24 +100,57 @@ pub fn snapshot(root: &Path, options: &WalkOptions) -> Result<Snapshot> {
         });
     }
 
-    let root = root.to_path_buf();
-    let root_for_filter = root.clone();
+    let builder = repository_walk_builder(root, options, file_type.as_deref(), |_| true)?;
+    let mut tree = BTreeMap::new();
+    for result in builder.build() {
+        let entry = result?;
+        let path = entry.path();
+        if path == root {
+            continue;
+        }
+        let relative = path.strip_prefix(root).unwrap_or(path);
+        let components: Vec<String> = relative
+            .components()
+            .map(|component| component.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        let is_dir = entry
+            .file_type()
+            .map(|file_type| file_type.is_dir())
+            .unwrap_or(false);
+        if file_type.is_none() || (!is_dir && file_matches_type(path, file_type.as_deref())) {
+            insert_entry(&mut tree, &components, is_dir);
+        }
+    }
+
+    Ok(Snapshot {
+        root: root.to_path_buf(),
+        tree,
+    })
+}
+
+pub(crate) fn repository_walk_builder(
+    root: &Path,
+    options: &WalkOptions,
+    file_type: Option<&str>,
+    extra_filter: impl Fn(&DirEntry) -> bool + Send + Sync + 'static,
+) -> Result<WalkBuilder> {
+    let root_for_filter = root.to_path_buf();
     let include_useless = options.include_useless;
     let mut exclude_patterns = if include_useless {
         Vec::new()
     } else {
         load_default_exclude_patterns()?
     };
-    if let Some(file_type) = file_type.as_deref() {
+    if let Some(file_type) = file_type {
         exclude_patterns.retain(|pattern| !pattern.targets_file_type(file_type));
     }
     exclude_patterns.extend(load_ignore_patterns(
-        &root,
+        root,
         &options.exclude,
         options.mktree_ignore,
     )?);
 
-    let mut builder = WalkBuilder::new(&root);
+    let mut builder = WalkBuilder::new(root);
     builder
         .hidden(!options.include_hidden)
         .git_ignore(!options.no_ignore)
@@ -134,31 +167,10 @@ pub fn snapshot(root: &Path, options: &WalkOptions) -> Result<Snapshot> {
             .file_type()
             .map(|file_type| file_type.is_dir())
             .unwrap_or(false);
-        !should_exclude(relative, is_dir, &exclude_patterns)
+        !should_exclude(relative, is_dir, &exclude_patterns) && extra_filter(entry)
     });
 
-    let mut tree = BTreeMap::new();
-    for result in builder.build() {
-        let entry = result?;
-        let path = entry.path();
-        if path == root {
-            continue;
-        }
-        let relative = path.strip_prefix(&root).unwrap_or(path);
-        let components: Vec<String> = relative
-            .components()
-            .map(|component| component.as_os_str().to_string_lossy().into_owned())
-            .collect();
-        let is_dir = entry
-            .file_type()
-            .map(|file_type| file_type.is_dir())
-            .unwrap_or(false);
-        if file_type.is_none() || (!is_dir && file_matches_type(path, file_type.as_deref())) {
-            insert_entry(&mut tree, &components, is_dir);
-        }
-    }
-
-    Ok(Snapshot { root, tree })
+    Ok(builder)
 }
 
 fn fmt_tree_entries(entries: &BTreeMap<String, Entry>, prefix: &str) -> String {

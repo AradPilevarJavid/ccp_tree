@@ -7,6 +7,7 @@ pub mod launcher;
 pub mod parser;
 pub mod render;
 pub mod scaffold;
+pub mod search;
 pub mod secret;
 pub mod stats;
 pub mod template;

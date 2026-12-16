@@ -173,6 +173,7 @@ dependencies = [
  "infer",
  "mime_guess",
  "regex",
+ "ring",
  "semver",
  "serde",
  "serde_json",

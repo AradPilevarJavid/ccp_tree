@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 
-const MIME_DETECTION_BYTES: usize = 8 * 1024;
+pub(crate) const MIME_DETECTION_BYTES: usize = 8 * 1024;
 const MAX_CONTROL_BYTE_PERCENT: usize = 1;
 const MIN_BINARY_CONTROL_BYTES: usize = 3;
 
@@ -234,7 +234,7 @@ pub(crate) fn format_metadata(metadata: &FileMetadata) -> String {
     fields.join("; ")
 }
 
-fn has_binary_content_signature(bytes: &[u8]) -> bool {
+pub(crate) fn has_binary_content_signature(bytes: &[u8]) -> bool {
     infer::get(bytes)
         .map(|kind| !is_textual_mime(kind.mime_type()))
         .unwrap_or(false)
