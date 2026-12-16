@@ -954,7 +954,7 @@ The goal is to let a developer ask a natural-language question about a repositor
 |---|---|---|
 | 1 | Repository scanning and file inventory | [x] Accepted |
 | 2 | Tree-sitter parsing and symbol-aware chunks | [x] Accepted |
-| 3 | SQLite persistence and full-text index foundation | [ ] Not started |
+| 3 | SQLite persistence and full-text index foundation | [x] Accepted |
 | 4 | Lexical search with BM25 | [ ] Not started |
 | 5 | Local semantic search with embeddings | [ ] Not started |
 | 6 | Hybrid retrieval, ranking, and evaluation | [ ] Not started |
@@ -1074,25 +1074,25 @@ The normal `ccp search` command must not call an LLM. `ccp explain` is an explic
 
 **Implementation tasks**
 
-- [ ] Add SQLite access through `rusqlite` and create an explicit, versioned schema with migrations or a controlled rebuild path.
-- [ ] Store repository identity and root metadata, indexed files, code chunks, hashes, source ranges, and index metadata.
-- [ ] Create an FTS5 virtual table for searchable chunk content and useful metadata. Verify that FTS5 is available in the SQLite library used by supported builds.
-- [ ] Store indexes in a platform-appropriate user cache directory by default and provide a documented configuration override.
-- [ ] Use transactions for related file/chunk updates so a failed update cannot leave a partially updated index.
-- [ ] Upsert changed files, remove stale chunks for modified/deleted files, and skip unchanged content based on hashes.
-- [ ] Store schema version, parser/chunker version, and other metadata needed to determine whether an index must be rebuilt.
-- [ ] Define behavior for corrupt, missing, locked, or incompatible index databases and provide actionable errors.
-- [ ] Keep database operations behind an index API; do not make CLI code issue ad hoc SQL.
+- [x] Add SQLite access through `rusqlite` and create an explicit, versioned schema with migrations or a controlled rebuild path.
+- [x] Store repository identity and root metadata, indexed files, code chunks, hashes, source ranges, and index metadata.
+- [x] Create an FTS5 virtual table for searchable chunk content and useful metadata. Verify that FTS5 is available in the SQLite library used by supported builds.
+- [x] Store indexes in a platform-appropriate user cache directory by default and provide a documented configuration override.
+- [x] Use transactions for related file/chunk updates so a failed update cannot leave a partially updated index.
+- [x] Upsert changed files, remove stale chunks for modified/deleted files, and skip unchanged content based on hashes.
+- [x] Store schema version, parser/chunker version, and other metadata needed to determine whether an index must be rebuilt.
+- [x] Define behavior for corrupt, missing, locked, or incompatible index databases and provide actionable errors.
+- [x] Keep database operations behind an index API; do not make CLI code issue ad hoc SQL.
 
 **Acceptance criteria**
 
-- [ ] Tests cover creating, opening, closing, and reopening an index.
-- [ ] Tests verify that unchanged files are not unnecessarily reprocessed and that modifications/deletions remove stale records.
-- [ ] Tests verify transaction rollback and recovery behavior after an injected indexing failure.
-- [ ] FTS5 availability is tested rather than assumed.
-- [ ] Schema incompatibility is detected and handled explicitly.
-- [ ] Index data is not written into the project directory by default.
-- [ ] Existing ccp commands continue to pass their tests.
+- [x] Tests cover creating, opening, closing, and reopening an index.
+- [x] Tests verify that unchanged files are not unnecessarily reprocessed and that modifications/deletions remove stale records.
+- [x] Tests verify transaction rollback and recovery behavior after an injected indexing failure.
+- [x] FTS5 availability is tested rather than assumed.
+- [x] Schema incompatibility is detected and handled explicitly.
+- [x] Index data is not written into the project directory by default.
+- [x] Existing ccp commands continue to pass their tests.
 
 **Deliverable:** a persistent, versioned SQLite index with an FTS5 foundation.
 
