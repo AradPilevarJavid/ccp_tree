@@ -75,8 +75,9 @@ Use `--no-default-features` for a lexical-only installation, or add
 `--features clipboard` to keep clipboard support. On Linux the clipboard
 tries `wl-copy` (Wayland) and `xclip` (X11), then falls back to `arboard`.
 Desktop launcher generation is Linux-only and requires clipboard support.
-Search release checks were run on x86-64 Linux. Model and runtime assets are
-provisioned separately.
+Search release checks were run on x86-64 Linux. macOS CI runs lexical-only
+build and test checks; hybrid checks were not run on macOS or Windows. Model
+and runtime assets are provisioned separately.
 
 
 ### Install from the Arch User Repository
@@ -86,8 +87,9 @@ yay -S ccp_tree
 ```
 
 The AUR recipe builds an upstream tag with Cargo and installs its generated
-manual pages. The search examples below describe the current checkout; older
-published versions may predate search.
+manual pages. Repository CI does not build the AUR package. The search
+examples below describe the current checkout; older published versions may
+predate search.
 
 ### Install with NixOS
 
@@ -129,7 +131,8 @@ Add it to your system packages inside ```environment.systemPackages``` or to you
 
 
 The flake builds with Cargo defaults and installs generated manual pages.
-Supply the model files and a compatible ONNX Runtime shared library separately.
+Repository CI does not build the Nix package. Supply the model files and a
+compatible ONNX Runtime shared library separately.
 
 ## Man Pages 📚
 
@@ -497,6 +500,10 @@ for scripts, dashboards, and other tools that already speak JSON:
 | `--file-type <EXTENSION>`   | Include only files with this final extension (for example `rs` or `.rs`). |
 | `--max-size <BYTES>`        | Skip files larger than this size (default: 1 MB). |
 | `--max-chars <CHARS>`        | Limit the number of characters read from each file (for AI context windows). |
+| `--head <LINES>`             | Include only the first number of lines from each file. |
+| `--tail <LINES>`             | Include only the last number of lines from each file; conflicts with `--head`. |
+| `-t`, `--tokens`             | Count `o200k_base` tokens and exit. |
+| `-l`, `--lines`              | Output only the number of lines of code and exit. |
 | `--structure`, `-s`         | Output only the directory tree (Markdown). |
 | `--raw`                     | Output raw file contents only; cannot be combined with `-s`. |
 | `-r`                        | Apply character limits from the end of each file. |
@@ -509,6 +516,7 @@ for scripts, dashboards, and other tools that already speak JSON:
 | `--quiet`, `-q`             | Suppress non‑essential output. |
 | `-o`, `--output <FILE>`     | Write output to a file instead of stdout. |
 | `-c`, `--clipboard`         | Copy output to clipboard (requires the `clipboard` feature). |
+| `--no-clipboard`             | Do not copy to clipboard, overriding `.ccprc` (requires the `clipboard` feature). |
 
 Verbose mode is available for supported subcommands such as `ccp create`; it
 cannot be used with the root `ccp` command.
@@ -547,10 +555,16 @@ cannot be used with the root `ccp` command.
 | `-a`, `--all`                | Include default‑excluded directories (like `target`, `node_modules`). |
 | `-e`, `--exclude <PAT>`      | Exclude additional glob patterns (repeatable). |
 | `--max-size <BYTES>`         | Skip files larger than this size (default: 1 MB). |
-| `--max-chars <CHARS>`        | Limit the number of characters read from each file (for AI context windows). |
+| `--max-chars <CHARS>`         | Limit the number of characters read from each file (for AI context windows). |
+| `--head <LINES>`              | Include only the first number of lines from each file. |
+| `--tail <LINES>`              | Include only the last number of lines from each file; conflicts with `--head`. |
+| `-r`                          | Apply character limits from the end of each file. |
+| `-t`, `--tokens`              | Count `o200k_base` tokens and exit. |
+| `--file-type <EXTENSION>`     | Include only files with this final extension (for example `rs` or `.rs`). |
 | `--no-content`               | Omit file contents in the `.tree` output. |
 | `--security-scan`            | Analyze exported file contents for potential credentials. |
 | `--dry-run`                  | Preview the tree (colored) without writing. |
+| `--no-clipboard`              | Do not copy to clipboard, overriding `.ccprc` (requires the `clipboard` feature). |
 | `--verbose`, `-v`            | Print extra progress info. |
 | `--quiet`, `-q`              | Suppress non‑essential output. |
 
@@ -1231,17 +1245,17 @@ relevance judgments, and measurements.
 
 **Implementation tasks**
 
-- [ ] Review CLI consistency, command help, exit codes, quiet/verbose behavior, and configuration precedence.
-- [ ] Add machine-readable JSON output for search results if the library and CLI interfaces are stable enough to support it.
-- [ ] Generate/update relevant man pages and document every implemented search/index option.
-- [ ] Document supported languages, parser limitations, indexing storage, model downloads, offline behavior, privacy, and recovery/rebuild procedures.
-- [ ] Add integration tests for new repositories, empty repositories, large repositories, ignored files, malformed files, interrupted indexing, and stale indexes.
-- [ ] Test performance and memory use on representative small, medium, and large repositories. Set documented limits only after measurement.
-- [ ] Check concurrency and database locking behavior when multiple ccp processes access the same index.
-- [ ] Verify that existing snapshot, reverse, generate/create, launcher, configuration, update, and man-page workflows remain intact.
-- [ ] Review dependency footprint, platform support, package installation, and model download size.
-- [ ] Add troubleshooting guidance for missing grammars, unavailable FTS5, unavailable embedding models, incompatible indexes, and provider failures.
-- [ ] Publish a release note that distinguishes implemented capabilities from future ideas.
+- [x] Review CLI consistency, command help, exit codes, quiet/verbose behavior, and configuration precedence.
+- [x] Add machine-readable JSON output for search results if the library and CLI interfaces are stable enough to support it.
+- [x] Generate/update relevant man pages and document every implemented search/index option.
+- [x] Document supported languages, parser limitations, indexing storage, model downloads, offline behavior, privacy, and recovery/rebuild procedures.
+- [x] Add integration tests for new repositories, empty repositories, large repositories, ignored files, malformed files, interrupted indexing, and stale indexes.
+- [x] Test performance and memory use on representative small, medium, and large repositories. Set documented limits only after measurement.
+- [x] Check concurrency and database locking behavior when multiple ccp processes access the same index.
+- [x] Verify that existing snapshot, reverse, generate/create, launcher, configuration, update, and man-page workflows remain intact.
+- [x] Review dependency footprint, platform support, package installation, and model download size.
+- [x] Add troubleshooting guidance for missing grammars, unavailable FTS5, unavailable embedding models, incompatible indexes, and provider failures.
+- [x] Publish a release note that distinguishes implemented capabilities from future ideas.
 
 **Acceptance criteria**
 
