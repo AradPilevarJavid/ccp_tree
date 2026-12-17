@@ -247,6 +247,64 @@ fn hybrid_is_default_and_semantic_only_skips_fts_query_parsing() {
     );
 }
 
+#[cfg(feature = "semantic-fastembed")]
+#[test]
+fn remote_explain_requires_opt_in_before_credentials_or_retrieval() {
+    let fixture = Fixture::new();
+    fs::write(
+        fixture.repo.join(".ccprc"),
+        "[llm]\nprovider = 'openai-compatible'\nmodel = 'fixture'\nendpoint = 'https://example.test/v1'\napi_key_env = 'CCP_FIXTURE_MISSING_KEY'\n",
+    ).unwrap();
+    let explain = |args: &[&str]| {
+        let output = fixture
+            .ccp(&fixture.repo)
+            .args(["explain", "DO_NOT_ECHO_QUESTION"])
+            .args(args)
+            .env_remove("CCP_FIXTURE_MISSING_KEY")
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+        let message = String::from_utf8(output.stderr).unwrap();
+        assert!(!message.contains("DO_NOT_ECHO_QUESTION"));
+        message
+    };
+    assert!(explain(&[]).contains("requires --allow-remote"));
+    assert!(explain(&["--allow-remote"]).contains("API key environment variable"));
+}
+
+#[test]
+fn indexing_and_search_ignore_llm_settings() {
+    let fixture = Fixture::new();
+    fs::write(
+        fixture.repo.join(".ccprc"),
+        "[llm]\nprovider = 'openai-compatible'\nmodel = 'fixture'\nendpoint = 'not-an-available-endpoint'\napi_key_env = 'CCP_FIXTURE_MISSING_KEY'\n",
+    ).unwrap();
+    fs::write(fixture.repo.join("auth.rs"), "fn check_token() {}\n").unwrap();
+    stdout(fixture.command(&fixture.repo).output().unwrap());
+    let output = fixture
+        .ccp(&fixture.repo)
+        .args(["search", "check_token", "--lexical-only"])
+        .output()
+        .unwrap();
+    assert!(output.stderr.is_empty(), "{output:?}");
+    assert!(stdout(output).contains("auth.rs:1-1  function check_token"));
+
+    #[cfg(feature = "semantic-fastembed")]
+    {
+        let output = fixture
+            .ccp(&fixture.repo)
+            .args(["search", "check_token"])
+            .output()
+            .unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            error.contains("ccp index --embeddings") && !error.contains("LLM"),
+            "{error}"
+        );
+    }
+}
+
 #[test]
 fn hybrid_fuses_mocked_semantic_candidates_and_reports_stale_embeddings() {
     use ccp_tree::search::{

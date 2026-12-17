@@ -125,6 +125,8 @@ pub enum Command {
     Index(IndexCommand),
     /// Search the local code index (hybrid by default)
     Search(SearchCommand),
+    /// Explain code using hybrid retrieval and an explicitly configured LLM
+    Explain(ExplainCommand),
     /// Install the latest version from crates.io
     Update,
     /// Create a desktop launcher that runs `ccp -c` for its folder
@@ -227,6 +229,66 @@ pub struct LocalModelArgs {
     /// Path to the installed ONNX Runtime shared library for embeddings
     #[arg(long)]
     pub runtime: Option<PathBuf>,
+}
+
+#[derive(Parser)]
+pub struct ExplainCommand {
+    /// Question about indexed repository code
+    pub query: String,
+
+    /// Repository directory whose index to search
+    #[arg(long, default_value = ".")]
+    pub root: PathBuf,
+
+    /// Restrict evidence to a repository-relative file or directory
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+
+    /// Directory containing per-repository index directories
+    #[arg(long)]
+    pub index_dir: Option<PathBuf>,
+
+    /// Permit this invocation to send the question and evidence to the remote endpoint
+    #[arg(long)]
+    pub allow_remote: bool,
+
+    #[command(flatten)]
+    pub model: LocalModelArgs,
+
+    #[command(flatten)]
+    pub llm: LlmOptions,
+}
+
+#[derive(clap::Args, Debug, Clone, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LlmOptions {
+    /// LLM provider; an explicit selection is required
+    #[arg(long, value_enum)]
+    pub provider: Option<crate::llm::ProviderKind>,
+
+    /// Model name as configured by the LLM provider
+    #[arg(long = "llm-model")]
+    pub model: Option<String>,
+
+    /// LLM base URL (include /v1 for OpenAI-compatible endpoints that use it)
+    #[arg(long)]
+    pub endpoint: Option<String>,
+
+    /// Name of the environment variable holding the remote API key
+    #[arg(long)]
+    pub api_key_env: Option<String>,
+
+    /// HTTP request timeout in seconds (default: 60)
+    #[arg(long)]
+    pub timeout_secs: Option<u64>,
+
+    /// Maximum number of retrieved chunks (default: 6, maximum: 20)
+    #[arg(long)]
+    pub limit: Option<usize>,
+
+    /// Estimated input token budget, including the question (default: 4096)
+    #[arg(long)]
+    pub context_tokens: Option<usize>,
 }
 
 #[derive(Parser)]

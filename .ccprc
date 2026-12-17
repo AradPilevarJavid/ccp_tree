@@ -24,3 +24,13 @@
 # quiet = false
 # security_scan = false
 # force = false
+
+# Optional ccp explain settings. Remote requests also require --allow-remote.
+# [llm]
+# provider = "ollama"  # or "openai-compatible"
+# model = "your-installed-model"
+# endpoint = "http://127.0.0.1:11434"  # use an HTTPS base URL for a remote provider
+# api_key_env = "OPENAI_API_KEY"  # name only; set the value in your environment
+# timeout_secs = 60
+# limit = 6
+# context_tokens = 4096

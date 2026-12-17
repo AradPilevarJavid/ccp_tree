@@ -1,4 +1,4 @@
-use crate::cli::{Cli, Command};
+use crate::cli::{Cli, Command, LlmOptions};
 use crate::tree::normalize_file_type;
 use anyhow::{Context, Result};
 use clap::parser::ValueSource;
@@ -14,6 +14,8 @@ pub const CONFIG_FILE_NAME: &str = ".ccprc";
 pub struct Config {
     pub templates_dir: Option<PathBuf>,
     pub index_dir: Option<PathBuf>,
+    #[serde(default)]
+    pub llm: LlmOptions,
     pub clipboard: Option<bool>,
     pub include_hidden: Option<bool>,
     pub no_ignore: Option<bool>,
@@ -71,7 +73,10 @@ pub fn load_config_files(global: Option<&Path>, local: Option<&Path>) -> Result<
 pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Result<()> {
     #[cfg(not(feature = "clipboard"))]
     if config.clipboard == Some(true)
-        && !matches!(cli.command, Some(Command::Index(_) | Command::Search(_)))
+        && !matches!(
+            cli.command,
+            Some(Command::Index(_) | Command::Search(_) | Command::Explain(_))
+        )
     {
         anyhow::bail!(
             "Config enables 'clipboard', but this ccp build does not include clipboard support"
@@ -116,6 +121,16 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
                 config.index_dir.clone(),
             );
             Ok(())
+        }
+        Some(Command::Explain(command)) => {
+            if command.index_dir.is_none() {
+                command.index_dir = config.index_dir.clone();
+            }
+            command.llm = config
+                .llm
+                .clone()
+                .with_overrides(std::mem::take(&mut command.llm));
+            command.llm.validate()
         }
         Some(Command::Reverse(command)) => {
             let matches = matches
@@ -380,8 +395,19 @@ fn validate_content_options(
 fn read_config(path: &Path) -> Result<Config> {
     let contents = fs::read_to_string(path)
         .with_context(|| format!("Failed to read config {}", path.display()))?;
-    let mut config: Config = toml::from_str(&contents)
-        .with_context(|| format!("Failed to parse config {}", path.display()))?;
+    let mut config: Config = toml::from_str(&contents).map_err(|error| {
+        let line = error.span().map_or(1, |span| {
+            contents.as_bytes()[..span.start.min(contents.len())]
+                .iter()
+                .filter(|&&byte| byte == b'\n')
+                .count()
+                + 1
+        });
+        anyhow::anyhow!(
+            "Failed to parse config {} at line {line}; check setting names and value types",
+            path.display()
+        )
+    })?;
     for directory in [&mut config.templates_dir, &mut config.index_dir] {
         if let Some(relative) = directory.as_ref().filter(|path| path.is_relative()) {
             *directory = Some(
@@ -410,6 +436,7 @@ fn paths_refer_to_same_file(left: &Path, right: &Path) -> bool {
 
 impl Config {
     fn merge(&mut self, higher_priority: Config) {
+        self.llm = std::mem::take(&mut self.llm).with_overrides(higher_priority.llm);
         if higher_priority.head.is_some() || higher_priority.tail.is_some() {
             self.head = None;
             self.tail = None;
@@ -469,6 +496,51 @@ impl Config {
             self.from_end.unwrap_or(false),
             self.max_chars,
         )
+    }
+}
+
+impl LlmOptions {
+    fn with_overrides(self, higher: Self) -> Self {
+        Self {
+            provider: higher.provider.or(self.provider),
+            model: higher.model.or(self.model),
+            endpoint: higher.endpoint.or(self.endpoint),
+            api_key_env: higher.api_key_env.or(self.api_key_env),
+            timeout_secs: higher.timeout_secs.or(self.timeout_secs),
+            limit: higher.limit.or(self.limit),
+            context_tokens: higher.context_tokens.or(self.context_tokens),
+        }
+    }
+
+    fn validate(&self) -> Result<()> {
+        use crate::explain::{MAX_CHUNKS, MAX_CONTEXT_TOKENS};
+        anyhow::ensure!(
+            self.timeout_secs
+                .is_none_or(|value| (1..=600).contains(&value)),
+            "LLM timeout must be between 1 and 600 seconds"
+        );
+        anyhow::ensure!(
+            self.limit
+                .is_none_or(|value| (1..=MAX_CHUNKS).contains(&value)),
+            "Explanation limit must be between 1 and {MAX_CHUNKS}"
+        );
+        anyhow::ensure!(
+            self.context_tokens
+                .is_none_or(|value| (1..=MAX_CONTEXT_TOKENS).contains(&value)),
+            "Context budget must be between 1 and {MAX_CONTEXT_TOKENS} tokens"
+        );
+        anyhow::ensure!(
+            self.api_key_env.as_ref().is_none_or(|name| {
+                name.bytes()
+                    .next()
+                    .is_some_and(|first| first.is_ascii_alphabetic() || first == b'_')
+                    && name
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            }),
+            "LLM credential configuration must name an environment variable"
+        );
+        Ok(())
     }
 }
 
@@ -701,6 +773,52 @@ mod tests {
         assert!(error.to_string().contains(&path.display().to_string()));
 
         fs::remove_dir_all(root).expect("test root should be removed");
+    }
+
+    #[test]
+    fn explanation_settings_merge_per_field_and_validate_after_cli_overrides() {
+        use crate::llm::ProviderKind;
+        let local: Config = toml::from_str(
+            "[llm]\nprovider = 'ollama'\nmodel = 'local-model'\ntimeout_secs = 40\nlimit = 5\n",
+        )
+        .unwrap();
+        let global: Config = toml::from_str(
+            "[llm]\nprovider = 'openai-compatible'\nendpoint = 'https://example.test/v1'\napi_key_env = 'MY_LLM_KEY'\nlimit = 21\n",
+        ).unwrap();
+        let mut config = local;
+        config.merge(global);
+        let (mut cli, matches) = parse(&["ccp", "explain", "question"]);
+        assert!(apply_config(&mut cli, &matches, &config)
+            .unwrap_err()
+            .to_string()
+            .contains("Explanation limit"));
+        let (mut cli, matches) = parse(&[
+            "ccp",
+            "explain",
+            "question",
+            "--limit",
+            "2",
+            "--llm-model",
+            "cli-model",
+            "--context-tokens",
+            "1000",
+        ]);
+        apply_config(&mut cli, &matches, &config).unwrap();
+        let Some(Command::Explain(command)) = cli.command else {
+            panic!("expected explain");
+        };
+        assert_eq!(command.llm.provider, Some(ProviderKind::OpenaiCompatible));
+        assert_eq!(
+            command.llm.endpoint.as_deref(),
+            Some("https://example.test/v1")
+        );
+        assert_eq!(command.llm.api_key_env.as_deref(), Some("MY_LLM_KEY"));
+        assert_eq!(command.llm.model.as_deref(), Some("cli-model"));
+        assert_eq!(command.llm.timeout_secs, Some(40));
+        assert_eq!(command.llm.limit, Some(2));
+        assert_eq!(command.llm.context_tokens, Some(1000));
+        assert!(!command.allow_remote);
+        assert!(toml::from_str::<Config>("[llm]\nallow_remote = true\n").is_err());
     }
 
     #[test]

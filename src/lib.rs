@@ -1,9 +1,11 @@
 pub mod cli;
 pub mod config;
 pub mod exclude;
+pub mod explain;
 pub mod file;
 pub mod git;
 pub mod launcher;
+pub mod llm;
 pub mod parser;
 pub mod render;
 pub mod scaffold;

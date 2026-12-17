@@ -1471,6 +1471,47 @@ top results even though the matching functions do not use the query's terms:
 The cached rerun generated zero vectors and reused all five. This fixture is
 a reproducible relevance check; it does not measure quality across repositories.
 
+## Explain indexed code with an LLM
+
+`ccp explain` uses the same local embeddings and hybrid index as `ccp search`.
+Synchronize the index with `ccp index --embeddings` first. Neither indexing nor
+ordinary search contacts an LLM.
+
+```bash
+# Start a local Ollama daemon with OLLAMA_NO_CLOUD=1 and use an installed model.
+ccp explain "How is authentication enforced?" --runtime "$runtime" \
+  --provider ollama --llm-model "$ollama_model"
+
+# Set OPENAI_API_KEY in your environment before running this command.
+ccp explain "How is authentication enforced?" --runtime "$runtime" \
+  --provider openai-compatible --llm-model "$remote_model" \
+  --endpoint https://api.example.com/v1 --allow-remote
+```
+
+Set `provider`, `model`, `endpoint`, `api_key_env`, `timeout_secs`, `limit`,
+and `context_tokens` in the optional `[llm]` section of `.ccprc`. CLI options
+override the global file, which overrides the repository file. Keep remote
+settings in a trusted configuration and put only the **name** of a credential
+environment variable in the config (`OPENAI_API_KEY` by default). The Ollama
+endpoint defaults to `http://127.0.0.1:11434` and must be a literal loopback
+address. Use a trusted daemon with its cloud features disabled.
+
+Remote explanations require an explicitly configured remote provider, an
+HTTPS endpoint, and `--allow-remote` on each invocation. Before sending the
+question and the selected indexed chunks, the CLI prints the destination,
+file ranges, and estimated prompt size to stderr. Redirects and environment
+proxies are disabled. Use `--path` to narrow what can be shared. The default
+limit is six chunks (maximum 20), the default context budget is 4,096 estimated
+tokens (maximum 16,384), and the default timeout is 60 seconds per request.
+The budget includes the question and instructions; chunks that do not fit
+are skipped. Ctrl-C stops the local command; a request already received by a
+server may continue there.
+
+The model is asked to treat repository text as data and report when evidence
+is insufficient. Each displayed citation comes from a chunk actually sent to
+the model. Citation validation does not prove that model prose is correct;
+check the cited code before relying on an explanation.
+
 ## License 📜
 
 GPLv3 (GPL-3.0-or-later) – see [LICENSE](LICENSE).  

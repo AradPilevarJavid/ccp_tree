@@ -35,6 +35,9 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command as ProcessCommand;
 
+#[cfg(feature = "semantic-fastembed")]
+mod explain_cli;
+
 #[cfg(feature = "clipboard")]
 use ccp_tree::set_clipboard;
 
@@ -56,12 +59,15 @@ fn main() -> Result<()> {
         Some(Command::Search(command)) => {
             ccp_tree::config::load_config_for_directory(&command.root)?
         }
+        Some(Command::Explain(command)) => {
+            ccp_tree::config::load_config_for_directory(&command.root)?
+        }
         _ => ccp_tree::load_default_config()?,
     };
     apply_config(&mut cli, &matches, &config)?;
     if !matches!(
         cli.command,
-        Some(Command::Update | Command::Index(_) | Command::Search(_))
+        Some(Command::Update | Command::Index(_) | Command::Search(_) | Command::Explain(_))
     ) {
         update::notify_if_available();
     }
@@ -69,6 +75,12 @@ fn main() -> Result<()> {
         Some(Command::Update) => run_update(),
         Some(Command::Index(command)) => run_index(command),
         Some(Command::Search(command)) => run_search(command),
+        #[cfg(feature = "semantic-fastembed")]
+        Some(Command::Explain(command)) => explain_cli::run(command),
+        #[cfg(not(feature = "semantic-fastembed"))]
+        Some(Command::Explain(_)) => anyhow::bail!(
+            "This build cannot run hybrid explanations; enable the semantic-fastembed feature"
+        ),
         Some(Command::Launcher(command)) => run_launcher(command),
         Some(Command::Generate(command)) | Some(Command::Create(command)) => run_generate(command),
         Some(Command::Reverse(command)) => run_reverse(command),

@@ -230,6 +230,7 @@ dependencies = [
  "tree-sitter-rust",
  "tree-sitter-typescript",
  "ureq",
+ "url",
 ]
 
 [[package]]

@@ -39,6 +39,7 @@ tree-sitter-python = "0.25.0"
 tree-sitter-rust = "0.24.2"
 tree-sitter-typescript = "0.23.2"
 ureq = { version = "2.12", default-features = false, features = ["json", "tls"] }
+url = "2.5"
 
 [[bin]]
 name = "ccp"
