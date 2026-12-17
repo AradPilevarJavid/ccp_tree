@@ -17,6 +17,11 @@ cargo clippy --all-targets --all-features -- -D warnings
 Run `cargo fmt --all` to format code before committing. If you change a
 dependency or build-related file, include the resulting `Cargo.lock` changes.
 
+To verify the documented lexical-only clean install workflow, run
+`bash scripts/smoke-clean-install.sh`. It installs into a temporary prefix,
+uses an isolated HOME and cache directory, checks indexing and JSON search,
+and removes the temporary files on exit or failure.
+
 ## Submitting changes
 
 1. Create a focused branch from `master`.

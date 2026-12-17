@@ -34,6 +34,9 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
 
+      - name: Smoke test clean lexical installation
+        run: bash scripts/smoke-clean-install.sh
+
   macos-lexical:
     name: macOS lexical build and tests
     runs-on: macos-latest
