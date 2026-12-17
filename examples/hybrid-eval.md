@@ -3,7 +3,7 @@
 The [v1 judgments](hybrid-eval-v1.json) contain nine questions with manually
 reviewed relevant path and symbol pairs and a rationale for each judgment.
 The corpus is `src/search/` and `src/config.rs` at
-`c8ac22aaa948f7b9e42572a785e7ede9496e4e68`: 15 indexed files and 266 chunks.
+`ad82d4ffe06cd346ef41819a6e2b698dd02e8467`: 15 indexed files and 266 chunks.
 The set mixes natural-language questions, exact identifiers, and short
 keyword queries. It is a regression fixture for this repository.
 
@@ -17,7 +17,7 @@ to the local model directory and shared library before running:
 cargo build --offline --bin ccp --example hybrid_eval
 bench=$(mktemp -d)
 mkdir "$bench/source"
-git archive c8ac22aaa948f7b9e42572a785e7ede9496e4e68 src/search src/config.rs \
+git archive ad82d4ffe06cd346ef41819a6e2b698dd02e8467 src/search src/config.rs \
   | tar -x -C "$bench/source"
 export XDG_CONFIG_HOME="$bench/config"
 

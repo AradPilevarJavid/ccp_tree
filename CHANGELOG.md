@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Local code indexing and BM25 search, with incremental SQLite updates and
+  Tree-sitter chunks for Rust, Python, JavaScript, TypeScript, and TSX.
+- Hybrid search combines BM25 and local cosine retrieval. Semantic and hybrid
+  modes require provisioned model assets and ONNX Runtime; lexical search
+  works offline without them. Search can emit versioned JSON with ranked
+  source locations.
+- Optional `ccp explain` uses a local Ollama daemon or an explicitly authorized
+  HTTPS endpoint. Ordinary indexing and search never invoke an LLM.
+- Standalone index, search, and explain manuals, setup and recovery guidance,
+  and a reproducible performance report. Semantic retrieval scans eligible
+  vectors exactly, and generated explanations still need human review.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added

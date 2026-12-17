@@ -4,10 +4,10 @@ use std::path::PathBuf;
 #[derive(Parser)]
 #[command(name = "ccp")]
 #[command(version)]
-#[command(about = "Snapshot, scaffold, and blueprint projects")]
+#[command(about = "Snapshot, scaffold, and search projects")]
 #[command(long_about = "\
 Create AI-friendly project snapshots, inspect directory structures, produce \
-reusable .tree blueprints, and scaffold projects from those blueprints.")]
+reusable .tree blueprints, scaffold projects, and search a local code index.")]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -171,6 +171,10 @@ pub struct IndexCommand {
     #[arg(long, default_value_t = crate::search::scanner::ScanOptions::default().max_size)]
     pub max_size: u64,
 
+    /// Suppress indexing progress on stderr
+    #[arg(short, long)]
+    pub quiet: bool,
+
     /// Synchronize local embeddings after updating the lexical index
     #[arg(long, conflicts_with = "status")]
     pub embeddings: bool,
@@ -192,13 +196,17 @@ pub struct SearchCommand {
     #[arg(long, default_value = ".")]
     pub root: PathBuf,
 
-    /// Maximum number of results
+    /// Maximum number of results (1–100)
     #[arg(long, default_value_t = crate::search::index::DEFAULT_SEARCH_LIMIT)]
     pub limit: usize,
 
     /// Restrict results to a repository-relative file or directory
     #[arg(long)]
     pub path: Option<PathBuf>,
+
+    /// Write versioned JSON results instead of terminal output
+    #[arg(long)]
+    pub json: bool,
 
     /// Directory containing per-repository index directories
     #[arg(long)]
@@ -298,11 +306,11 @@ pub struct GenerateCommand {
     pub root: PathBuf,
 
     /// Read structure from a .tree file
-    #[arg(short, long)]
+    #[arg(short, long, conflicts_with_all = ["template", "inline"])]
     pub input: Option<PathBuf>,
 
     /// Load a .tree file from the templates directory
-    #[arg(long)]
+    #[arg(long, conflicts_with = "inline")]
     pub template: Option<String>,
 
     /// Directory containing .tree templates

@@ -37,6 +37,7 @@ use std::process::Command as ProcessCommand;
 
 #[cfg(feature = "semantic-fastembed")]
 mod explain_cli;
+mod search_json;
 
 #[cfg(feature = "clipboard")]
 use ccp_tree::set_clipboard;
@@ -111,7 +112,9 @@ fn run_index(command: IndexCommand) -> Result<()> {
             status.last_indexed_at.as_deref().unwrap_or("never")
         );
     } else {
-        eprintln!("Indexing {}…", location.root().display());
+        if !command.quiet {
+            eprintln!("Indexing {}…", location.root().display());
+        }
         let report = location.synchronize(&IndexOptions {
             scan: ScanOptions {
                 include_hidden: command.include_hidden,
@@ -158,6 +161,9 @@ fn run_search(command: SearchCommand) -> Result<()> {
     };
     if command.lexical_only {
         let results = location.search_lexical(&command.query, &options)?;
+        if command.json {
+            return search_json::lexical(&results);
+        }
         print_no_matches(results.is_empty());
         for hit in results {
             print_hit(
@@ -178,7 +184,11 @@ fn run_search(command: SearchCommand) -> Result<()> {
     #[cfg(feature = "semantic-fastembed")]
     {
         let mut provider = LocalProvider::new(&command.model);
-        match search_with_embeddings(&command, &location, &options, &mut provider)? {
+        let hits = search_with_embeddings(&command, &location, &options, &mut provider)?;
+        if command.json {
+            return search_json::embedded(&hits);
+        }
+        match hits {
             EmbeddedHits::Semantic(results) => {
                 print_no_matches(results.is_empty());
                 for (index, hit) in results.into_iter().enumerate() {
@@ -367,7 +377,12 @@ fn help_command_from_args() -> Option<ClapCommand> {
         let subcommand = command
             .find_subcommand_mut(arg)
             .map(|subcommand| subcommand.clone())?;
-        command = subcommand;
+        let bin_name = format!(
+            "{} {}",
+            command.get_bin_name().unwrap_or(command.get_name()),
+            subcommand.get_name()
+        );
+        command = subcommand.bin_name(bin_name);
     }
 
     Some(command)
@@ -699,13 +714,6 @@ fn run_generate(command: GenerateCommand) -> Result<()> {
 }
 
 fn load_generate_input(command: &GenerateCommand) -> Result<String> {
-    let provided = command.input.is_some() as u8
-        + command.template.is_some() as u8
-        + command.inline.is_some() as u8;
-    if provided > 1 {
-        anyhow::bail!("Use only one of --input, --template, or --inline");
-    }
-
     if let Some(inline) = &command.inline {
         return Ok(inline.replace("\\n", "\n"));
     }
@@ -740,6 +748,23 @@ fn write_output(output_path: Option<PathBuf>, output: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generation_rejects_multiple_inputs_as_usage_errors() {
+        for command in ["create", "generate"] {
+            for options in [
+                ["--input", "file.tree", "--template", "rust"],
+                ["--input", "file.tree", "--inline", "main.rs"],
+                ["--template", "rust", "--inline", "main.rs"],
+            ] {
+                let result = Cli::try_parse_from(["ccp", command].into_iter().chain(options));
+                assert!(matches!(
+                    result,
+                    Err(error) if error.kind() == clap::error::ErrorKind::ArgumentConflict
+                ));
+            }
+        }
+    }
 
     #[cfg(feature = "semantic-fastembed")]
     #[test]

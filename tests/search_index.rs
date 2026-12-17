@@ -77,6 +77,218 @@ fn database(output: &str) -> PathBuf {
 }
 
 #[test]
+fn search_json_preserves_order_and_source_locations_and_reports_errors_separately() {
+    let fixture = Fixture::new();
+    fs::write(fixture.repo.join("a.rs"), "\nfn check() {}\n").unwrap();
+    fs::write(fixture.repo.join("b.rs"), "fn check() {}\n").unwrap();
+    let search = |query: &str, args: &[&str]| {
+        fixture
+            .ccp(&fixture.repo)
+            .args(["search", query, "--lexical-only", "--json"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let missing = search("check", &[]);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(missing.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("No index"));
+
+    stdout(fixture.command(&fixture.repo).output().unwrap());
+    let result = stdout(search("check", &[]));
+    assert_eq!(result, stdout(search("check", &[])));
+    let json: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(json["schema_version"], 1);
+    assert_eq!(json["mode"], "lexical");
+    let hits = json["results"].as_array().unwrap();
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0]["path"], "a.rs");
+    assert_eq!(hits[0]["start_line"], 2);
+    assert_eq!(hits[0]["end_line"], 2);
+    assert_eq!(hits[0]["symbol"], "check");
+    assert_eq!(hits[0]["symbol_kind"], "function");
+    assert_eq!(hits[0]["rank"], 1);
+    assert_eq!(hits[0]["lexical_rank"], 1);
+    assert!(hits[0]["semantic_rank"].is_null());
+    assert!(hits[0]["score"].is_number());
+    assert_eq!(hits[1]["path"], "b.rs");
+
+    let result = stdout(search("check", &["--path", "b.rs", "--limit", "1"]));
+    let json: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(json["results"].as_array().unwrap().len(), 1);
+    assert_eq!(json["results"][0]["path"], "b.rs");
+    let result = stdout(search("nothingmatches", &[]));
+    let json: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert!(json["results"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn indexes_empty_and_mixed_repositories_with_scanner_limits() {
+    let fixture = Fixture::new();
+    let index = || {
+        fixture
+            .command(&fixture.repo)
+            .args(["--max-size", "256", "--exclude", "excluded.rs"])
+            .output()
+            .unwrap()
+    };
+    let empty = stdout(index());
+    assert!(empty.contains("0 files, 0 chunks"));
+    fs::write(fixture.repo.join(".ignore"), "ignored.rs\n").unwrap();
+    for name in ["ignored.rs", "excluded.rs"] {
+        fs::write(fixture.repo.join(name), "fn filtered() {}").unwrap();
+    }
+    fs::write(fixture.repo.join("oversized.rs"), "x".repeat(257)).unwrap();
+    fs::write(
+        fixture.repo.join("fallback.go"),
+        "package mixed\nfunc fallback() {}\n",
+    )
+    .unwrap();
+    fs::write(
+        fixture.repo.join("malformed.rs"),
+        "fn usable() {}\nfn broken(\n",
+    )
+    .unwrap();
+    for number in 0..256 {
+        fs::write(
+            fixture.repo.join(format!("source_{number}.rs")),
+            format!("fn sample_{number}() {{}}"),
+        )
+        .unwrap();
+    }
+    let report = stdout(index());
+    assert!(report.contains("258 files"), "{report}");
+    let connection = rusqlite::Connection::open(database(&report)).unwrap();
+    let diagnostics: i64 = connection
+        .query_row("SELECT count(*) FROM diagnostics", [], |row| row.get(0))
+        .unwrap();
+    assert!(diagnostics > 0);
+    for (query, expected) in [
+        ("fallback", "fallback.go:1-2"),
+        ("usable", "malformed.rs:1-1"),
+        ("filtered", "No matching indexed code."),
+    ] {
+        assert!(stdout(
+            fixture
+                .ccp(&fixture.repo)
+                .args(["search", query, "--lexical-only"])
+                .output()
+                .unwrap()
+        )
+        .contains(expected));
+    }
+}
+
+#[test]
+fn readers_see_committed_index_while_a_writer_is_blocked() {
+    use std::process::Stdio;
+
+    let fixture = Fixture::new();
+    let path = fixture.repo.join("source.rs");
+    fs::write(&path, "fn original() {}").unwrap();
+    let db = database(&stdout(fixture.command(&fixture.repo).output().unwrap()));
+    let guard = rusqlite::Connection::open(&db).unwrap();
+    guard.execute_batch("BEGIN IMMEDIATE").unwrap();
+    fs::write(&path, "fn replacement() {}").unwrap();
+    let writer = fixture
+        .command(&fixture.repo)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let search = |query: &str| {
+        stdout(
+            fixture
+                .ccp(&fixture.repo)
+                .args(["search", query, "--lexical-only"])
+                .output()
+                .unwrap(),
+        )
+    };
+    assert!(search("original").contains("function original"));
+    let blocked = writer.wait_with_output().unwrap();
+    assert!(!blocked.status.success());
+    assert!(String::from_utf8_lossy(&blocked.stderr).contains("retry"));
+    assert!(search("replacement").contains("No matching indexed code."));
+    guard.execute_batch("ROLLBACK").unwrap();
+
+    let writer = fixture
+        .command(&fixture.repo)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let competing = fixture.command(&fixture.repo).output().unwrap();
+    let first = stdout(writer.wait_with_output().unwrap());
+    let second = stdout(competing);
+    assert_eq!(
+        first.contains("1 modified") as u8 + second.contains("1 modified") as u8,
+        1
+    );
+    assert!(search("replacement").contains("function replacement"));
+    assert!(search("original").contains("No matching indexed code."));
+}
+
+#[test]
+fn killed_writer_leaves_the_previous_index_readable_and_rebuildable() {
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    let fixture = Fixture::new();
+    let source = fixture.repo.join("source.rs");
+    fs::write(&source, "fn original() {}").unwrap();
+    let db = database(&stdout(fixture.command(&fixture.repo).output().unwrap()));
+    let journal = db.with_file_name("index.db-journal");
+    let guard = rusqlite::Connection::open(&db).unwrap();
+    guard
+        .execute_batch("BEGIN; SELECT count(*) FROM chunks;")
+        .unwrap();
+    fs::write(&source, "fn replacement() {}").unwrap();
+    let mut writer = fixture
+        .command(&fixture.repo)
+        .arg("--rebuild")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let saw_journal = loop {
+        if journal.is_file() {
+            break true;
+        }
+        if writer.try_wait().unwrap().is_some() || Instant::now() >= deadline {
+            break false;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let killed = writer.kill();
+    let status = writer.wait().unwrap();
+    assert!(saw_journal, "writer never created a rollback journal");
+    killed.unwrap();
+    assert!(!status.success());
+    guard.execute_batch("ROLLBACK").unwrap();
+    let search = |query: &str| {
+        stdout(
+            fixture
+                .ccp(&fixture.repo)
+                .args(["search", query, "--lexical-only"])
+                .output()
+                .unwrap(),
+        )
+    };
+    assert!(search("original").contains("function original"));
+    assert!(search("replacement").contains("No matching indexed code."));
+    stdout(
+        fixture
+            .command(&fixture.repo)
+            .arg("--rebuild")
+            .output()
+            .unwrap(),
+    );
+    assert!(search("replacement").contains("function replacement"));
+}
+
+#[test]
 fn indexes_current_directory_and_reports_status_rebuild_and_changes() {
     let fixture = Fixture::new();
     let run = |args: &[&str]| {
@@ -115,6 +327,76 @@ fn indexes_current_directory_and_reports_status_rebuild_and_changes() {
     assert!(stdout(run(&["--status"])).contains("Files: 1"));
     assert!(stdout(run(&[])).contains("1 removed"));
     assert!(!run(&["--status", "--rebuild"]).status.success());
+}
+
+#[test]
+fn quiet_index_keeps_the_report_and_suppresses_progress() {
+    let fixture = Fixture::new();
+    let quiet = |args: &[&str]| fixture.command(&fixture.repo).args(args).output().unwrap();
+    let result = quiet(&["--quiet"]);
+    assert!(result.stderr.is_empty());
+    assert!(stdout(result).contains("0 files, 0 chunks"));
+    fs::write(fixture.home.join(".ccprc"), "quiet = true\n").unwrap();
+    let result = quiet(&[]);
+    assert!(result.stderr.is_empty());
+    assert!(stdout(result).contains("0 files, 0 chunks"));
+}
+
+#[cfg(not(feature = "semantic-fastembed"))]
+#[test]
+fn disabled_semantics_has_actionable_errors() {
+    let fixture = Fixture::new();
+    stdout(fixture.command(&fixture.repo).output().unwrap());
+    for args in [
+        &["index", "--embeddings"][..],
+        &["search", "code", "--json"][..],
+        &["search", "code", "--semantic-only"][..],
+        &["explain", "code"][..],
+    ] {
+        let error = fixture.ccp(&fixture.repo).args(args).output().unwrap();
+        assert_eq!(error.status.code(), Some(1));
+        assert!(error.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&error.stderr).contains("semantic-fastembed"));
+    }
+}
+
+#[test]
+fn incompatible_index_is_preserved_and_can_be_recovered_in_a_new_directory() {
+    let fixture = Fixture::new();
+    fs::write(fixture.repo.join("source.rs"), "fn sample() {}").unwrap();
+    let db = database(&stdout(fixture.command(&fixture.repo).output().unwrap()));
+    let connection = rusqlite::Connection::open(&db).unwrap();
+    connection
+        .pragma_update(None, "user_version", 1000)
+        .unwrap();
+    let rebuild = fixture
+        .command(&fixture.repo)
+        .arg("--rebuild")
+        .output()
+        .unwrap();
+    assert_eq!(rebuild.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&rebuild.stderr).contains("Incompatible index schema"));
+    let version: u32 = connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 1000);
+
+    let fresh = fixture.directory.join("fresh");
+    stdout(
+        fixture
+            .command(&fixture.repo)
+            .arg("--index-dir")
+            .arg(&fresh)
+            .output()
+            .unwrap(),
+    );
+    let result = fixture
+        .ccp(&fixture.repo)
+        .args(["search", "sample", "--lexical-only", "--index-dir"])
+        .arg(fresh)
+        .output()
+        .unwrap();
+    assert!(stdout(result).contains("source.rs:1-1"));
 }
 
 #[test]

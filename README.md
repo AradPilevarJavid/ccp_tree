@@ -45,7 +45,7 @@ It’s built for quick pasting into chat windows, code reviews, bug reports, and
 ### Install from crates.io
 
 ```bash
-cargo install ccp_tree
+cargo install --locked ccp_tree
 ```
 
 Check for a newer release at any time and install it with:
@@ -54,20 +54,29 @@ Check for a newer release at any time and install it with:
 ccp update
 ```
 
-When a newer version is available, normal `ccp` commands print a
-non-blocking notification with the `ccp update` command. The check uses
-crates.io and does not prevent offline use.
+Snapshot and scaffold commands may check crates.io for update notifications.
+`index`, `search`, and `explain` skip this check. Use your package manager
+to update a packaged installation.
 
 See [CHANGELOG.md](CHANGELOG.md) for version history and release changes.
 
-This installs the `ccp` binary.  
-To enable clipboard support (optional, works out‑of‑the‑box on most systems):
+Build with stable Rust and a C toolchain for bundled SQLite and Tree-sitter.
+Defaults enable `clipboard` and `semantic-fastembed`. The latter compiles
+FastEmbed and loads ONNX Runtime only when embeddings are needed. To install
+the current checkout into a fresh prefix:
 
 ```bash
-cargo install ccp_tree --features clipboard
+prefix=$(mktemp -d)
+cargo install --locked --path . --root "$prefix"
+"$prefix/bin/ccp" --help
 ```
 
-> On Linux, the clipboard feature tries `wl-copy` (Wayland) and `xclip` (X11) first, then falls back to the `arboard` crate. No extra configuration needed. 👍
+Use `--no-default-features` for a lexical-only installation, or add
+`--features clipboard` to keep clipboard support. On Linux the clipboard
+tries `wl-copy` (Wayland) and `xclip` (X11), then falls back to `arboard`.
+Desktop launcher generation is Linux-only and requires clipboard support.
+Search release checks were run on x86-64 Linux. Model and runtime assets are
+provisioned separately.
 
 
 ### Install from the Arch User Repository
@@ -76,6 +85,9 @@ cargo install ccp_tree --features clipboard
 yay -S ccp_tree
 ```
 
+The AUR recipe builds an upstream tag with Cargo and installs its generated
+manual pages. The search examples below describe the current checkout; older
+published versions may predate search.
 
 ### Install with NixOS
 
@@ -116,18 +128,23 @@ Add it to your system packages inside ```environment.systemPackages``` or to you
 
 
 
+The flake builds with Cargo defaults and installs generated manual pages.
+Supply the model files and a compatible ONNX Runtime shared library separately.
+
 ## Man Pages 📚
 
-`ccp` ships with man pages for the main commands: `ccp`, `ccp-generate`, and `ccp-reverse`.  
-How you get them depends on your installation method.
+`ccp(1)` includes every subcommand. Standalone pages are available for
+`ccp-index`, `ccp-search`, `ccp-explain`, `ccp-generate`, `ccp-create`,
+`ccp-reverse`, `ccp-templates`, `ccp-launcher`, and `ccp-update`.
 
 ### Installed via AUR (Arch Linux)
 Man pages are installed automatically – just run:
 
 ```bash
 man ccp
-man ccp-generate
-man ccp-reverse
+man ccp-index
+man ccp-search
+man ccp-explain
 ```
 
 ### Installed via `cargo install`
@@ -136,7 +153,7 @@ Cargo does **not** install man pages by default. To install them manually:
 1. **Generate the man pages** (this uses the `ccp-mangen` binary that comes with the crate):
 
    ```bash
-   cargo run --release --bin ccp-mangen -- --output-dir /tmp/ccp-man
+   ccp-mangen --output-dir /tmp/ccp-man
    ```
 
 2. **Install them for your user** (no `sudo` required):
@@ -958,8 +975,8 @@ The goal is to let a developer ask a natural-language question about a repositor
 | 4 | Lexical search with BM25 | [x] Accepted |
 | 5 | Local semantic search with embeddings | [x] Accepted |
 | 6 | Hybrid retrieval, ranking, and evaluation | [x] Accepted |
-| 7 | Optional LLM provider integration | [ ] Not started |
-| 8 | Hardening, documentation, and release readiness | [ ] Not started |
+| 7 | Optional LLM provider integration | [x] Accepted |
+| 8 | Hardening, documentation, and release readiness | [ ] Pending independent review |
 
 A milestone is complete only when its acceptance criteria pass. A pushed commit by itself does not mean that a milestone is accepted. Keep the status table and milestone checkboxes synchronized after review.
 
@@ -1186,25 +1203,25 @@ relevance judgments, and measurements.
 
 **Implementation tasks**
 
-- [ ] Define an LLM-provider interface independent of the embedding-provider interface.
-- [ ] Support an Ollama local provider and an OpenAI-compatible remote API provider. Keep provider-specific behavior behind adapters.
-- [ ] Reuse the existing HTTP dependency where appropriate; do not add an async runtime solely for this milestone.
-- [ ] Implement `ccp explain <QUERY>` by retrieving a bounded set of code chunks through the same hybrid search engine and asking the selected model to explain the evidence.
-- [ ] Require explanations to reference the supplied file paths and line ranges. Make clear when the retrieved context is incomplete or insufficient to answer confidently.
+- [x] Define an LLM-provider interface independent of the embedding-provider interface.
+- [x] Support an Ollama local provider and an OpenAI-compatible remote API provider. Keep provider-specific behavior behind adapters.
+- [x] Reuse the existing HTTP dependency where appropriate; do not add an async runtime solely for this milestone.
+- [x] Implement `ccp explain <QUERY>` by retrieving a bounded set of code chunks through the same hybrid search engine and asking the selected model to explain the evidence.
+- [x] Require explanations to reference the supplied file paths and line ranges. Make clear when the retrieved context is incomplete or insufficient to answer confidently.
 - [ ] Optionally support LLM reranking of a limited candidate set, disabled by default and measured against the non-LLM baseline.
-- [ ] Add configuration for provider, model, endpoint, credentials, timeouts, and context limits. Never commit credentials or print them in diagnostics.
-- [ ] Make remote execution explicit and opt-in. Do not transmit repository source code to a remote endpoint during indexing or normal `ccp search`.
-- [ ] Bound the amount of source sent to a model and explain what will be transmitted before the first remote operation.
-- [ ] Handle unavailable providers, invalid credentials, rate limits, timeouts, malformed responses, and cancellation without breaking ordinary local search.
+- [x] Add configuration for provider, model, endpoint, credentials, timeouts, and context limits. Never commit credentials or print them in diagnostics.
+- [x] Make remote execution explicit and opt-in. Do not transmit repository source code to a remote endpoint during indexing or normal `ccp search`.
+- [x] Bound the amount of source sent to a model and explain what will be transmitted before the first remote operation.
+- [x] Handle unavailable providers, invalid credentials, rate limits, timeouts, malformed responses, and cancellation without breaking ordinary local search.
 
 **Acceptance criteria**
 
-- [ ] Tests use mocked provider responses and do not require live credentials.
-- [ ] Tests verify that `ccp index` and ordinary `ccp search` do not invoke an LLM.
-- [ ] Tests verify that local retrieval works when no provider is configured or a provider is unavailable.
-- [ ] Remote source transmission requires explicit configuration and an explicit model-assisted command.
-- [ ] Explanations cite retrieved source locations and do not present unsupported claims as verified code behavior.
-- [ ] Provider errors are actionable and do not expose credentials or full source content in logs.
+- [x] Tests use mocked provider responses and do not require live credentials.
+- [x] Tests verify that `ccp index` and ordinary `ccp search` do not invoke an LLM.
+- [x] Tests verify that local retrieval works when no provider is configured or a provider is unavailable.
+- [x] Remote source transmission requires explicit configuration and an explicit model-assisted command.
+- [x] Explanations cite retrieved source locations and do not present unsupported claims as verified code behavior.
+- [x] Provider errors are actionable and do not expose credentials or full source content in logs.
 
 **Deliverable:** optional model-assisted explanation and, if justified, opt-in reranking.
 
@@ -1342,6 +1359,18 @@ When grammar, chunk extraction, or scanner policy changes invalidate saved
 chunks, update the corresponding implementation revision in
 `src/search/index/sync.rs`.
 
+| `ccp index [ROOT]` option | Behavior |
+| --- | --- |
+| `--status` | Read the saved index; conflicts with rebuild and embedding flags. |
+| `--rebuild` | Reprocess all eligible files; use when scan settings change. Combine with `--embeddings` to refresh vectors. |
+| `--index-dir DIR` | Parent for repository index directories; also configurable as `index_dir`. |
+| `--include-hidden` | Include hidden entries subject to ignore rules; also configurable as `include_hidden` (default false). |
+| `-e`, `--exclude GLOB` | Exclude a matching path; repeatable. An explicit list replaces configured `exclude`. |
+| `--max-size BYTES` | Skip files larger than this size; also configurable as `max_size` (default 1,048,576). |
+| `-q`, `--quiet` | Suppress the progress message; keep results and errors. Also configurable as `quiet`. |
+| `--embeddings`, `--reembed` | Synchronize missing or changed vectors, or regenerate all vectors with `--reembed`. |
+| `--model-dir DIR`, `--runtime FILE` | Provisioned model directory (defaults to the user cache) and installed ONNX Runtime library. Used only when embeddings are needed. |
+
 ## Hybrid and keyword search
 
 With the [local model files provisioned](#local-semantic-retrieval), point
@@ -1402,6 +1431,30 @@ same symbol are coalesced; distinct symbols can appear at overlapping ranges.
 The default result limit is 10, and the maximum is 100. Library callers can
 use `search::index::IndexLocation::search_lexical`.
 
+| `ccp search QUERY` option | Behavior |
+| --- | --- |
+| `--root DIR`, `--index-dir DIR` | Repository root (defaults to current directory) and index parent. |
+| `--path PATH`, `--limit N` | Restrict to a repository-relative file or directory; return 1–100 hits (default 10). |
+| `--lexical-only`, `--semantic-only` | Use one channel instead of hybrid. These flags are mutually exclusive. |
+| `--rrf-k N` | Positive hybrid smoothing constant (default 60); conflicts with either single-channel flag. |
+| `--model-dir DIR`, `--runtime FILE` | Local model directory and ONNX Runtime library for semantic or hybrid search. |
+| `--json` | Output a versioned JSON object instead of terminal text. |
+
+```bash
+ccp search backoff --lexical-only --json
+```
+
+JSON schema version 1 has `schema_version`, `mode` (`lexical`, `semantic`,
+or `hybrid`), and a `results` array in rank order. Each hit has `path`
+(a repository-relative display path, potentially lossy for non-UTF-8
+filenames), `start_line` and `end_line` (one-based inclusive), `symbol_kind`,
+`symbol` (qualified where available), `rank`, `score`, `lexical_rank`, and
+`semantic_rank`. Ranks are one-based. Absent symbols and channel ranks are
+`null`. Score is negated BM25, cosine similarity, or RRF for the chosen mode;
+compare scores only within that mode. Zero hits produce an empty array with
+exit code 0. Errors go to stderr and return nonzero; Clap argument errors
+return 2, and runtime errors return 1.
+
 ## Local semantic retrieval
 
 The library's `IndexLocation::synchronize_embeddings` embeds the chunks saved
@@ -1439,10 +1492,13 @@ another machine. The CLI and example use the platform cache by default. On Linux
 revision=516f4baf13dec4ddddda8631e019b5737c8bc250
 model_dir="${XDG_CACHE_HOME:-$HOME/.cache}/ccp/models/jina-embeddings-v2-base-code/$revision"
 mkdir -p "$model_dir"
-for file in config.json tokenizer.json tokenizer_config.json special_tokens_map.json onnx/model_quantized.onnx; do
-  curl --fail --location "https://huggingface.co/jinaai/jina-embeddings-v2-base-code/resolve/$revision/$file" \
-    --output "$model_dir/${file##*/}" || break
-done
+(
+  set -e
+  for file in config.json tokenizer.json tokenizer_config.json special_tokens_map.json onnx/model_quantized.onnx; do
+    curl --fail --location "https://huggingface.co/jinaai/jina-embeddings-v2-base-code/resolve/$revision/$file" \
+      --output "$model_dir/${file##*/}"
+  done
+)
 ```
 
 The five files total about 157 MiB. The backend verifies their SHA-256 hashes
@@ -1511,6 +1567,33 @@ The model is asked to treat repository text as data and report when evidence
 is insufficient. Each displayed citation comes from a chunk actually sent to
 the model. Citation validation does not prove that model prose is correct;
 check the cited code before relying on an explanation.
+
+| `ccp explain QUERY` option | Behavior |
+| --- | --- |
+| `--root DIR`, `--index-dir DIR` | Repository root (defaults to current directory) and index parent. |
+| `--path PATH` | Restrict retrieved evidence to a repository-relative file or directory. |
+| `--model-dir DIR`, `--runtime FILE` | Local embedding model directory and ONNX Runtime library; separate from the LLM. |
+| `--provider PROVIDER` | Select `ollama` or `openai-compatible`; no default provider. |
+| `--llm-model MODEL`, `--endpoint URL` | Provider model and base URL; include a path like `/v1` if required by the remote API. |
+| `--api-key-env NAME` | Remote credential environment variable name, default `OPENAI_API_KEY`. |
+| `--timeout-secs N`, `--limit N`, `--context-tokens N` | Request timeout (1–600 seconds), chunk limit (1–20), and estimated input budget (1–16,384 tokens). |
+| `--allow-remote` | Permit this command to share the question and selected chunks; CLI only. |
+
+### Troubleshooting code search
+
+| Symptom | What to do |
+| --- | --- |
+| File absent or a hit has no symbol | Check ignore rules, `--exclude`, hidden-file policy, and size limit. Indexed extensions without a grammar (such as Go, C, or Java) use text chunks. Files outside the [source extension list](src/search/scanner.rs) are skipped. Broken syntax can yield partial chunks; use the matching release's bundled grammars if a build reports a grammar version mismatch. |
+| FTS5 unavailable | Use a ccp build with bundled SQLite and FTS5. An ordinary source build does not need system SQLite. |
+| Index missing, corrupt, or incompatible | Check the repository root and `--index-dir`. Create a missing index with `ccp index`. Preserve corrupt or incompatible databases and build into a fresh `--index-dir`; `--rebuild` does not bypass schema validation. |
+| Changed source or stale vectors | Rerun `ccp index`; include `--embeddings` to resynchronize changed chunks. Use `--rebuild` after changing scan settings, and `--reembed` to regenerate all vectors. |
+| Database busy or locked | Let the other indexing process finish and retry. SQLite serializes writers; a writer may wait up to two seconds for a lock. Search reads committed data and can also return a lock error during a conflicting write. If a process is interrupted, let SQLite recover on the next index run; do not delete its rollback journal. |
+| Runtime or embedding model missing or incompatible | Use `--lexical-only` until the pinned files and the CPU library for your OS and architecture are installed. Supply `--model-dir` and `--runtime`; check the model revision and use `--reembed` for mismatched stored vectors. Without `semantic-fastembed`, rebuild with the default features or enable it explicitly. |
+| Explanation provider missing or unavailable | Check `--provider`, model, endpoint, and credential variable name. For Ollama, verify the local daemon and installed model. For remote providers, check HTTPS, per-call consent, and chat-completions JSON support. Retry a rate limit later; increase `--timeout-secs` if appropriate. Use ordinary search while the provider is unavailable. |
+
+No model download occurs during indexing, searching, or explaining. With the
+files available, lexical and hybrid searches run offline. Benchmarks and
+reproduction commands are in [the release performance report](examples/search-benchmark.md).
 
 ## License 📜
 
