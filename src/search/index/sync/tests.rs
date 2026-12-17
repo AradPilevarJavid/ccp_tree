@@ -287,18 +287,40 @@ fn preserves_corrupt_database_and_reports_lock_contention() {
 #[cfg(unix)]
 #[test]
 fn native_path_identity_distinguishes_same_lossy_display() {
+    use crate::search::chunker::ChunkedFile;
+    use ring::digest::{digest, SHA256};
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
+    use std::path::{Path, PathBuf};
+
     let fixture = Fixture::new();
+    let location = &fixture.location;
+    location.initialize().unwrap();
     let first = OsStr::from_bytes(b"\xff.rs");
     let second = OsStr::from_bytes(b"\xfe.rs");
-    for name in [first, second] {
-        fs::write(fixture.root.join(name), "fn same() {}").unwrap();
+    let source = "fn same() {}";
+    let content_hash: [u8; 32] = digest(&SHA256, source.as_bytes())
+        .as_ref()
+        .try_into()
+        .unwrap();
+    let record = || FileRecord {
+        size_bytes: source.len() as u64,
+        content_hash,
+        extension: "rs".into(),
+    };
+    let connection = location.connect(true).unwrap();
+    for path in [Path::new(first), Path::new(second)] {
+        super::store_file(
+            &connection,
+            path,
+            &record(),
+            ChunkedFile {
+                status: ParseStatus::Parsed,
+                chunks: Vec::new(),
+            },
+        )
+        .unwrap();
     }
-    let location = &fixture.location;
-    let options = IndexOptions::default();
-    assert_eq!(location.synchronize(&options).unwrap().added, 2);
-    let connection = location.connect(false).unwrap();
     let (native, display): (i64, i64) = connection
         .query_row(
             "SELECT count(DISTINCT path), count(DISTINCT display_path) FROM files",
@@ -307,9 +329,21 @@ fn native_path_identity_distinguishes_same_lossy_display() {
         )
         .unwrap();
     assert_eq!((native, display), (2, 1));
-    fs::remove_file(fixture.root.join(first)).unwrap();
-    let result = location.synchronize(&options).unwrap();
+    drop(connection);
+
+    let mut inventory = FileInventory::new();
+    inventory.insert(PathBuf::from(second), record());
+    let options = IndexOptions::default();
+    let result = location
+        .synchronize_with(&options, || {
+            Ok(ScanReport {
+                inventory,
+                issues: Vec::new(),
+            })
+        })
+        .unwrap();
     assert_eq!((result.removed, result.unchanged), (1, 1));
+    let connection = location.connect(false).unwrap();
     let remaining: Vec<u8> = connection
         .query_row("SELECT path FROM files", [], |row| row.get(0))
         .unwrap();

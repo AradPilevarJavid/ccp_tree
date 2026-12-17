@@ -185,4 +185,70 @@ mod tests {
         }
         assert!(output.contains("Create files and directories from an indented .tree definition"));
     }
+
+    #[test]
+    fn output_directory_contains_standalone_and_combined_pages() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+        let output_dir = std::env::temp_dir().join(format!(
+            "ccp-mangen-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let args = Args {
+            output_dir: output_dir.clone(),
+            stdout: false,
+        };
+        let mut output = Vec::new();
+
+        run(args, &mut output).expect("manual pages should generate");
+        let output = String::from_utf8(output).expect("output should be UTF-8");
+        assert!(output.contains(&format!(
+            "Generated manual pages in {}",
+            output_dir.display()
+        )));
+
+        for name in [
+            "ccp",
+            "ccp-index",
+            "ccp-search",
+            "ccp-explain",
+            "ccp-update",
+            "ccp-generate",
+            "ccp-create",
+            "ccp-reverse",
+            "ccp-templates",
+            "ccp-launcher",
+        ] {
+            let path = output_dir.join(format!("{name}.1"));
+            assert!(path.is_file(), "missing {}", path.display());
+        }
+
+        let read = |name: &str| {
+            fs::read_to_string(output_dir.join(format!("{name}.1")))
+                .expect("manual page should be readable")
+        };
+        let index = read("ccp-index");
+        assert!(index.contains(".TH ccp-index 1"));
+        assert!(index.contains("Create, update, or inspect a local code index"));
+        assert!(index.contains("\\-\\-rebuild"));
+        assert!(index.contains("\\-\\-embeddings"));
+        let search = read("ccp-search");
+        assert!(search.contains(".TH ccp-search 1"));
+        assert!(search.contains("Search the local code index (hybrid by default)"));
+        assert!(search.contains("\\-\\-lexical\\-only"));
+        assert!(search.contains("\\-\\-json"));
+        let explain = read("ccp-explain");
+        assert!(explain.contains(".TH ccp-explain 1"));
+        assert!(explain
+            .contains("Explain code using hybrid retrieval and an explicitly configured LLM"));
+        assert!(explain.contains("\\-\\-allow\\-remote"));
+        let combined = read("ccp");
+        assert!(combined.contains(".TH ccp 1"));
+        assert!(combined.contains(".SH SUBCOMMAND MANUAL: ccp-search"));
+        assert!(combined.contains("Search the local code index (hybrid by default)"));
+
+        fs::remove_dir_all(&output_dir).expect("temporary output should be removed");
+    }
 }
