@@ -51,7 +51,7 @@
           meta = with pkgs.lib; {
             description = "Snapshot, blueprint, and scaffold project directory trees to Markdown/.tree and back";
             homepage = "https://github.com/AradPilevarJavid/ccp_tree";
-            license = licenses.mit;
+            license = licenses.gpl3Plus;
             mainProgram = "ccp";
             platforms = platforms.unix;
           };
