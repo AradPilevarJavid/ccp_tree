@@ -210,7 +210,7 @@ pub struct SearchCommand {
     #[arg(long)]
     pub semantic_only: bool,
 
-    /// Adjust rank smoothing (higher values give lower ranks more weight)
+    /// Adjust RRF smoothing: smaller values emphasize top ranks; larger values flatten rank differences
     #[arg(long, default_value_t = crate::search::index::DEFAULT_RRF_K, conflicts_with_all = ["lexical_only", "semantic_only"])]
     pub rrf_k: std::num::NonZeroU32,
 

@@ -1368,9 +1368,9 @@ index snapshot. Reciprocal Rank Fusion adds `1 / (60 + rank)` for each
 channel where a chunk appears, using one-based ranks. It does not add the
 BM25 and cosine scores. Matching chunk IDs produce one hit with both ranks.
 Ties sort by native path, starting line, ending line, then chunk ID.
-`--rrf-k` adjusts smoothing: a lower positive value gives the first few
-ranks more weight. The library's `IndexLocation::search_hybrid` returns
-the fused score and rank, both channel ranks, symbol, path, exact indexed
+`--rrf-k` adjusts smoothing: smaller values emphasize top ranks, while larger
+values flatten rank differences. The library's `IndexLocation::search_hybrid`
+returns the fused score and rank, both channel ranks, symbol, path, exact indexed
 line range and source text. The CLI shows a preview and uses `-` when a
 channel did not retrieve the chunk.
 
