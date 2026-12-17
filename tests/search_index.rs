@@ -439,7 +439,10 @@ fn index_config_uses_selected_root_and_cli_overrides_global_and_local() {
     assert!(global.contains("2 files, 2 chunks"));
 
     let explicit = run(&["--index-dir", "explicit", "--exclude", "one.rs"]);
-    assert!(database(&explicit).starts_with(fixture.directory.join("explicit")));
+    assert!(database(&explicit)
+        .canonicalize()
+        .unwrap()
+        .starts_with(fixture.directory.join("explicit").canonicalize().unwrap()));
     assert!(explicit.contains("1 files, 1 chunks"));
     assert_eq!(database(&run(&["--status"])), database(&global));
 }
