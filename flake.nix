@@ -1,5 +1,7 @@
+# Portions of this file were contributed by TheCosmomancer under the MIT
+# License; see THIRD-PARTY-NOTICES.md.
 {
-  description = "ccp: snapshot, blueprint, and scaffold project directory trees";
+  description = "ccp: local-first project context, snapshots, scaffolding, and hybrid code search";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -49,7 +51,7 @@
           '';
 
           meta = with pkgs.lib; {
-            description = "Snapshot, blueprint, and scaffold project directory trees to Markdown/.tree and back";
+            description = "Local-first project snapshots, scaffolding, and hybrid code search";
             homepage = "https://github.com/AradPilevarJavid/ccp_tree";
             license = licenses.gpl3Plus;
             mainProgram = "ccp";
