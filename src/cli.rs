@@ -123,7 +123,7 @@ pub struct Cli {
 pub enum Command {
     /// Create, update, or inspect a local code index
     Index(IndexCommand),
-    /// Search the local code index by keyword
+    /// Search the local code index (hybrid by default)
     Search(SearchCommand),
     /// Install the latest version from crates.io
     Update,
@@ -168,11 +168,22 @@ pub struct IndexCommand {
     /// Maximum file size in bytes
     #[arg(long, default_value_t = crate::search::scanner::ScanOptions::default().max_size)]
     pub max_size: u64,
+
+    /// Synchronize local embeddings after updating the lexical index
+    #[arg(long, conflicts_with = "status")]
+    pub embeddings: bool,
+
+    /// Synchronize embeddings and regenerate all vectors
+    #[arg(long, conflicts_with = "status")]
+    pub reembed: bool,
+
+    #[command(flatten)]
+    pub model: LocalModelArgs,
 }
 
 #[derive(Parser)]
 pub struct SearchCommand {
-    /// Words or double-quoted phrases to find
+    /// Natural-language question, keywords, or double-quoted phrases
     pub query: String,
 
     /// Repository directory whose index to search
@@ -190,6 +201,32 @@ pub struct SearchCommand {
     /// Directory containing per-repository index directories
     #[arg(long)]
     pub index_dir: Option<PathBuf>,
+
+    /// Search using full-text BM25 only, without a model
+    #[arg(long, conflicts_with = "semantic_only")]
+    pub lexical_only: bool,
+
+    /// Search using local cosine similarity only
+    #[arg(long)]
+    pub semantic_only: bool,
+
+    /// Adjust rank smoothing (higher values give lower ranks more weight)
+    #[arg(long, default_value_t = crate::search::index::DEFAULT_RRF_K, conflicts_with_all = ["lexical_only", "semantic_only"])]
+    pub rrf_k: std::num::NonZeroU32,
+
+    #[command(flatten)]
+    pub model: LocalModelArgs,
+}
+
+#[derive(clap::Args)]
+pub struct LocalModelArgs {
+    /// Directory holding the pinned local model files (defaults to the user cache)
+    #[arg(long)]
+    pub model_dir: Option<PathBuf>,
+
+    /// Path to the installed ONNX Runtime shared library for embeddings
+    #[arg(long)]
+    pub runtime: Option<PathBuf>,
 }
 
 #[derive(Parser)]

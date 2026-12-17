@@ -957,7 +957,7 @@ The goal is to let a developer ask a natural-language question about a repositor
 | 3 | SQLite persistence and full-text index foundation | [x] Accepted |
 | 4 | Lexical search with BM25 | [x] Accepted |
 | 5 | Local semantic search with embeddings | [x] Accepted |
-| 6 | Hybrid retrieval, ranking, and evaluation | [ ] Not started |
+| 6 | Hybrid retrieval, ranking, and evaluation | [x] Accepted |
 | 7 | Optional LLM provider integration | [ ] Not started |
 | 8 | Hardening, documentation, and release readiness | [ ] Not started |
 
@@ -1156,26 +1156,29 @@ The normal `ccp search` command must not call an LLM. `ccp explain` is an explic
 
 **Implementation tasks**
 
-- [ ] Run lexical and semantic retrieval for a normal search query and retain their ranked result lists.
-- [ ] Implement Reciprocal Rank Fusion (RRF) to combine result rankings without directly adding incomparable BM25 and cosine-similarity scores.
-- [ ] Use a documented default RRF smoothing constant (initially 60) and make tuning possible without requiring users to understand ranking internals.
-- [ ] Add `--lexical-only` and `--semantic-only` search modes for comparison and troubleshooting.
-- [ ] Add sensible deduplication and optional ranking signals such as exact symbol-name matches, path matches, or chunk specificity only when their effect is tested and documented.
-- [ ] Keep optional model-based reranking out of the default retrieval path; it belongs to the later LLM milestone.
-- [ ] Build a small, version-controlled evaluation dataset of repository questions and manually reviewed relevant code chunks/files.
-- [ ] Compare lexical-only, semantic-only, and hybrid retrieval using Recall@5, Precision@5, and Mean Reciprocal Rank (MRR).
-- [ ] Record representative indexing time, query latency, and memory use. Treat benchmarks as measurements, not marketing claims.
+- [x] Run lexical and semantic retrieval for a normal search query and retain their ranked result lists.
+- [x] Implement Reciprocal Rank Fusion (RRF) to combine result rankings without directly adding incomparable BM25 and cosine-similarity scores.
+- [x] Use a documented default RRF smoothing constant (initially 60) and make tuning possible without requiring users to understand ranking internals.
+- [x] Deduplicate by chunk identity while retaining both ranks. RRF uses no extra ranking signals.
+- [x] Add `--lexical-only` and `--semantic-only` search modes for comparison and troubleshooting.
+- [x] Keep optional model-based reranking out of the default retrieval path; it belongs to the later LLM milestone.
+- [x] Build a small, version-controlled evaluation dataset of repository questions and manually reviewed relevant code chunks/files.
+- [x] Compare lexical-only, semantic-only, and hybrid retrieval using Recall@5, Precision@5, and Mean Reciprocal Rank (MRR).
+- [x] Record representative indexing time, query latency, and memory use. Treat benchmarks as measurements, not marketing claims.
 
 **Acceptance criteria**
 
-- [ ] Unit tests verify RRF scores, rank ordering, duplicate handling, and behavior when a candidate appears in only one retrieval list.
-- [ ] Integration tests cover the default hybrid mode and both single-channel modes.
-- [ ] Evaluation results are reproducible and include dataset version, index/model settings, and relevant code references.
-- [ ] Hybrid results are compared against lexical and semantic baselines; any regression or trade-off is documented.
-- [ ] Search output identifies the matched file, symbol when available, and exact source lines.
-- [ ] The default hybrid search remains fully functional without an LLM or network access after local models are available.
+- [x] Unit tests verify RRF scores, rank ordering, duplicate handling, and behavior when a candidate appears in only one retrieval list.
+- [x] Integration tests cover the default hybrid mode and both single-channel modes.
+- [x] Evaluation results are reproducible and include dataset version, index/model settings, and relevant code references.
+- [x] Hybrid results are compared against lexical and semantic baselines; any regression or trade-off is documented.
+- [x] Search output identifies the matched file, symbol when available, and exact source lines.
+- [x] The default hybrid search remains fully functional without an LLM or network access after local models are available.
 
 **Deliverable:** hybrid search with measured retrieval quality and documented ranking behavior.
+
+See [the evaluation report](examples/hybrid-eval.md) for the frozen corpus,
+relevance judgments, and measurements.
 
 ## Milestone 7 — Optional LLM provider integration
 
@@ -1339,13 +1342,45 @@ When grammar, chunk extraction, or scanner policy changes invalidate saved
 chunks, update the corresponding implementation revision in
 `src/search/index/sync.rs`.
 
-## Keyword search
+## Hybrid and keyword search
+
+With the [local model files provisioned](#local-semantic-retrieval), point
+`ccp` at the installed ONNX Runtime library:
+
+```bash
+runtime=/path/to/libonnxruntime.so
+ccp index --embeddings --runtime "$runtime"
+ccp search "Where is authentication enforced?" --runtime "$runtime"
+ccp search "database connection pooling" --semantic-only --runtime "$runtime"
+ccp index --reembed --runtime "$runtime"
+```
+
+Pass `--model-dir` to both commands if the assets live outside the default
+cache. `--embeddings` updates the lexical index first, then generates only
+missing or invalidated vectors. `--reembed` replaces every vector. If the
+embedding step fails, its transaction rolls back and the saved lexical update
+remains usable. Hybrid and semantic search report missing, stale or
+incompatible embeddings and tell you how to refresh them. Search reads the
+saved index; it does not detect changes in the working tree until you reindex.
+
+Hybrid search ranks up to 100 candidates from each channel within the same
+index snapshot. Reciprocal Rank Fusion adds `1 / (60 + rank)` for each
+channel where a chunk appears, using one-based ranks. It does not add the
+BM25 and cosine scores. Matching chunk IDs produce one hit with both ranks.
+Ties sort by native path, starting line, ending line, then chunk ID.
+`--rrf-k` adjusts smoothing: a lower positive value gives the first few
+ranks more weight. The library's `IndexLocation::search_hybrid` returns
+the fused score and rank, both channel ranks, symbol, path, exact indexed
+line range and source text. The CLI shows a preview and uses `-` when a
+channel did not retrieve the chunk.
+
+For keyword search without model assets or ONNX Runtime:
 
 ```bash
 ccp index
-ccp search "authentication middleware"
-ccp search '"request validation"' --path src/ --limit 5
-ccp search handleReq --root /path/to/project
+ccp search "authentication middleware" --lexical-only
+ccp search '"request validation"' --lexical-only --path src/ --limit 5
+ccp search handleReq --lexical-only --root /path/to/project
 ```
 
 Search reads the existing index without scanning the repository or contacting
@@ -1353,13 +1388,14 @@ any service. Use the same `--root` and `--index-dir` settings as the index
 (the root is positional for `ccp index`). Run `ccp index` again to pick up
 source changes. Paths in results and in `--path` are relative to the root.
 
-Unquoted words must all match in a chunk and can match token prefixes. Code
-punctuation such as underscores, dots, and parentheses separates terms. Put
+In the lexical channel, unquoted words must all match in a chunk and can
+match token prefixes. Code punctuation such as underscores, dots, and
+parentheses separates terms. Put
 double quotes around words to require a contiguous phrase. Raw FTS operators
 are treated as ordinary input. An unclosed quote returns an error; a query
-without words returns no results.
+without words has no lexical matches.
 
-Results show the indexed line range, symbol, and a snippet with matched
+Keyword results show the indexed line range, symbol, and a snippet with matched
 text in brackets. BM25 gives extra weight to symbol names; equal scores sort
 by native path and source position. Repeated or overlapping matches for the
 same symbol are coalesced; distinct symbols can appear at overlapping ranges.
@@ -1380,9 +1416,16 @@ changes; moving code to different byte offsets can change its ID.
 After a lexical update, synchronize embeddings again before semantic search.
 To replace the model or recompute all vectors, pass `EmbeddingUpdate::Reembed`
 (or `--reembed` to the example). This replaces only vectors and model metadata
-and rolls back on failure. `ccp search` remains lexical, even with no model.
+and rolls back on failure.
 
-The optional `semantic-fastembed` feature uses quantized Jina Embeddings v2
+The `semantic-fastembed` feature is enabled by default so that the standard
+binary can run hybrid search. It adds build dependencies, but loads ONNX
+Runtime dynamically only when embedding is needed. To build without those
+dependencies and keep clipboard support, use
+`cargo build --no-default-features --features clipboard`; use
+`ccp search --lexical-only` with that build.
+
+The backend uses quantized Jina Embeddings v2
 Base Code (`jinaai/jina-embeddings-v2-base-code`, revision
 `516f4baf13dec4ddddda8631e019b5737c8bc250`), with mean pooling, 768 dimensions,
 and a 512-token input limit. Install a trusted ONNX Runtime CPU library
@@ -1390,7 +1433,7 @@ compatible with API 24 or newer and pass its path with `--runtime`. Building
 and running the tests does not download a model or require the runtime.
 
 Provision the model once using these commands, or copy the same files from
-another machine. The example uses the platform cache by default. On Linux:
+another machine. The CLI and example use the platform cache by default. On Linux:
 
 ```bash
 revision=516f4baf13dec4ddddda8631e019b5737c8bc250

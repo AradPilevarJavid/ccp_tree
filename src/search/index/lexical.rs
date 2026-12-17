@@ -1,6 +1,6 @@
 use super::IndexLocation;
 use anyhow::{ensure, Context, Result};
-use rusqlite::params;
+use rusqlite::{params, Connection};
 use std::path::{Component, Path, PathBuf, MAIN_SEPARATOR};
 
 pub const DEFAULT_SEARCH_LIMIT: usize = 10;
@@ -55,22 +55,23 @@ impl IndexLocation {
         query: &str,
         options: &SearchOptions,
     ) -> Result<Vec<SearchResult>> {
-        ensure!(
-            (1..=MAX_SEARCH_LIMIT).contains(&options.limit),
-            "Search limit must be between 1 and {MAX_SEARCH_LIMIT}"
-        );
-        let filter = options
-            .path
-            .as_deref()
-            .map(PathFilter::new)
-            .transpose()?
-            .flatten();
-        let Some(query) = match_expression(query)? else {
+        let (query, filter) = lexical_query(query, options)?;
+        let Some(query) = query else {
             return Ok(Vec::new());
         };
         let mut connection = self.connect(false)?;
         let snapshot = connection.transaction()?;
         self.validate(&snapshot)?;
+        self.lexical_candidates(&snapshot, &query, filter.as_ref(), options.limit)
+    }
+
+    pub(super) fn lexical_candidates(
+        &self,
+        snapshot: &Connection,
+        query: &str,
+        filter: Option<&PathFilter>,
+        limit: usize,
+    ) -> Result<Vec<SearchResult>> {
         let result: rusqlite::Result<Vec<SearchResult>> = (|| {
             let mut statement = snapshot.prepare(
                 "SELECT c.id, f.display_path, f.path, c.language, c.symbol_kind, c.symbol_name,
@@ -87,12 +88,12 @@ impl IndexLocation {
             )?;
             let mut rows = statement.query(params![
                 query,
-                filter.as_ref().map(|path| path.exact.as_slice()),
-                filter.as_ref().map(|path| path.first_child.as_slice()),
-                filter.as_ref().map(|path| path.end_children.as_slice()),
+                filter.map(|path| path.exact.as_slice()),
+                filter.map(|path| path.first_child.as_slice()),
+                filter.map(|path| path.end_children.as_slice()),
             ])?;
             let mut kept = Vec::new();
-            while kept.len() < options.limit {
+            while kept.len() < limit {
                 let Some(row) = rows.next()? else { break };
                 let candidate = Candidate::read(row)?;
                 if !kept.iter().any(|previous| candidate.repeats(previous)) {
@@ -110,6 +111,27 @@ impl IndexLocation {
         })();
         result.with_context(|| format!("Cannot search index {}", self.database_path().display()))
     }
+}
+
+pub(super) fn search_filter(options: &SearchOptions) -> Result<Option<PathFilter>> {
+    ensure!(
+        (1..=MAX_SEARCH_LIMIT).contains(&options.limit),
+        "Search limit must be between 1 and {MAX_SEARCH_LIMIT}"
+    );
+    Ok(options
+        .path
+        .as_deref()
+        .map(PathFilter::new)
+        .transpose()?
+        .flatten())
+}
+
+pub(super) fn lexical_query(
+    query: &str,
+    options: &SearchOptions,
+) -> Result<(Option<String>, Option<PathFilter>)> {
+    let filter = search_filter(options)?;
+    Ok((match_expression(query)?, filter))
 }
 
 struct Candidate {

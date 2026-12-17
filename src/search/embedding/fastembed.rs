@@ -18,6 +18,14 @@ pub struct FastEmbedProvider {
 }
 
 impl FastEmbedProvider {
+    pub fn model_info() -> EmbeddingModel {
+        EmbeddingModel {
+            id: JINA_MODEL_ID.into(),
+            revision: JINA_REVISION.into(),
+            dimensions: DIMENSIONS,
+        }
+    }
+
     pub fn default_model_dir() -> Result<PathBuf> {
         Ok(dirs::cache_dir()
             .context("Cannot locate the user cache; specify an explicit model directory")?
@@ -80,11 +88,7 @@ impl FastEmbedProvider {
         )
         .context("Cannot initialize local Jina embeddings")?;
         Ok(Self {
-            model: EmbeddingModel {
-                id: JINA_MODEL_ID.into(),
-                revision: JINA_REVISION.into(),
-                dimensions: DIMENSIONS,
-            },
+            model: Self::model_info(),
             embedding,
         })
     }

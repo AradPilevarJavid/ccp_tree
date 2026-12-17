@@ -49,10 +49,14 @@ name = "ccp-mangen"
 path = "src/bin/ccp-mangen.rs"
 
 [features]
-default = ["clipboard"]
+default = ["clipboard", "semantic-fastembed"]
 clipboard = ["dep:arboard"]
 semantic-fastembed = ["dep:fastembed", "dep:ort"]
 
 [[example]]
 name = "semantic_search"
+required-features = ["semantic-fastembed"]
+
+[[example]]
+name = "hybrid_eval"
 required-features = ["semantic-fastembed"]

@@ -173,7 +173,7 @@ fn search_uses_existing_index_and_displays_ranked_snippets() {
             .output()
             .unwrap()
     };
-    let missing = search(&["authentication middleware"]);
+    let missing = search(&["authentication middleware", "--lexical-only"]);
     assert!(!missing.status.success());
     let error = String::from_utf8_lossy(&missing.stderr);
     assert!(
@@ -197,6 +197,7 @@ fn search_uses_existing_index_and_displays_ranked_snippets() {
 
     let result = stdout(search(&[
         "authentication middleware",
+        "--lexical-only",
         "--path",
         "auth.rs",
         "--limit",
@@ -212,10 +213,156 @@ fn search_uses_existing_index_and_displays_ranked_snippets() {
             && !result.contains("other.py"),
         "{result}"
     );
-    assert!(stdout(search(&["noindexedcode"])).contains("No matching indexed code."));
-    let query_error = search(&["\"unclosed"]);
+    assert!(
+        stdout(search(&["noindexedcode", "--lexical-only"])).contains("No matching indexed code.")
+    );
+    let query_error = search(&["\"unclosed", "--lexical-only"]);
     assert!(!query_error.status.success());
     assert!(String::from_utf8_lossy(&query_error.stderr).contains("Unclosed quoted phrase"));
+}
+
+#[cfg(feature = "semantic-fastembed")]
+#[test]
+fn hybrid_is_default_and_semantic_only_skips_fts_query_parsing() {
+    let fixture = Fixture::new();
+    fs::write(fixture.repo.join("auth.rs"), "fn authentication() {}\n").unwrap();
+    stdout(fixture.command(&fixture.repo).output().unwrap());
+    let search = |args: &[&str]| {
+        let output = fixture
+            .ccp(&fixture.repo)
+            .arg("search")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{output:?}");
+        assert!(output.stdout.is_empty(), "{output:?}");
+        String::from_utf8(output.stderr).unwrap()
+    };
+    assert!(search(&["authentication"]).contains("ccp index --embeddings"));
+    assert!(search(&["\"unclosed"]).contains("Unclosed quoted phrase"));
+    assert!(search(&["\"unclosed", "--semantic-only"]).contains("ccp index --embeddings"));
+    assert!(
+        search(&["authentication", "--lexical-only", "--semantic-only"])
+            .contains("cannot be used with")
+    );
+}
+
+#[test]
+fn hybrid_fuses_mocked_semantic_candidates_and_reports_stale_embeddings() {
+    use ccp_tree::search::{
+        embedding::{EmbeddingModel, EmbeddingProvider},
+        index::{EmbeddingUpdate, IndexLocation, IndexOptions, SearchOptions, DEFAULT_RRF_K},
+    };
+
+    struct Mock(EmbeddingModel, usize);
+    impl EmbeddingProvider for Mock {
+        fn model(&self) -> &EmbeddingModel {
+            &self.0
+        }
+
+        fn embed_batch(&mut self, inputs: &[String]) -> anyhow::Result<Vec<Vec<f32>>> {
+            self.1 += 1;
+            Ok(inputs
+                .iter()
+                .map(|input| {
+                    if input.contains("authorize") || input == "authentication" {
+                        vec![1.0, 0.0]
+                    } else {
+                        vec![1.0, 1.0]
+                    }
+                })
+                .collect())
+        }
+    }
+
+    let fixture = Fixture::new();
+    let index =
+        IndexLocation::resolve(&fixture.repo, Some(&fixture.directory.join("index"))).unwrap();
+    fs::create_dir(fixture.repo.join("api")).unwrap();
+    let source = "\n/// authentication\nfn check_token() {}\n";
+    fs::write(fixture.repo.join("api/auth.rs"), source).unwrap();
+    fs::write(fixture.repo.join("api/guard.rs"), "fn authorize() {}\n").unwrap();
+    fs::write(fixture.repo.join("other.rs"), "fn authorize() {}\n").unwrap();
+    index.synchronize(&IndexOptions::default()).unwrap();
+    let mut mock = Mock(
+        EmbeddingModel {
+            id: "test".into(),
+            revision: "1".into(),
+            dimensions: 2,
+        },
+        0,
+    );
+    let options = SearchOptions {
+        limit: 2,
+        path: Some("api".into()),
+    };
+    let query = "authentication";
+    index
+        .synchronize_embeddings(&mut mock, EmbeddingUpdate::Incremental)
+        .unwrap();
+    assert_eq!(
+        index.search_lexical(query, &options).unwrap()[0].display_path,
+        "api/auth.rs"
+    );
+    assert_eq!(
+        index.search_semantic(&mut mock, query, &options).unwrap()[0].display_path,
+        "api/guard.rs"
+    );
+    let hits = index
+        .search_hybrid(&mut mock, query, &options, DEFAULT_RRF_K)
+        .unwrap();
+    assert_eq!(hits.len(), 2);
+    let top = &hits[0];
+    assert_eq!(top.display_path, "api/auth.rs");
+    assert_eq!(top.qualified_name.as_deref(), Some("check_token"));
+    assert_eq!(
+        (top.rank, top.lexical_rank, top.semantic_rank),
+        (1, Some(1), Some(2))
+    );
+    assert_eq!(
+        (top.start_line, top.end_line, top.content.as_str()),
+        (2, 3, source.trim())
+    );
+    assert_eq!(
+        (
+            hits[1].display_path.as_str(),
+            hits[1].lexical_rank,
+            hits[1].semantic_rank
+        ),
+        ("api/guard.rs", None, Some(1))
+    );
+    let limited = SearchOptions {
+        limit: 1,
+        ..options.clone()
+    };
+    assert_eq!(
+        index
+            .search_hybrid(&mut mock, query, &limited, DEFAULT_RRF_K)
+            .unwrap(),
+        hits[..1]
+    );
+
+    fs::write(fixture.repo.join("other.rs"), "fn changed() {}\n").unwrap();
+    index.synchronize(&IndexOptions::default()).unwrap();
+    let calls = mock.1;
+    let error = index
+        .search_hybrid(&mut mock, query, &options, DEFAULT_RRF_K)
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("ccp index --embeddings"),
+        "{error}"
+    );
+    assert_eq!(mock.1, calls);
+    let report = index
+        .synchronize_embeddings(&mut mock, EmbeddingUpdate::Incremental)
+        .unwrap();
+    assert_eq!((report.generated, report.reused), (1, 2));
+    assert_eq!(
+        index
+            .search_hybrid(&mut mock, query, &options, DEFAULT_RRF_K)
+            .unwrap(),
+        hits
+    );
 }
 
 #[cfg(unix)]

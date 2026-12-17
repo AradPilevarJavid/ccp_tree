@@ -18,6 +18,14 @@ use ccp_tree::{
     snapshot, ContentOptions, FileInspectionCache, GenerateOptions, SecretFinding, Snapshot,
     WalkOptions,
 };
+#[cfg(feature = "semantic-fastembed")]
+use ccp_tree::{
+    cli::LocalModelArgs,
+    search::{
+        embedding::{EmbeddingModel, EmbeddingProvider, FastEmbedProvider},
+        index::EmbeddingUpdate,
+    },
+};
 #[cfg(test)]
 use clap::Parser;
 use clap::{parser::ValueSource, Command as ClapCommand, CommandFactory, FromArgMatches};
@@ -70,6 +78,10 @@ fn main() -> Result<()> {
 }
 
 fn run_index(command: IndexCommand) -> Result<()> {
+    #[cfg(not(feature = "semantic-fastembed"))]
+    if command.embeddings || command.reembed {
+        return Err(semantic_feature_error());
+    }
     let location = IndexLocation::resolve(&command.root, command.index_dir.as_deref())?;
     if command.status {
         let status = location.status()?;
@@ -108,44 +120,165 @@ fn run_index(command: IndexCommand) -> Result<()> {
             report.unchanged,
             report.reprocessed,
         );
+        #[cfg(feature = "semantic-fastembed")]
+        if command.embeddings || command.reembed {
+            let update = if command.reembed {
+                EmbeddingUpdate::Reembed
+            } else {
+                EmbeddingUpdate::Incremental
+            };
+            let report =
+                location.synchronize_embeddings(&mut LocalProvider::new(command.model), update)?;
+            println!(
+                "Embeddings: {} generated, {} reused",
+                report.generated, report.reused
+            );
+        }
     }
     Ok(())
 }
 
 fn run_search(command: SearchCommand) -> Result<()> {
     let location = IndexLocation::resolve(&command.root, command.index_dir.as_deref())?;
-    let results = location.search_lexical(
-        &command.query,
-        &SearchOptions {
-            limit: command.limit,
-            path: command.path,
-        },
-    )?;
-    if results.is_empty() {
+    let options = SearchOptions {
+        limit: command.limit,
+        path: command.path.clone(),
+    };
+    if command.lexical_only {
+        let results = location.search_lexical(&command.query, &options)?;
+        print_no_matches(results.is_empty());
+        for hit in results {
+            print_hit(
+                hit.rank,
+                (&hit.display_path, hit.start_line, hit.end_line),
+                (
+                    &hit.symbol_kind,
+                    hit.qualified_name.as_deref().or(hit.symbol_name.as_deref()),
+                ),
+                None,
+            );
+            let snippet =
+                escape_controls(&hit.snippet.split_whitespace().collect::<Vec<_>>().join(" "));
+            println!("   {snippet}");
+        }
+        return Ok(());
+    }
+    #[cfg(feature = "semantic-fastembed")]
+    {
+        let mut provider = LocalProvider::new(command.model);
+        if command.semantic_only {
+            let results = location.search_semantic(&mut provider, &command.query, &options)?;
+            print_no_matches(results.is_empty());
+            for (index, hit) in results.into_iter().enumerate() {
+                print_hit(
+                    index + 1,
+                    (&hit.display_path, hit.start_line, hit.end_line),
+                    (&hit.symbol_kind, hit.qualified_name.as_deref()),
+                    None,
+                );
+                print_source_preview(&hit.content);
+            }
+        } else {
+            let results =
+                location.search_hybrid(&mut provider, &command.query, &options, command.rrf_k)?;
+            print_no_matches(results.is_empty());
+            for hit in results {
+                print_hit(
+                    hit.rank,
+                    (&hit.display_path, hit.start_line, hit.end_line),
+                    (&hit.symbol_kind, hit.qualified_name.as_deref()),
+                    Some((hit.lexical_rank, hit.semantic_rank)),
+                );
+                print_source_preview(&hit.content);
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(feature = "semantic-fastembed"))]
+    {
+        Err(semantic_feature_error())
+    }
+}
+
+fn print_no_matches(empty: bool) {
+    if empty {
         println!("No matching indexed code.");
     }
-    for result in results {
-        let path = escape_controls(&result.display_path);
-        let symbol = result
-            .qualified_name
-            .as_deref()
-            .or(result.symbol_name.as_deref())
-            .map(escape_controls)
-            .unwrap_or_else(|| "unnamed".into());
-        let snippet = escape_controls(
-            &result
-                .snippet
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" "),
+}
+
+fn print_hit(
+    rank: usize,
+    (path, start, end): (&str, u32, u32),
+    (kind, symbol): (&str, Option<&str>),
+    channels: Option<(Option<usize>, Option<usize>)>,
+) {
+    let path = escape_controls(path);
+    let symbol = escape_controls(symbol.unwrap_or("unnamed"));
+    print!("{rank}. {path}:{start}-{end}  {kind} {symbol}");
+    if let Some((lexical, semantic)) = channels {
+        let label = |rank: Option<usize>| rank.map_or_else(|| "-".into(), |rank| rank.to_string());
+        print!(
+            "  [lexical {}, semantic {}]",
+            label(lexical),
+            label(semantic)
         );
-        println!(
-            "{}. {}:{}-{}  {} {}",
-            result.rank, path, result.start_line, result.end_line, result.symbol_kind, symbol,
-        );
-        println!("   {snippet}");
     }
-    Ok(())
+    println!();
+}
+
+#[cfg(feature = "semantic-fastembed")]
+fn print_source_preview(text: &str) {
+    let text = escape_controls(&text.split_whitespace().collect::<Vec<_>>().join(" "));
+    let mut preview = text.chars();
+    let display: String = preview.by_ref().take(240).collect();
+    let continuation = if preview.next().is_some() { " …" } else { "" };
+    println!("   {display}{continuation}");
+}
+
+#[cfg(not(feature = "semantic-fastembed"))]
+fn semantic_feature_error() -> anyhow::Error {
+    anyhow::anyhow!(
+        "This build has no local embedding support; enable the semantic-fastembed feature, or use ccp search --lexical-only"
+    )
+}
+
+#[cfg(feature = "semantic-fastembed")]
+struct LocalProvider {
+    args: LocalModelArgs,
+    model: EmbeddingModel,
+    provider: Option<FastEmbedProvider>,
+}
+
+#[cfg(feature = "semantic-fastembed")]
+impl LocalProvider {
+    fn new(args: LocalModelArgs) -> Self {
+        Self {
+            args,
+            model: FastEmbedProvider::model_info(),
+            provider: None,
+        }
+    }
+}
+
+#[cfg(feature = "semantic-fastembed")]
+impl EmbeddingProvider for LocalProvider {
+    fn model(&self) -> &EmbeddingModel {
+        &self.model
+    }
+
+    fn embed_batch(&mut self, inputs: &[String]) -> Result<Vec<Vec<f32>>> {
+        if self.provider.is_none() {
+            let directory = match &self.args.model_dir {
+                Some(path) => path.clone(),
+                None => FastEmbedProvider::default_model_dir()?,
+            };
+            let runtime = self.args.runtime.as_deref().context(
+                "Pass --runtime /path/to/libonnxruntime.so to use local embeddings (see README)",
+            )?;
+            self.provider = Some(FastEmbedProvider::load(&directory, runtime)?);
+        }
+        self.provider.as_mut().unwrap().embed_batch(inputs)
+    }
 }
 
 fn escape_controls(text: &str) -> String {

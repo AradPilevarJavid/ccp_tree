@@ -1,5 +1,5 @@
 use super::{
-    lexical::{PathFilter, MAX_SEARCH_LIMIT},
+    lexical::{search_filter, PathFilter},
     IndexLocation, SearchOptions,
 };
 use crate::search::embedding::{EmbeddingModel, EmbeddingProvider};
@@ -133,29 +133,29 @@ impl IndexLocation {
         query: &str,
         options: &SearchOptions,
     ) -> Result<Vec<SemanticResult>> {
-        ensure!(
-            (1..=MAX_SEARCH_LIMIT).contains(&options.limit),
-            "Search limit must be between 1 and {MAX_SEARCH_LIMIT}"
-        );
-        if query.trim().is_empty() {
-            return Ok(Vec::new());
-        }
-        let model = provider.model().clone();
-        validate_model(&model)?;
-        let filter = options
-            .path
-            .as_deref()
-            .map(PathFilter::new)
-            .transpose()?
-            .flatten();
+        let filter = search_filter(options)?;
         let mut connection = self.connect(false)?;
         let tx = connection.transaction()?;
+        let schema = self.validate(&tx)?;
+        Self::semantic_candidates(&tx, schema, provider, query, filter.as_ref(), options.limit)
+    }
+
+    pub(super) fn semantic_candidates(
+        tx: &Connection,
+        schema: u32,
+        provider: &mut impl EmbeddingProvider,
+        query: &str,
+        filter: Option<&PathFilter>,
+        limit: usize,
+    ) -> Result<Vec<SemanticResult>> {
+        let model = provider.model().clone();
+        validate_model(&model)?;
         ensure!(
-            self.validate(&tx)? >= 2,
-            "Semantic index is unavailable; synchronize embeddings first"
+            schema >= 2,
+            "Semantic index is unavailable; run ccp index --embeddings with the same repository and index directory"
         );
-        let stored = stored_model(&tx)?
-            .context("Semantic index is unavailable; synchronize embeddings first")?;
+        let stored = stored_model(tx)?
+            .context("Semantic index is unavailable; run ccp index --embeddings with the same repository and index directory")?;
         require_model(&stored, &model)?;
         let incomplete: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM chunks c LEFT JOIN chunk_embeddings e ON e.chunk_id = c.id
@@ -165,8 +165,11 @@ impl IndexLocation {
         )?;
         ensure!(
             !incomplete,
-            "Semantic index needs an update; synchronize embeddings first"
+            "Semantic index needs an update; run ccp index --embeddings with the same repository and index directory"
         );
+        if query.trim().is_empty() {
+            return Ok(Vec::new());
+        }
         let mut query_vectors = provider
             .embed_batch(&[query.to_owned()])
             .context("Cannot embed search query")?;
@@ -185,9 +188,9 @@ impl IndexLocation {
              WHERE (?1 IS NULL OR f.path = ?1 OR (f.path >= ?2 AND f.path < ?3))",
         )?;
         let mut rows = select.query(params![
-            filter.as_ref().map(|path| path.exact.as_slice()),
-            filter.as_ref().map(|path| path.first_child.as_slice()),
-            filter.as_ref().map(|path| path.end_children.as_slice()),
+            filter.map(|path| path.exact.as_slice()),
+            filter.map(|path| path.first_child.as_slice()),
+            filter.map(|path| path.end_children.as_slice()),
         ])?;
         while let Some(row) = rows.next()? {
             let id: [u8; 32] = row.get(0)?;
@@ -204,9 +207,9 @@ impl IndexLocation {
                 score,
             };
             let position = nearest.partition_point(|item: &Neighbor| item.compare(&key).is_le());
-            if position < options.limit {
+            if position < limit {
                 nearest.insert(position, key);
-                nearest.truncate(options.limit);
+                nearest.truncate(limit);
             }
         }
         let mut detail = tx.prepare(
@@ -280,7 +283,7 @@ fn validate_model(model: &EmbeddingModel) -> Result<()> {
 fn require_model(stored: &(EmbeddingModel, u32), model: &EmbeddingModel) -> Result<()> {
     ensure!(
         stored.0 == *model && stored.1 == INPUT_VERSION,
-        "Incompatible embedding model or input format (indexed: {}@{}, {} dimensions; requested: {}@{}, {} dimensions); re-embed the index",
+        "Incompatible embedding model or input format (indexed: {}@{}, {} dimensions; requested: {}@{}, {} dimensions); re-embed the index with ccp index --reembed",
         stored.0.id, stored.0.revision, stored.0.dimensions, model.id, model.revision, model.dimensions,
     );
     Ok(())
