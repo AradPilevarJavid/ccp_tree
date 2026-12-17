@@ -1,4 +1,6 @@
 use std::fs;
+use std::io::ErrorKind;
+use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -271,6 +273,48 @@ fn remote_explain_requires_opt_in_before_credentials_or_retrieval() {
     };
     assert!(explain(&[]).contains("requires --allow-remote"));
     assert!(explain(&["--allow-remote"]).contains("API key environment variable"));
+}
+
+#[test]
+fn indexing_and_search_make_no_llm_connections() {
+    let fixture = Fixture::new();
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    fs::write(
+        fixture.repo.join(".ccprc"),
+        format!(
+            "[llm]\nprovider = 'ollama'\nmodel = 'fixture'\nendpoint = 'http://{}'\ntimeout_secs = 1\n",
+            listener.local_addr().unwrap()
+        ),
+    )
+    .unwrap();
+    fs::write(fixture.repo.join("auth.rs"), "fn check_token() {}\n").unwrap();
+
+    let run = |args: &[&str]| {
+        let output = fixture.ccp(&fixture.repo).args(args).output().unwrap();
+        match listener.accept() {
+            Err(error) if error.kind() == ErrorKind::WouldBlock => {}
+            result => panic!("expected no LLM connection from {args:?}, got {result:?}"),
+        }
+        output
+    };
+
+    assert!(stdout(run(&["index"])).contains("1 files, 1 chunks"));
+    assert!(stdout(run(&["search", "check_token", "--lexical-only"]))
+        .contains("auth.rs:1-1  function check_token"));
+
+    #[cfg(feature = "semantic-fastembed")]
+    for args in [
+        &["search", "check_token"][..],
+        &["search", "check_token", "--semantic-only"][..],
+    ] {
+        let output = run(args);
+        assert!(!output.status.success(), "{args:?}: {output:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("run ccp index --embeddings"),
+            "{args:?}: {output:?}"
+        );
+    }
 }
 
 #[test]
