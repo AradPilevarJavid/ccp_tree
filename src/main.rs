@@ -23,7 +23,7 @@ use ccp_tree::{
     cli::LocalModelArgs,
     search::{
         embedding::{EmbeddingModel, EmbeddingProvider, FastEmbedProvider},
-        index::EmbeddingUpdate,
+        index::{EmbeddingUpdate, HybridResult, SemanticResult},
     },
 };
 #[cfg(test)]
@@ -128,7 +128,7 @@ fn run_index(command: IndexCommand) -> Result<()> {
                 EmbeddingUpdate::Incremental
             };
             let report =
-                location.synchronize_embeddings(&mut LocalProvider::new(command.model), update)?;
+                location.synchronize_embeddings(&mut LocalProvider::new(&command.model), update)?;
             println!(
                 "Embeddings: {} generated, {} reused",
                 report.generated, report.reused
@@ -165,31 +165,31 @@ fn run_search(command: SearchCommand) -> Result<()> {
     }
     #[cfg(feature = "semantic-fastembed")]
     {
-        let mut provider = LocalProvider::new(command.model);
-        if command.semantic_only {
-            let results = location.search_semantic(&mut provider, &command.query, &options)?;
-            print_no_matches(results.is_empty());
-            for (index, hit) in results.into_iter().enumerate() {
-                print_hit(
-                    index + 1,
-                    (&hit.display_path, hit.start_line, hit.end_line),
-                    (&hit.symbol_kind, hit.qualified_name.as_deref()),
-                    None,
-                );
-                print_source_preview(&hit.content);
+        let mut provider = LocalProvider::new(&command.model);
+        match search_with_embeddings(&command, &location, &options, &mut provider)? {
+            EmbeddedHits::Semantic(results) => {
+                print_no_matches(results.is_empty());
+                for (index, hit) in results.into_iter().enumerate() {
+                    print_hit(
+                        index + 1,
+                        (&hit.display_path, hit.start_line, hit.end_line),
+                        (&hit.symbol_kind, hit.qualified_name.as_deref()),
+                        None,
+                    );
+                    print_source_preview(&hit.content);
+                }
             }
-        } else {
-            let results =
-                location.search_hybrid(&mut provider, &command.query, &options, command.rrf_k)?;
-            print_no_matches(results.is_empty());
-            for hit in results {
-                print_hit(
-                    hit.rank,
-                    (&hit.display_path, hit.start_line, hit.end_line),
-                    (&hit.symbol_kind, hit.qualified_name.as_deref()),
-                    Some((hit.lexical_rank, hit.semantic_rank)),
-                );
-                print_source_preview(&hit.content);
+            EmbeddedHits::Hybrid(results) => {
+                print_no_matches(results.is_empty());
+                for hit in results {
+                    print_hit(
+                        hit.rank,
+                        (&hit.display_path, hit.start_line, hit.end_line),
+                        (&hit.symbol_kind, hit.qualified_name.as_deref()),
+                        Some((hit.lexical_rank, hit.semantic_rank)),
+                    );
+                    print_source_preview(&hit.content);
+                }
             }
         }
         Ok(())
@@ -197,6 +197,30 @@ fn run_search(command: SearchCommand) -> Result<()> {
     #[cfg(not(feature = "semantic-fastembed"))]
     {
         Err(semantic_feature_error())
+    }
+}
+
+#[cfg(feature = "semantic-fastembed")]
+enum EmbeddedHits {
+    Semantic(Vec<SemanticResult>),
+    Hybrid(Vec<HybridResult>),
+}
+
+#[cfg(feature = "semantic-fastembed")]
+fn search_with_embeddings(
+    command: &SearchCommand,
+    location: &IndexLocation,
+    options: &SearchOptions,
+    provider: &mut impl EmbeddingProvider,
+) -> Result<EmbeddedHits> {
+    if command.semantic_only {
+        location
+            .search_semantic(provider, &command.query, options)
+            .map(EmbeddedHits::Semantic)
+    } else {
+        location
+            .search_hybrid(provider, &command.query, options, command.rrf_k)
+            .map(EmbeddedHits::Hybrid)
     }
 }
 
@@ -243,15 +267,15 @@ fn semantic_feature_error() -> anyhow::Error {
 }
 
 #[cfg(feature = "semantic-fastembed")]
-struct LocalProvider {
-    args: LocalModelArgs,
+struct LocalProvider<'a> {
+    args: &'a LocalModelArgs,
     model: EmbeddingModel,
     provider: Option<FastEmbedProvider>,
 }
 
 #[cfg(feature = "semantic-fastembed")]
-impl LocalProvider {
-    fn new(args: LocalModelArgs) -> Self {
+impl<'a> LocalProvider<'a> {
+    fn new(args: &'a LocalModelArgs) -> Self {
         Self {
             args,
             model: FastEmbedProvider::model_info(),
@@ -261,7 +285,7 @@ impl LocalProvider {
 }
 
 #[cfg(feature = "semantic-fastembed")]
-impl EmbeddingProvider for LocalProvider {
+impl EmbeddingProvider for LocalProvider<'_> {
     fn model(&self) -> &EmbeddingModel {
         &self.model
     }
@@ -704,6 +728,90 @@ fn write_output(output_path: Option<PathBuf>, output: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "semantic-fastembed")]
+    #[test]
+    fn semantic_only_returns_a_hit_for_a_query_fts_cannot_parse() -> Result<()> {
+        struct TempIndex(PathBuf);
+        impl Drop for TempIndex {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        struct MockProvider {
+            model: EmbeddingModel,
+            inputs: Vec<String>,
+        }
+        impl EmbeddingProvider for MockProvider {
+            fn model(&self) -> &EmbeddingModel {
+                &self.model
+            }
+
+            fn embed_batch(&mut self, inputs: &[String]) -> Result<Vec<Vec<f32>>> {
+                self.inputs.extend_from_slice(inputs);
+                Ok(inputs
+                    .iter()
+                    .map(|input| {
+                        if input.contains("check_token") || input.starts_with('"') {
+                            vec![1.0, 0.0]
+                        } else {
+                            vec![0.0, 1.0]
+                        }
+                    })
+                    .collect())
+            }
+        }
+
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let directory =
+            env::temp_dir().join(format!("ccp-semantic-{}-{stamp}", std::process::id()));
+        fs::create_dir(&directory)?;
+        let directory = TempIndex(directory);
+        let root = directory.0.join("repo");
+        fs::create_dir(&root)?;
+        fs::write(
+            root.join("auth.rs"),
+            "fn unrelated() {}\n\nfn check_token() {}\n",
+        )?;
+        let location = IndexLocation::resolve(&root, Some(&directory.0.join("index")))?;
+        location.synchronize(&IndexOptions::default())?;
+        let mut provider = MockProvider {
+            model: EmbeddingModel {
+                id: "test".into(),
+                revision: "1".into(),
+                dimensions: 2,
+            },
+            inputs: Vec::new(),
+        };
+        location.synchronize_embeddings(&mut provider, EmbeddingUpdate::Incremental)?;
+        provider.inputs.clear();
+
+        let query = "\"where is authentication enforced?";
+        let cli = Cli::try_parse_from(["ccp", "search", "--semantic-only", query])?;
+        let Some(Command::Search(command)) = cli.command else {
+            panic!("expected a search command");
+        };
+        let options = SearchOptions {
+            limit: 1,
+            path: None,
+        };
+        let EmbeddedHits::Semantic(hits) =
+            search_with_embeddings(&command, &location, &options, &mut provider)?
+        else {
+            panic!("expected semantic-only results");
+        };
+        assert_eq!(provider.inputs, [query]);
+        assert_eq!(hits.len(), 1);
+        let hit = &hits[0];
+        assert_eq!(hit.display_path, "auth.rs");
+        assert_eq!(hit.qualified_name.as_deref(), Some("check_token"));
+        assert_eq!((hit.start_line, hit.end_line), (3, 3));
+        assert_eq!(hit.content, "fn check_token() {}");
+        Ok(())
+    }
 
     #[test]
     fn xml_output_mode_parses() {
