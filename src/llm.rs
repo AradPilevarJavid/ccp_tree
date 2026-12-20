@@ -76,6 +76,36 @@ fn model_name(model: String) -> Result<String> {
     Ok(model)
 }
 
+fn validate_ollama_model(model: &str) -> Result<()> {
+    ensure!(
+        model.split('/').count() <= 2 && !model.to_ascii_lowercase().contains("cloud"),
+        "Ollama requires an installed local model; cloud models are unsupported"
+    );
+    Ok(())
+}
+
+/// Validate a provider endpoint without making a network request.
+pub fn validate_endpoint(kind: ProviderKind, base: &str) -> Result<()> {
+    endpoint(
+        base,
+        match kind {
+            ProviderKind::Ollama => "api/chat",
+            ProviderKind::OpenaiCompatible => "chat/completions",
+        },
+        kind == ProviderKind::Ollama,
+    )?;
+    Ok(())
+}
+
+/// Validate a provider model without making a network request.
+pub fn validate_model(kind: ProviderKind, model: &str) -> Result<()> {
+    model_name(model.to_owned())?;
+    if kind == ProviderKind::Ollama {
+        validate_ollama_model(model)?;
+    }
+    Ok(())
+}
+
 struct Http {
     agent: ureq::Agent,
     #[cfg(test)]

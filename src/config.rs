@@ -526,19 +526,24 @@ impl LlmOptions {
                 .is_none_or(|value| (1..=MAX_CONTEXT_TOKENS).contains(&value)),
             "Context budget must be between 1 and {MAX_CONTEXT_TOKENS} tokens"
         );
-        anyhow::ensure!(
-            self.api_key_env.as_ref().is_none_or(|name| {
-                name.bytes()
-                    .next()
-                    .is_some_and(|first| first.is_ascii_alphabetic() || first == b'_')
-                    && name
-                        .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-            }),
-            "LLM credential configuration must name an environment variable"
-        );
+        if let Some(name) = &self.api_key_env {
+            validate_api_key_env(name)?;
+        }
         Ok(())
     }
+}
+
+pub fn validate_api_key_env(name: &str) -> Result<()> {
+    anyhow::ensure!(
+        name.bytes()
+            .next()
+            .is_some_and(|first| first.is_ascii_alphabetic() || first == b'_')
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'),
+        "LLM credential configuration must name an environment variable"
+    );
+    Ok(())
 }
 
 #[cfg(test)]

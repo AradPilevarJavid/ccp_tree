@@ -1,4 +1,7 @@
-use super::{endpoint, model_name, post, Http, LlmProvider, Message, MAX_OUTPUT_TOKENS};
+use super::{
+    endpoint, model_name, post, validate_ollama_model, Http, LlmProvider, Message,
+    MAX_OUTPUT_TOKENS,
+};
 use anyhow::{ensure, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -17,10 +20,7 @@ impl Ollama {
 
     pub fn new(base: &str, model: String, timeout: Duration) -> Result<Self> {
         let model = model_name(model)?;
-        ensure!(
-            model.split('/').count() <= 2 && !model.to_ascii_lowercase().contains("cloud"),
-            "Ollama requires an installed local model; cloud models are unsupported"
-        );
+        validate_ollama_model(&model)?;
         Ok(Self {
             http: Http::new(timeout),
             show: endpoint(base, "api/show", true)?,
