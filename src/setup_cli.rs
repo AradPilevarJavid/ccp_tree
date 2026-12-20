@@ -1,11 +1,14 @@
 use anyhow::{bail, Result};
 use ccp_tree::{
-    cli::{SetupAction, SetupCommand},
+    cli::{LlmOptions, SetupAction, SetupCommand},
     config::validate_api_key_env,
     llm::{validate_endpoint, validate_model, Ollama, ProviderKind},
 };
 use inquire::{Confirm, InquireError, Select, Text};
 use std::io::{self, IsTerminal};
+use std::path::PathBuf;
+
+use crate::setup_preferences::UserPreferences;
 
 #[derive(Debug, Clone, Default)]
 struct Draft {
@@ -15,12 +18,26 @@ struct Draft {
     model: Option<String>,
 }
 
+impl From<&LlmOptions> for Draft {
+    fn from(llm: &LlmOptions) -> Self {
+        Self {
+            provider: llm.provider,
+            endpoint: llm.endpoint.clone().or_else(|| {
+                (llm.provider == Some(ProviderKind::Ollama))
+                    .then(|| Ollama::DEFAULT_ENDPOINT.to_owned())
+            }),
+            api_key_env: llm.api_key_env.clone(),
+            model: llm.model.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Selection {
-    provider: ProviderKind,
-    endpoint: String,
-    api_key_env: Option<String>,
-    model: String,
+pub(super) struct Selection {
+    pub(super) provider: ProviderKind,
+    pub(super) endpoint: String,
+    pub(super) api_key_env: Option<String>,
+    pub(super) model: String,
 }
 
 enum Prompt<T> {
@@ -43,7 +60,9 @@ trait SetupUi {
     fn invalid(&mut self, message: &str);
 }
 
-struct TerminalUi;
+struct TerminalUi {
+    path: PathBuf,
+}
 
 fn map_prompt<T>(result: inquire::error::InquireResult<T>) -> Result<Prompt<T>> {
     match result {
@@ -104,6 +123,7 @@ impl SetupUi for TerminalUi {
             println!("  Credentials: none (local Ollama)");
         }
         println!("  Verification: not tested (offline setup)");
+        println!("  File: {}", self.path.display());
         map_prompt(
             Confirm::new("Save these settings? (No returns to the model step)")
                 .with_default(false)
@@ -146,6 +166,11 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                         draft.api_key_env = (provider == ProviderKind::OpenaiCompatible)
                             .then(|| "OPENAI_API_KEY".to_owned());
                         draft.model = None;
+                    }
+                    if provider == ProviderKind::Ollama {
+                        draft.api_key_env = None;
+                    } else if draft.api_key_env.is_none() {
+                        draft.api_key_env = Some("OPENAI_API_KEY".to_owned());
                     }
                     Step::Endpoint
                 }
@@ -239,14 +264,15 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         bail!("ccp setup needs an interactive terminal; run it without redirected input or output");
     }
-    let mut ui = TerminalUi;
-    let draft = Draft::default();
+    let preferences = UserPreferences::load_current()?;
+    let mut ui = TerminalUi {
+        path: preferences.path().to_owned(),
+    };
+    let draft = Draft::from(preferences.llm());
     if matches!(command.action, Some(SetupAction::Llm)) {
         if let FlowExit::Ready(selection) = run_flow(&mut ui, draft)? {
-            println!(
-                "Settings prepared for {}. Saving will be added next.",
-                selection.model
-            );
+            preferences.save(&selection)?;
+            print_saved(&preferences, &selection)?;
         }
         return Ok(());
     }
@@ -254,10 +280,8 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
         match ui.menu(draft.provider)? {
             Prompt::Value(true) => match run_flow(&mut ui, draft.clone())? {
                 FlowExit::Ready(selection) => {
-                    println!(
-                        "Settings prepared for {}. Saving will be added next.",
-                        selection.model
-                    );
+                    preferences.save(&selection)?;
+                    print_saved(&preferences, &selection)?;
                     return Ok(());
                 }
                 FlowExit::Back => continue,
@@ -266,6 +290,27 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
             _ => return Ok(()),
         }
     }
+}
+
+fn print_saved(preferences: &UserPreferences, selection: &Selection) -> Result<()> {
+    let reloaded = ccp_tree::config::load_config_files(Some(preferences.path()), None)?;
+    anyhow::ensure!(
+        reloaded.llm.provider == Some(selection.provider)
+            && reloaded.llm.model.as_deref() == Some(selection.model.as_str()),
+        "The saved provider settings could not be reloaded"
+    );
+    println!(
+        "Provider saved, unverified: {} · {}",
+        selection.endpoint, selection.model
+    );
+    println!("Preferences: {}", preferences.path().display());
+    if let Some(name) = &selection.api_key_env {
+        if std::env::var_os(name).is_none() {
+            println!("Set {name} in your environment before explaining code.");
+        }
+    }
+    println!("Next: provision local embedding assets and ONNX Runtime (see README).");
+    Ok(())
 }
 
 #[cfg(test)]

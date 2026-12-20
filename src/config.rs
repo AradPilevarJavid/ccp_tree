@@ -417,7 +417,7 @@ fn read_config(path: &Path) -> Result<Config> {
     Ok(config)
 }
 
-fn global_config_path() -> Option<PathBuf> {
+pub fn global_config_path() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
@@ -486,7 +486,7 @@ impl Config {
         );
     }
 
-    fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         validate_content_options(
             self.head,
             self.tail,
@@ -509,7 +509,7 @@ impl LlmOptions {
         }
     }
 
-    fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         use crate::explain::{MAX_CHUNKS, MAX_CONTEXT_TOKENS};
         anyhow::ensure!(
             self.timeout_secs

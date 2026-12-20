@@ -39,6 +39,7 @@ use std::process::Command as ProcessCommand;
 mod explain_cli;
 mod search_json;
 mod setup_cli;
+mod setup_preferences;
 
 #[cfg(feature = "clipboard")]
 use ccp_tree::set_clipboard;
