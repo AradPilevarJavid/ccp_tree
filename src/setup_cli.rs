@@ -8,7 +8,7 @@ use inquire::{Confirm, InquireError, Select, Text};
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
 
-use crate::setup_preferences::UserPreferences;
+use crate::{escape_controls, setup_preferences::UserPreferences};
 
 #[derive(Debug, Clone, Default)]
 struct Draft {
@@ -20,14 +20,22 @@ struct Draft {
 
 impl From<&LlmOptions> for Draft {
     fn from(llm: &LlmOptions) -> Self {
+        let endpoint = llm.endpoint.as_ref().filter(|endpoint| {
+            llm.provider
+                .is_some_and(|provider| validate_endpoint(provider, endpoint).is_ok())
+        });
+        let model = llm.model.as_ref().filter(|model| {
+            llm.provider
+                .is_some_and(|provider| validate_model(provider, model).is_ok())
+        });
         Self {
             provider: llm.provider,
-            endpoint: llm.endpoint.clone().or_else(|| {
+            endpoint: endpoint.cloned().or_else(|| {
                 (llm.provider == Some(ProviderKind::Ollama))
                     .then(|| Ollama::DEFAULT_ENDPOINT.to_owned())
             }),
             api_key_env: llm.api_key_env.clone(),
-            model: llm.model.clone(),
+            model: model.cloned(),
         }
     }
 }
@@ -97,7 +105,10 @@ impl SetupUi for TerminalUi {
             Prompt::Value("OpenAI-compatible HTTPS") => {
                 Prompt::Value(Some(ProviderKind::OpenaiCompatible))
             }
-            Prompt::Value("Local Ollama") => Prompt::Value(Some(ProviderKind::Ollama)),
+            Prompt::Value("Local Ollama") => {
+                println!("For local inference, start Ollama with OLLAMA_NO_CLOUD=1.");
+                Prompt::Value(Some(ProviderKind::Ollama))
+            }
             Prompt::Value(_) => Prompt::Value(None),
             Prompt::Back => Prompt::Back,
             Prompt::Cancel => Prompt::Cancel,
@@ -111,8 +122,8 @@ impl SetupUi for TerminalUi {
     fn confirm(&mut self, selection: &Selection) -> Result<Prompt<bool>> {
         println!("\nReview provider settings:");
         println!("  Provider: {}", provider_label(Some(selection.provider)));
-        println!("  Endpoint: {}", selection.endpoint);
-        println!("  Model: {}", selection.model);
+        println!("  Endpoint: {}", escape_controls(&selection.endpoint));
+        println!("  Model: {}", escape_controls(&selection.model));
         if let Some(name) = &selection.api_key_env {
             let available = std::env::var_os(name).is_some_and(|value| !value.is_empty());
             println!(
@@ -123,7 +134,10 @@ impl SetupUi for TerminalUi {
             println!("  Credentials: none (local Ollama)");
         }
         println!("  Verification: not tested (offline setup)");
-        println!("  File: {}", self.path.display());
+        println!(
+            "  File: {}",
+            escape_controls(&self.path.display().to_string())
+        );
         map_prompt(
             Confirm::new("Save these settings? (No returns to the model step)")
                 .with_default(false)
@@ -301,9 +315,13 @@ fn print_saved(preferences: &UserPreferences, selection: &Selection) -> Result<(
     );
     println!(
         "Provider saved, unverified: {} · {}",
-        selection.endpoint, selection.model
+        escape_controls(&selection.endpoint),
+        escape_controls(&selection.model)
     );
-    println!("Preferences: {}", preferences.path().display());
+    println!(
+        "Preferences: {}",
+        escape_controls(&preferences.path().display().to_string())
+    );
     if let Some(name) = &selection.api_key_env {
         if std::env::var_os(name).is_none() {
             println!("Set {name} in your environment before explaining code.");
@@ -447,5 +465,47 @@ mod tests {
             run_flow(&mut ui, Draft::default()).unwrap(),
             FlowExit::Back
         ));
+    }
+
+    #[test]
+    fn cancellation_at_each_step_discards_the_draft() {
+        let prefixes = [
+            vec![Answer::Provider(Some(ProviderKind::OpenaiCompatible))],
+            vec![
+                Answer::Provider(Some(ProviderKind::OpenaiCompatible)),
+                Answer::Text("https://example.com/v1"),
+            ],
+            vec![
+                Answer::Provider(Some(ProviderKind::OpenaiCompatible)),
+                Answer::Text("https://example.com/v1"),
+                Answer::Text("TEST_KEY"),
+            ],
+            vec![
+                Answer::Provider(Some(ProviderKind::OpenaiCompatible)),
+                Answer::Text("https://example.com/v1"),
+                Answer::Text("TEST_KEY"),
+                Answer::Text("model"),
+            ],
+        ];
+        for mut answers in prefixes {
+            answers.push(Answer::Cancel);
+            let mut ui = FakeUi::new(answers);
+            assert!(matches!(
+                run_flow(&mut ui, Draft::default()).unwrap(),
+                FlowExit::Done
+            ));
+        }
+    }
+
+    #[test]
+    fn invalid_existing_values_are_not_replayed_into_terminal_inputs() {
+        let draft = Draft::from(&LlmOptions {
+            provider: Some(ProviderKind::Ollama),
+            endpoint: Some("http://example.com".into()),
+            model: Some("bad\u{1b}model".into()),
+            ..LlmOptions::default()
+        });
+        assert_eq!(draft.endpoint.as_deref(), Some(Ollama::DEFAULT_ENDPOINT));
+        assert_eq!(draft.model, None);
     }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Offline `ccp setup` and `ccp setup llm` wizard for manually saving Ollama or
+  OpenAI-compatible provider settings to the user config while preserving
+  comments and unrelated preferences.
+
 ## [2.0.0] - 2026-12-17
 
 ### Added

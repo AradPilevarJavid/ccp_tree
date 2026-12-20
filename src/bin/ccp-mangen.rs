@@ -31,6 +31,9 @@ EXAMPLES:
   ccp search "request validation" --root ./my-project --lexical-only
       Search without an embedding model or ONNX Runtime.
 
+  ccp setup llm
+      Save LLM provider settings in ~/.ccprc without making a network request.
+
 TREE FORMAT:
   Directories end with '/'. File content follows ':'; multiline content uses ':|'
   and is indented by two additional spaces.
@@ -46,11 +49,14 @@ CONFIGURATION:
   local settings, and explicit command-line arguments take priority over both.
 
 SEE ALSO:
-  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-generate(1),
+  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-generate(1),
   ccp-create(1), ccp-reverse(1), ccp-templates(1), ccp-launcher(1), ccp-update(1)"#;
 
 fn command_notes(name: &str) -> Option<&'static str> {
     match name {
+        "setup" => Some(
+            "Interactive terminal setup only. Run ccp setup llm to enter the provider wizard directly. It saves provider, endpoint, model and the name of a credential environment variable in ~/.ccprc after review. It preserves unrelated preferences and makes no network requests. Esc goes back, Ctrl-C cancels, and redirected streams are refused. API keys are never stored. Remote explanations still require --allow-remote on each invocation.",
+        ),
         "index" => Some(
             "The index is stored under the user cache unless --index-dir or index_dir in .ccprc is set. Local configuration comes from ROOT. Unchanged source is reused unless --rebuild is set. Retry after other writers finish. For a corrupt or incompatible index, preserve it and rebuild in a fresh --index-dir.\n\nWith --embeddings or --reembed, supply the provisioned local model and --runtime; the lexical update commits first. Indexing never contacts an LLM or downloads models.",
         ),

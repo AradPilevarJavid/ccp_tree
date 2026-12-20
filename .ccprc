@@ -1,4 +1,5 @@
 # Local ccp configuration. ~/.ccprc has higher priority than this file.
+# Run `ccp setup llm` in an interactive terminal to edit user LLM settings offline.
 # Uncomment the settings you want to use.
 
 # templates_dir = "templates"

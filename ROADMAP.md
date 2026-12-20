@@ -2,9 +2,9 @@
 
 ## Guided terminal setup
 
-**Status** · Planned. The baseline is [v2.0.0](CHANGELOG.md). The commands
-below describe the proposed experience. See the [README](README.md) for what
-works today.
+**Status** · Milestone 1 implemented; milestones 2–4 planned. The baseline is
+[v2.0.0](CHANGELOG.md). Commands not yet implemented below describe the
+proposed experience. See the [README](README.md) for what works today.
 
 A developer with an OpenAI-compatible endpoint and a key should be able to
 configure CCP without editing TOML, find out whether the current repository
@@ -66,21 +66,21 @@ for a remote provider. Omit the flag for Ollama. Never execute the example.
 **Outcome** · A user can configure either provider manually and safely
 reopen the wizard. This is the first usable release slice.
 
-- [ ] Add setup routing in [src/cli.rs](src/cli.rs) and
+- [x] Add setup routing in [src/cli.rs](src/cli.rs) and
       [src/main.rs](src/main.rs). Skip update checks. Initially expose
       only the provider flow. Add the search choice in milestone 3.
-- [ ] Use a small Rust prompt library such as `inquire` for selections,
+- [x] Use a small Rust prompt library such as `inquire` for selections,
       text input and confirmation. Keep draft state, validation and
       persistence independent of the renderer. Avoid a full-screen event
       loop unless the interaction requires one.
-- [ ] Support Back, Cancel and keyboard-only completion. Keep valid answers
+- [x] Support Back, Cancel and keyboard-only completion. Keep valid answers
       on retry. Changing provider clears incompatible draft values. Changing
       endpoint, credentials or model invalidates the relevant test result.
-- [ ] Read the user file separately from merged project settings. Never
+- [x] Read the user file separately from merged project settings. Never
       copy repository defaults into global preferences. Reuse validation in
       [src/config.rs](src/config.rs) and the existing provider constructors
       where applicable. Keep CLI > global > project > built-in precedence.
-- [ ] Use `toml_edit` to update only the reviewed fields in `~/.ccprc`.
+- [x] Use `toml_edit` to update only the reviewed fields in `~/.ccprc`.
       Preserve comments, unrelated sections and existing advanced settings.
       Validate the result, detect intervening edits and write through a
       temporary file in the same directory with appropriate permissions.

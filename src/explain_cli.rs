@@ -14,7 +14,7 @@ use std::time::Duration;
 
 pub(super) fn run(command: ExplainCommand) -> Result<()> {
     let provider = command.llm.provider.context(
-        "Select an LLM provider with --provider or llm.provider; use ccp search for retrieval without an LLM",
+        "Select an LLM provider with --provider, llm.provider, or ccp setup llm; use ccp search for retrieval without an LLM",
     )?;
     if provider == ProviderKind::OpenaiCompatible {
         ensure!(

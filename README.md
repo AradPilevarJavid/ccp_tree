@@ -15,6 +15,8 @@
   or hybrid retrieval,
 - optionally ask a configured **LLM** to explain retrieved code.
 
+Run `ccp setup` in a terminal to save provider settings without editing TOML.
+
 Repository scanning, indexing, lexical search, semantic search, and hybrid ranking
 run locally. Indexing and ordinary search never call an LLM, never download a
 model, and never send source code to a remote service.
@@ -71,7 +73,8 @@ model, and never send source code to a remote service.
   results, enabled by default.
 - **Versioned JSON search output** – `ccp search --json` for scripts and tools.
 - **Optional LLM explanations** – `ccp explain` with a local Ollama daemon or an
-  explicitly authorized OpenAI-compatible HTTPS endpoint.
+  explicitly authorized OpenAI-compatible HTTPS endpoint. `ccp setup llm` saves
+  provider preferences offline; it does not contact or verify the model.
 
 ---
 
@@ -185,7 +188,7 @@ compatible ONNX Runtime shared library separately.
 
 `ccp(1)` includes every subcommand. Standalone pages are available for
 `ccp-index`, `ccp-search`, `ccp-explain`, `ccp-generate`, `ccp-create`,
-`ccp-reverse`, `ccp-templates`, `ccp-launcher`, and `ccp-update`.
+`ccp-reverse`, `ccp-templates`, `ccp-launcher`, `ccp-setup`, and `ccp-update`.
 
 ### Installed via AUR (Arch Linux)
 
@@ -308,6 +311,29 @@ print or write normally instead.
 The repository includes a commented [`.ccprc`](.ccprc) example that can be
 copied to your home directory and customized.
 
+### Guided provider setup
+
+Run `ccp setup` in an interactive terminal and choose **Connect a model**, or
+run `ccp setup llm` to open the provider wizard directly. It accepts a manually
+entered Ollama model on a literal loopback URL or an OpenAI-compatible model on
+an HTTPS base URL. Esc goes back one step; Ctrl-C cancels. Selecting **Skip**
+leaves the current settings intact. Redirected input or output is refused.
+
+The wizard edits only the reviewed provider, endpoint, model, and credential
+environment-variable name in `~/.ccprc`. It preserves comments and unrelated
+settings, checks for intervening edits, and saves through a private temporary
+file after confirmation. It does not make network requests, verify a model,
+download assets, or store an API key. Set the named variable in your environment
+for a remote provider; for local Ollama, start its daemon with
+`OLLAMA_NO_CLOUD=1`. Reopen the wizard to change settings. A malformed or
+symlinked user config must be repaired manually before setup can save it.
+
+Provider setup alone does not prepare local semantic search. Follow
+[Local semantic retrieval](#local-semantic-retrieval) to provision the pinned
+model, ONNX Runtime, and an index. Remote `ccp explain` still requires
+`--allow-remote` for every invocation. CLI flags and hand-edited configuration
+remain available.
+
 ---
 
 ## Quick Start
@@ -329,6 +355,9 @@ ccp reverse            # output a .tree definition
 ccp index              # create or incrementally update the local index
 ccp search "authentication middleware" --lexical-only
 ccp search "Where is authentication enforced?" --runtime /path/to/libonnxruntime.so
+
+# Optional offline provider setup in a terminal
+ccp setup llm
 ```
 
 ---

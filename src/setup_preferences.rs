@@ -243,6 +243,35 @@ mod tests {
         assert_eq!(config.llm.api_key_env, None);
     }
 
+    #[test]
+    fn saved_user_settings_override_project_defaults_but_cli_still_wins() {
+        use clap::{CommandFactory, FromArgMatches};
+        let temp = tempfile::tempdir().unwrap();
+        let global = temp.path().join("home.ccprc");
+        let local = temp.path().join("project.ccprc");
+        fs::write(
+            &local,
+            "[llm]\nprovider = 'ollama'\nmodel = 'local-default'\n",
+        )
+        .unwrap();
+        UserPreferences::load_at(&global)
+            .unwrap()
+            .save(&remote())
+            .unwrap();
+        let config = ccp_tree::config::load_config_files(Some(&global), Some(&local)).unwrap();
+        assert_eq!(config.llm.provider, Some(ProviderKind::OpenaiCompatible));
+        let matches = ccp_tree::cli::Cli::command()
+            .try_get_matches_from(["ccp", "explain", "question", "--llm-model", "cli-model"])
+            .unwrap();
+        let mut cli = ccp_tree::cli::Cli::from_arg_matches(&matches).unwrap();
+        ccp_tree::apply_config(&mut cli, &matches, &config).unwrap();
+        let Some(ccp_tree::cli::Command::Explain(command)) = cli.command else {
+            panic!("expected explain command");
+        };
+        assert_eq!(command.llm.provider, Some(ProviderKind::OpenaiCompatible));
+        assert_eq!(command.llm.model.as_deref(), Some("cli-model"));
+    }
+
     #[cfg(unix)]
     #[test]
     fn refuses_symlinks_and_saves_private_permissions() {
