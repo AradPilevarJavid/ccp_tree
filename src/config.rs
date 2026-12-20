@@ -243,6 +243,7 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
             Ok(())
         }
         Some(Command::Launcher(_)) => Ok(()),
+        Some(Command::Setup(_)) => Ok(()),
         Some(Command::Update) => Ok(()),
     }
 }

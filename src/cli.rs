@@ -121,6 +121,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Configure an LLM provider through an interactive terminal wizard
+    Setup(SetupCommand),
     /// Create, update, or inspect a local code index
     Index(IndexCommand),
     /// Search the local code index (hybrid by default)
@@ -139,6 +141,18 @@ pub enum Command {
     Reverse(ReverseCommand),
     /// List built-in and custom .tree templates
     Templates(TemplatesCommand),
+}
+
+#[derive(Parser)]
+pub struct SetupCommand {
+    #[command(subcommand)]
+    pub action: Option<SetupAction>,
+}
+
+#[derive(Subcommand)]
+pub enum SetupAction {
+    /// Configure an Ollama or OpenAI-compatible provider
+    Llm,
 }
 
 #[derive(Parser)]

@@ -38,6 +38,7 @@ use std::process::Command as ProcessCommand;
 #[cfg(feature = "semantic-fastembed")]
 mod explain_cli;
 mod search_json;
+mod setup_cli;
 
 #[cfg(feature = "clipboard")]
 use ccp_tree::set_clipboard;
@@ -53,6 +54,9 @@ fn main() -> Result<()> {
     let matches = compact_help_command(Cli::command()).get_matches();
     let mut cli = Cli::from_arg_matches(&matches)?;
     validate_root_options(&cli, &matches)?;
+    if let Some(Command::Setup(command)) = &cli.command {
+        return setup_cli::run(command);
+    }
     let config = match &cli.command {
         Some(Command::Index(command)) => {
             ccp_tree::config::load_config_for_directory(&command.root)?
@@ -74,6 +78,7 @@ fn main() -> Result<()> {
     }
     match cli.command {
         Some(Command::Update) => run_update(),
+        Some(Command::Setup(_)) => unreachable!("setup returns before config is loaded"),
         Some(Command::Index(command)) => run_index(command),
         Some(Command::Search(command)) => run_search(command),
         #[cfg(feature = "semantic-fastembed")]
@@ -748,6 +753,21 @@ fn write_output(output_path: Option<PathBuf>, output: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn setup_commands_parse_without_changing_snapshot_mode() {
+        assert!(matches!(
+            Cli::try_parse_from(["ccp", "setup"]).unwrap().command,
+            Some(Command::Setup(_))
+        ));
+        assert!(matches!(
+            Cli::try_parse_from(["ccp", "setup", "llm"])
+                .unwrap()
+                .command,
+            Some(Command::Setup(_))
+        ));
+        assert!(Cli::try_parse_from(["ccp"]).unwrap().command.is_none());
+    }
 
     #[test]
     fn generation_rejects_multiple_inputs_as_usage_errors() {
