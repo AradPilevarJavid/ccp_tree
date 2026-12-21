@@ -1,7 +1,7 @@
 use crate::setup_cli::Selection;
 use anyhow::{bail, Context, Result};
 use ccp_tree::{
-    cli::LlmOptions,
+    cli::{LlmOptions, LocalModelArgs},
     config::{global_config_path, Config},
     llm::{validate_endpoint, validate_model, ProviderKind},
 };
@@ -15,6 +15,7 @@ pub(super) struct UserPreferences {
     original: Option<Vec<u8>>,
     document: DocumentMut,
     llm: LlmOptions,
+    search: LocalModelArgs,
 }
 
 impl UserPreferences {
@@ -51,6 +52,7 @@ impl UserPreferences {
             original,
             document,
             llm: config.llm,
+            search: config.search,
         })
     }
 
@@ -107,6 +109,41 @@ impl UserPreferences {
         } else if let Some(table) = document["llm"].as_inline_table_mut() {
             table.remove("keyring_id");
         }
+        self.persist(document, before_persist)
+    }
+
+    pub(super) fn search(&self) -> &LocalModelArgs {
+        &self.search
+    }
+
+    pub(super) fn save_search(&self, search: &LocalModelArgs) -> Result<()> {
+        let mut document = self.document.clone();
+        if document.as_table().get("search").is_none() {
+            document["search"] = Item::Table(Table::new());
+        }
+        for (field, path) in [
+            ("model_dir", &search.model_dir),
+            ("runtime", &search.runtime),
+        ] {
+            if let Some(path) = path {
+                document["search"][field] = value(
+                    path.to_str()
+                        .context("Search paths must be valid Unicode")?,
+                );
+            } else if let Some(table) = document["search"].as_table_mut() {
+                table.remove(field);
+            } else if let Some(table) = document["search"].as_inline_table_mut() {
+                table.remove(field);
+            }
+        }
+        self.persist(document, || Ok(()))
+    }
+
+    fn persist(
+        &self,
+        document: DocumentMut,
+        before_persist: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         let edited = document.to_string();
         let parsed: Config = toml::from_str(&edited)
             .context("The updated preferences would not be a valid CCP configuration")?;
@@ -180,6 +217,27 @@ mod tests {
             keyring_id: None,
             model: "example-model".into(),
         }
+    }
+
+    #[test]
+    fn saves_search_paths_without_changing_provider_and_comments() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(".ccprc");
+        fs::write(&path, "# keep\n[llm]\nmodel = 'existing'\n").unwrap();
+        let preferences = UserPreferences::load_at(&path).unwrap();
+        preferences
+            .save_search(&LocalModelArgs {
+                model_dir: Some(temp.path().join("model")),
+                runtime: Some(temp.path().join("runtime")),
+            })
+            .unwrap();
+        let config = ccp_tree::config::load_config_files(Some(&path), None).unwrap();
+        assert_eq!(config.llm.model.as_deref(), Some("existing"));
+        assert_eq!(
+            config.search.runtime.as_deref(),
+            Some(temp.path().join("runtime").as_path())
+        );
+        assert!(fs::read_to_string(path).unwrap().contains("# keep"));
     }
 
     #[test]

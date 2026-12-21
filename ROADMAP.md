@@ -131,21 +131,21 @@ explanation and retain the existing disclosure of destination and file ranges.
 **Outcome** · A user can tell why an explanation cannot run and fix the
 first missing prerequisite without guessing which subsystem failed.
 
-- [ ] Add `ccp setup search` and share its checks with `ccp doctor`.
+- [x] Add `ccp setup search` and share its checks with `ccp doctor`.
       Report build features, pinned embedding assets, runtime availability,
       index status and vector consistency separately from provider settings.
       Reuse the index status and model validation APIs. Report unknown when
       a check would require scanning, executing untrusted code or networking.
-- [ ] Offer the default model cache and a user-selected ONNX Runtime path.
+- [x] Offer the default model cache and a user-selected ONNX Runtime path.
       Add optional global `[search]` settings for `model_dir` and `runtime`
       shared by index, search and explain. Explicit flags win. Never load a
       native library selected by a repository file. Explain any schema change
       before writing settings that older CCP versions cannot read.
-- [ ] Link to the [asset instructions](README.md#local-semantic-retrieval)
+- [x] Link to the [asset instructions](README.md#local-semantic-retrieval)
       when required files are absent. Leave downloads and indexing explicit.
       For lexical-only builds, show the supported keyword workflow and
       identify which features require a different build.
-- [ ] Keep doctor usable with malformed settings and without a terminal.
+- [x] Keep doctor usable with malformed settings and without a terminal.
       Report the affected file without echoing sensitive values. Exit 0 for
       healthy or intentionally unconfigured features and 1 for a failed
       configured check. Preserve Clap's usage error code 2.

@@ -121,8 +121,10 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Configure an LLM provider through an interactive terminal wizard
+    /// Configure providers and local search through an interactive terminal wizard
     Setup(SetupCommand),
+    /// Diagnose provider and local search readiness without changing files
+    Doctor(DoctorCommand),
     /// Create, update, or inspect a local code index
     Index(IndexCommand),
     /// Search the local code index (hybrid by default)
@@ -153,6 +155,15 @@ pub struct SetupCommand {
 pub enum SetupAction {
     /// Configure an Ollama or OpenAI-compatible provider
     Llm,
+    /// Configure local semantic search paths
+    Search,
+}
+
+#[derive(Parser)]
+pub struct DoctorCommand {
+    /// Repository to diagnose
+    #[arg(default_value = ".")]
+    pub root: PathBuf,
 }
 
 #[derive(Parser)]
@@ -242,7 +253,8 @@ pub struct SearchCommand {
     pub model: LocalModelArgs,
 }
 
-#[derive(clap::Args)]
+#[derive(clap::Args, Debug, Clone, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LocalModelArgs {
     /// Directory holding the pinned local model files (defaults to the user cache)
     #[arg(long)]

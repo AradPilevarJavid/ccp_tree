@@ -309,3 +309,22 @@ fn keeps_metadata_short_without_dropping_source() {
     assert!(context.starts_with("open"));
     assert!(context.chars().count() <= source.chars().count() / 4);
 }
+
+#[test]
+fn embedding_status_checks_saved_vectors_without_inference() {
+    let fixture = Fixture::new();
+    let index = &fixture.location;
+    write(&fixture, "a.rs", "fn alpha() {}");
+    index.synchronize(&IndexOptions::default()).unwrap();
+    let mut model = Mock::new();
+    assert!(index.embedding_status(&model.model).is_err());
+    index
+        .synchronize_embeddings(&mut model, EmbeddingUpdate::Incremental)
+        .unwrap();
+    let batches = model.batches.len();
+    index.embedding_status(&model.model).unwrap();
+    assert_eq!(model.batches.len(), batches);
+    write(&fixture, "b.rs", "fn beta() {}");
+    index.synchronize(&IndexOptions::default()).unwrap();
+    assert!(index.embedding_status(&model.model).is_err());
+}

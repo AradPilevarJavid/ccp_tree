@@ -126,6 +126,21 @@ impl IndexLocation {
         })
     }
 
+    /// Validate saved vector metadata and completeness without embedding a query.
+    pub fn embedding_status(&self, model: &EmbeddingModel) -> Result<()> {
+        let mut connection = self.connect(false)?;
+        let tx = connection.transaction()?;
+        let schema = self.validate(&tx)?;
+        require_complete_index(&tx, schema, model)?;
+        let mut statement = tx.prepare("SELECT vector FROM chunk_embeddings")?;
+        let mut rows = statement.query([])?;
+        while let Some(row) = rows.next()? {
+            let vector = decode_vector(row.get_ref(0)?.as_blob()?, model.dimensions)?;
+            vector_norm(&vector, model.dimensions)?;
+        }
+        Ok(())
+    }
+
     /// Run exact cosine search over a fully embedded index.
     pub fn search_semantic(
         &self,
@@ -149,24 +164,7 @@ impl IndexLocation {
         limit: usize,
     ) -> Result<Vec<SemanticResult>> {
         let model = provider.model().clone();
-        validate_model(&model)?;
-        ensure!(
-            schema >= 2,
-            "Semantic index is unavailable; run ccp index --embeddings with the same repository and index directory"
-        );
-        let stored = stored_model(tx)?
-            .context("Semantic index is unavailable; run ccp index --embeddings with the same repository and index directory")?;
-        require_model(&stored, &model)?;
-        let incomplete: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM chunks c LEFT JOIN chunk_embeddings e ON e.chunk_id = c.id
-                           WHERE e.chunk_id IS NULL)",
-            [],
-            |row| row.get(0),
-        )?;
-        ensure!(
-            !incomplete,
-            "Semantic index needs an update; run ccp index --embeddings with the same repository and index directory"
-        );
+        require_complete_index(tx, schema, &model)?;
         if query.trim().is_empty() {
             return Ok(Vec::new());
         }
@@ -236,6 +234,28 @@ impl IndexLocation {
             })
             .collect()
     }
+}
+
+fn require_complete_index(tx: &Connection, schema: u32, model: &EmbeddingModel) -> Result<()> {
+    validate_model(model)?;
+    ensure!(
+            schema >= 2,
+            "Semantic index is unavailable; run ccp index --embeddings with the same repository and index directory"
+        );
+    let stored = stored_model(tx)?
+            .context("Semantic index is unavailable; run ccp index --embeddings with the same repository and index directory")?;
+    require_model(&stored, model)?;
+    let incomplete: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM chunks c LEFT JOIN chunk_embeddings e ON e.chunk_id = c.id
+                           WHERE e.chunk_id IS NULL)",
+        [],
+        |row| row.get(0),
+    )?;
+    ensure!(
+            !incomplete,
+            "Semantic index needs an update; run ccp index --embeddings with the same repository and index directory"
+        );
+    Ok(())
 }
 
 struct Neighbor {

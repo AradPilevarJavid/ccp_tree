@@ -35,6 +35,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command as ProcessCommand;
 
+mod doctor;
 #[cfg(feature = "semantic-fastembed")]
 mod explain_cli;
 mod search_json;
@@ -58,6 +59,9 @@ fn main() -> Result<()> {
     if let Some(Command::Setup(command)) = &cli.command {
         return setup_cli::run(command);
     }
+    if let Some(Command::Doctor(command)) = &cli.command {
+        return doctor::run(&command.root);
+    }
     let config = match &cli.command {
         Some(Command::Index(command)) => {
             ccp_tree::config::load_config_for_directory(&command.root)?
@@ -79,7 +83,9 @@ fn main() -> Result<()> {
     }
     match cli.command {
         Some(Command::Update) => run_update(),
-        Some(Command::Setup(_)) => unreachable!("setup returns before config is loaded"),
+        Some(Command::Setup(_) | Command::Doctor(_)) => {
+            unreachable!("setup and doctor return before config is loaded")
+        }
         Some(Command::Index(command)) => run_index(command),
         Some(Command::Search(command)) => run_search(command),
         #[cfg(feature = "semantic-fastembed")]

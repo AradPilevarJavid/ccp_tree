@@ -27,42 +27,25 @@ impl FastEmbedProvider {
     }
 
     pub fn default_model_dir() -> Result<PathBuf> {
-        Ok(dirs::cache_dir()
+        Ok(std::env::var_os("XDG_CACHE_HOME")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .or_else(dirs::cache_dir)
             .context("Cannot locate the user cache; specify an explicit model directory")?
             .join("ccp/models/jina-embeddings-v2-base-code")
             .join(JINA_REVISION))
     }
 
+    /// Verify the pinned artifacts without loading a native runtime.
+    pub fn validate_assets(directory: &Path) -> Result<()> {
+        read_model_files(directory)?;
+        Ok(())
+    }
+
     /// Load the pinned model and an installed ONNX Runtime library from disk.
     /// This backend does not make network requests.
     pub fn load(directory: &Path, runtime_library: &Path) -> Result<Self> {
-        let model_bytes = read_artifact(
-            directory,
-            "model_quantized.onnx",
-            "ed45870251c9f0cf656e78aab0d37a23489066df8a222bb1c8caf8a45f2cb16d",
-        )?;
-        let tokenizers = TokenizerFiles {
-            tokenizer_file: read_artifact(
-                directory,
-                "tokenizer.json",
-                "b01c78a902aa4facb2f47f95449f48e2f7bbfea5d2472ee2f6ce92323c6f86e5",
-            )?,
-            config_file: read_artifact(
-                directory,
-                "config.json",
-                "e426aa684c7f9a95c5f020aa855faf93a24f065f5fad0c9e17b124670cabdea6",
-            )?,
-            special_tokens_map_file: read_artifact(
-                directory,
-                "special_tokens_map.json",
-                "06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f",
-            )?,
-            tokenizer_config_file: read_artifact(
-                directory,
-                "tokenizer_config.json",
-                "f477aeb15ff9f78d3c1ddf2361d2b0b8b20cf55220f839f29a37f3a18efddd89",
-            )?,
-        };
+        let (model_bytes, tokenizers) = read_model_files(directory)?;
         let library = runtime_library.canonicalize().with_context(|| {
             format!(
                 "Cannot find ONNX Runtime library {}",
@@ -104,6 +87,37 @@ impl EmbeddingProvider for FastEmbedProvider {
             .embed(inputs, None)
             .context("Local FastEmbed inference failed")
     }
+}
+
+fn read_model_files(directory: &Path) -> Result<(Vec<u8>, TokenizerFiles)> {
+    let model_bytes = read_artifact(
+        directory,
+        "model_quantized.onnx",
+        "ed45870251c9f0cf656e78aab0d37a23489066df8a222bb1c8caf8a45f2cb16d",
+    )?;
+    let tokenizers = TokenizerFiles {
+        tokenizer_file: read_artifact(
+            directory,
+            "tokenizer.json",
+            "b01c78a902aa4facb2f47f95449f48e2f7bbfea5d2472ee2f6ce92323c6f86e5",
+        )?,
+        config_file: read_artifact(
+            directory,
+            "config.json",
+            "e426aa684c7f9a95c5f020aa855faf93a24f065f5fad0c9e17b124670cabdea6",
+        )?,
+        special_tokens_map_file: read_artifact(
+            directory,
+            "special_tokens_map.json",
+            "06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f",
+        )?,
+        tokenizer_config_file: read_artifact(
+            directory,
+            "tokenizer_config.json",
+            "f477aeb15ff9f78d3c1ddf2361d2b0b8b20cf55220f839f29a37f3a18efddd89",
+        )?,
+    };
+    Ok((model_bytes, tokenizers))
 }
 
 fn read_artifact(directory: &Path, name: &str, expected: &str) -> Result<Vec<u8>> {

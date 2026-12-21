@@ -326,9 +326,7 @@ file after confirmation. Model discovery and a fixed chat verification request a
 `OLLAMA_NO_CLOUD=1`. Reopen the wizard to change settings. A malformed or
 symlinked user config must be repaired manually before setup can save it.
 
-Provider setup alone does not prepare local semantic search. Follow
-[Local semantic retrieval](#local-semantic-retrieval) to provision the pinned
-model, ONNX Runtime, and an index. Remote `ccp explain` still requires
+Run `ccp setup search` to save local model and ONNX Runtime paths in the global `[search]` section. `ccp doctor` checks provider credentials, build features, pinned model files, runtime presence, the index and saved vectors offline. Provision the assets as described in [Local semantic retrieval](#local-semantic-retrieval), then run `ccp index --embeddings`. Explicit `--model-dir` and `--runtime` flags override saved paths. Repository configuration cannot select a native runtime. Remote `ccp explain` still requires
 `--allow-remote` for every invocation. CLI flags and hand-edited configuration
 remain available.
 

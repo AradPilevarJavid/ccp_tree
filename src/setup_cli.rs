@@ -1,6 +1,6 @@
 use anyhow::{bail, Result};
 use ccp_tree::{
-    cli::{LlmOptions, SetupAction, SetupCommand},
+    cli::{LlmOptions, LocalModelArgs, SetupAction, SetupCommand},
     config::validate_api_key_env,
     llm::{
         discover_models, validate_endpoint, validate_model, verify_model, Ollama, OpenAiCompatible,
@@ -61,6 +61,12 @@ enum Prompt<T> {
     Cancel,
 }
 
+enum MenuChoice {
+    Provider,
+    Search,
+    Exit,
+}
+
 enum FlowExit {
     Ready(Selection),
     Back,
@@ -68,7 +74,7 @@ enum FlowExit {
 }
 
 trait SetupUi {
-    fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<bool>>;
+    fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<MenuChoice>>;
     fn provider(&mut self, current: Option<ProviderKind>) -> Result<Prompt<Option<ProviderKind>>>;
     fn text(&mut self, label: &str, initial: &str) -> Result<Prompt<String>>;
     fn credential(&mut self, draft: &Draft) -> Result<Prompt<(Option<String>, Option<String>)>> {
@@ -162,12 +168,19 @@ fn map_prompt<T>(result: inquire::error::InquireResult<T>) -> Result<Prompt<T>> 
 }
 
 impl SetupUi for TerminalUi {
-    fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<bool>> {
+    fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<MenuChoice>> {
         println!("Provider: {}", provider_label(current));
-        let result =
-            map_prompt(Select::new("CCP setup", vec!["Connect a model", "Exit"]).prompt())?;
+        let result = map_prompt(
+            Select::new(
+                "CCP setup",
+                vec!["Connect a model", "Set up local search", "Exit"],
+            )
+            .prompt(),
+        )?;
         Ok(match result {
-            Prompt::Value(choice) => Prompt::Value(choice == "Connect a model"),
+            Prompt::Value("Connect a model") => Prompt::Value(MenuChoice::Provider),
+            Prompt::Value("Set up local search") => Prompt::Value(MenuChoice::Search),
+            Prompt::Value(_) => Prompt::Value(MenuChoice::Exit),
             Prompt::Back | Prompt::Cancel => Prompt::Cancel,
         })
     }
@@ -531,7 +544,18 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
         listed: None,
         staged_key: None,
     };
+    if matches!(command.action, Some(SetupAction::Search)) {
+        return setup_search(&preferences);
+    }
     let draft = Draft::from(preferences.llm());
+    println!(
+        "Local search: {}",
+        if preferences.search().runtime.is_some() {
+            "paths configured"
+        } else {
+            "not configured"
+        }
+    );
     if matches!(command.action, Some(SetupAction::Llm)) {
         if let FlowExit::Ready(mut selection) = run_flow(&mut ui, draft)? {
             if !ui.save(&preferences, &mut selection)? {
@@ -543,7 +567,8 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
     }
     loop {
         match ui.menu(draft.provider)? {
-            Prompt::Value(true) => match run_flow(&mut ui, draft.clone())? {
+            Prompt::Value(MenuChoice::Search) => return setup_search(&preferences),
+            Prompt::Value(MenuChoice::Provider) => match run_flow(&mut ui, draft.clone())? {
                 FlowExit::Ready(mut selection) => {
                     if !ui.save(&preferences, &mut selection)? {
                         return Ok(());
@@ -557,6 +582,73 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
             _ => return Ok(()),
         }
     }
+}
+
+fn setup_search(preferences: &UserPreferences) -> Result<()> {
+    let root = std::env::current_dir()?;
+    let config = ccp_tree::config::load_config_for_directory(&root)?;
+    crate::doctor::report(&root, &config);
+    if !cfg!(feature = "semantic-fastembed") {
+        return Ok(());
+    }
+    println!("Search paths are saved in your global [search] preferences. Older CCP versions may reject this section.");
+    let saved = preferences.search();
+    #[cfg(feature = "semantic-fastembed")]
+    let default_model = ccp_tree::search::embedding::FastEmbedProvider::default_model_dir().ok();
+    #[cfg(not(feature = "semantic-fastembed"))]
+    let default_model: Option<PathBuf> = None;
+    let initial_model = saved
+        .model_dir
+        .as_ref()
+        .or(default_model.as_ref())
+        .map(|path| path.to_string_lossy())
+        .unwrap_or_default();
+    let initial_runtime = saved
+        .runtime
+        .as_ref()
+        .map(|path| path.to_string_lossy())
+        .unwrap_or_default();
+    let Prompt::Value(model_dir) = map_prompt(
+        Text::new("Pinned model directory (blank uses default)")
+            .with_initial_value(&initial_model)
+            .prompt(),
+    )?
+    else {
+        return Ok(());
+    };
+    let Prompt::Value(runtime) = map_prompt(
+        Text::new("ONNX Runtime library path (blank clears)")
+            .with_initial_value(&initial_runtime)
+            .prompt(),
+    )?
+    else {
+        return Ok(());
+    };
+    let absolute = |text: String| -> Result<Option<PathBuf>> {
+        if text.trim().is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(std::path::absolute(PathBuf::from(text))?))
+        }
+    };
+    let search = LocalModelArgs {
+        model_dir: absolute(model_dir)?,
+        runtime: absolute(runtime)?,
+    };
+    println!(
+        "Preferences: {}",
+        escape_controls(&preferences.path().display().to_string())
+    );
+    if let Prompt::Value(true) = map_prompt(
+        Confirm::new("Save these search paths?")
+            .with_default(false)
+            .prompt(),
+    )? {
+        preferences.save_search(&search)?;
+        let config = ccp_tree::config::load_config_for_directory(&root)?;
+        crate::doctor::report(&root, &config);
+    }
+    Ok(())
 }
 
 fn print_saved(
@@ -584,7 +676,7 @@ fn print_saved(
             println!("Set {name} in your environment before explaining code.");
         }
     }
-    println!("Next: provision local embedding assets and ONNX Runtime (see README).");
+    println!("Next: ccp doctor (or ccp setup search to configure local embeddings).");
     Ok(())
 }
 
@@ -622,7 +714,7 @@ mod tests {
     }
 
     impl SetupUi for FakeUi {
-        fn menu(&mut self, _current: Option<ProviderKind>) -> Result<Prompt<bool>> {
+        fn menu(&mut self, _current: Option<ProviderKind>) -> Result<Prompt<MenuChoice>> {
             unreachable!()
         }
 

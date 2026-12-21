@@ -1,4 +1,4 @@
-use crate::cli::{Cli, Command, LlmOptions};
+use crate::cli::{Cli, Command, LlmOptions, LocalModelArgs};
 use crate::tree::normalize_file_type;
 use anyhow::{Context, Result};
 use clap::parser::ValueSource;
@@ -16,6 +16,8 @@ pub struct Config {
     pub index_dir: Option<PathBuf>,
     #[serde(default)]
     pub llm: LlmOptions,
+    #[serde(default)]
+    pub search: LocalModelArgs,
     pub clipboard: Option<bool>,
     pub include_hidden: Option<bool>,
     pub no_ignore: Option<bool>,
@@ -61,6 +63,7 @@ pub fn load_config_files(global: Option<&Path>, local: Option<&Path>) -> Result<
         if !same_file {
             let mut project = read_config(path)?;
             project.llm.keyring_id = None;
+            project.search = LocalModelArgs::default();
             config.merge(project);
         }
     }
@@ -70,6 +73,15 @@ pub fn load_config_files(global: Option<&Path>, local: Option<&Path>) -> Result<
 
     config.validate()?;
     Ok(config)
+}
+
+fn apply_model_config(model: &mut LocalModelArgs, saved: &LocalModelArgs) {
+    if model.model_dir.is_none() {
+        model.model_dir = saved.model_dir.clone();
+    }
+    if model.runtime.is_none() {
+        model.runtime = saved.runtime.clone();
+    }
 }
 
 pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Result<()> {
@@ -83,6 +95,7 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
     match &mut cli.command {
         None => apply_copy_config(cli, matches, config),
         Some(Command::Index(command)) => {
+            apply_model_config(&mut command.model, &config.search);
             let matches = matches
                 .subcommand_matches("index")
                 .expect("index matches should exist");
@@ -109,6 +122,7 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
             Ok(())
         }
         Some(Command::Search(command)) => {
+            apply_model_config(&mut command.model, &config.search);
             let matches = matches
                 .subcommand_matches("search")
                 .expect("search matches should exist");
@@ -121,6 +135,7 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
             Ok(())
         }
         Some(Command::Explain(command)) => {
+            apply_model_config(&mut command.model, &config.search);
             if command.index_dir.is_none() {
                 command.index_dir = config.index_dir.clone();
             }
@@ -245,7 +260,7 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
             Ok(())
         }
         Some(Command::Launcher(_)) => Ok(()),
-        Some(Command::Setup(_)) => Ok(()),
+        Some(Command::Setup(_) | Command::Doctor(_)) => Ok(()),
         Some(Command::Update) => Ok(()),
     }
 }
@@ -407,7 +422,12 @@ fn read_config(path: &Path) -> Result<Config> {
             path.display()
         )
     })?;
-    for directory in [&mut config.templates_dir, &mut config.index_dir] {
+    for directory in [
+        &mut config.templates_dir,
+        &mut config.index_dir,
+        &mut config.search.model_dir,
+        &mut config.search.runtime,
+    ] {
         if let Some(relative) = directory.as_ref().filter(|path| path.is_relative()) {
             *directory = Some(
                 path.parent()
@@ -436,6 +456,7 @@ fn paths_refer_to_same_file(left: &Path, right: &Path) -> bool {
 impl Config {
     fn merge(&mut self, higher_priority: Config) {
         self.llm = std::mem::take(&mut self.llm).with_overrides(higher_priority.llm);
+        apply_model_config(&mut self.search, &higher_priority.search);
         if higher_priority.head.is_some() || higher_priority.tail.is_some() {
             self.head = None;
             self.tail = None;
@@ -565,6 +586,46 @@ mod tests {
             .expect("arguments should parse");
         let cli = Cli::from_arg_matches(&matches).expect("CLI should be constructed");
         (cli, matches)
+    }
+
+    #[test]
+    fn search_paths_are_global_only_and_explicit_flags_win_for_all_commands() {
+        let temp = tempfile::tempdir().unwrap();
+        let user = temp.path().join("user.ccprc");
+        let project = temp.path().join("project.ccprc");
+        fs::write(
+            &project,
+            "[search]\nruntime = 'untrusted-library'\nmodel_dir = 'untrusted-model'\n",
+        )
+        .unwrap();
+        let config = load_config_files(None, Some(&project)).unwrap();
+        assert!(config.search.runtime.is_none());
+        assert!(config.search.model_dir.is_none());
+        fs::write(
+            &user,
+            "[search]\nruntime = 'trusted-library'\nmodel_dir = 'trusted-model'\n",
+        )
+        .unwrap();
+        let config = load_config_files(Some(&user), Some(&project)).unwrap();
+        for args in [
+            vec!["ccp", "index", "--runtime", "explicit"],
+            vec!["ccp", "search", "query", "--runtime", "explicit"],
+            vec!["ccp", "explain", "query", "--runtime", "explicit"],
+        ] {
+            let (mut cli, matches) = parse(&args);
+            apply_config(&mut cli, &matches, &config).unwrap();
+            let model = match cli.command.unwrap() {
+                Command::Index(command) => command.model,
+                Command::Search(command) => command.model,
+                Command::Explain(command) => command.model,
+                _ => unreachable!(),
+            };
+            assert_eq!(model.runtime.as_deref(), Some(Path::new("explicit")));
+            assert_eq!(
+                model.model_dir.as_deref(),
+                Some(temp.path().join("trusted-model").as_path())
+            );
+        }
     }
 
     #[test]
