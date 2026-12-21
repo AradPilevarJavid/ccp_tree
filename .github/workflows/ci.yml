@@ -3,47 +3,114 @@ name: CI
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'THIRD-PARTY-NOTICES.md'
+      - 'ROADMAP.md'
+      - 'roadmaps/**.md'
   pull_request:
     branches: [master]
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'THIRD-PARTY-NOTICES.md'
+      - 'ROADMAP.md'
+      - 'roadmaps/**.md'
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# Do not ignore all Markdown: source, templates, examples and test fixtures
+# can contain build inputs. If required PR checks are introduced, revisit
+# workflow-level path filters so ignored changes do not leave checks pending.
+# Manual runs are independent of normal push/PR runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   rust:
     name: Rust checks
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
+      # Formatting does not need dependency compilation; fail fast before
+      # restoring the build cache or compiling anything.
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: Cache Rust dependencies and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: linux-full-and-lexical
+          save-if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+
       - name: Run tests
-        run: cargo test --all-targets --all-features
+        run: cargo test --locked --all-targets --all-features
 
       - name: Test without default features
-        run: cargo test --all-targets --no-default-features
+        run: cargo test --locked --all-targets --no-default-features
+
+      # Ensure the pseudo-terminal test exercises the lexical-only CLI,
+      # independent of Cargo's test-target artifact selection.
+      - name: Build lexical-only CLI
+        run: cargo build --locked --no-default-features --bin ccp
 
       - name: Exercise interactive setup in a pseudo-terminal
         run: python3 scripts/test-setup-pty.py target/debug/ccp
 
       - name: Run Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
 
+      # Keep the existing clean-install validation on code changes. Its
+      # isolated install prefix, HOME and cache are part of the test contract.
       - name: Smoke test clean lexical installation
         run: bash scripts/smoke-clean-install.sh
 
-  macos-lexical:
-    name: macOS lexical build and tests
-    runs-on: macos-latest
+  cross-platform-lexical:
+    name: Lexical checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --locked --all-targets --no-default-features
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.os }}-lexical
+          save-if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+
+      # Linux already checks formatting, Clippy and all-feature tests.
+      # These jobs catch platform-specific code and lexical regressions
+      # without requiring ONNX Runtime or downloaded embedding assets.
+      - name: Test without default features
+        run: cargo test --locked --all-targets --no-default-features
