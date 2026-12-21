@@ -42,6 +42,24 @@ fi
 echo "Checking --help"
 run_ccp --help > /dev/null
 
+echo "Checking offline diagnostics and redirected setup"
+run_ccp doctor "$sample" > /dev/null
+if run_ccp setup </dev/null >/dev/null 2>&1; then
+    echo "Setup unexpectedly accepted redirected input" >&2
+    exit 1
+fi
+if [ -e "$home/.ccprc" ]; then
+    echo "Unexpected user preferences from redirected setup" >&2
+    exit 1
+fi
+
+echo "Checking snapshot output"
+snapshot="$(run_ccp "$sample" --structure)"
+if ! grep -Fq "auth.rs" <<< "$snapshot"; then
+    echo "Unexpected snapshot output" >&2
+    exit 1
+fi
+
 echo "Indexing sample repository"
 index_output="$(run_ccp index "$sample")"
 printf '%s\n' "$index_output"

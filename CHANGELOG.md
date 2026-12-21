@@ -7,6 +7,12 @@
 - Offline `ccp setup` and `ccp setup llm` wizard for manually saving Ollama or
   OpenAI-compatible provider settings to the user config while preserving
   comments and unrelated preferences.
+- Consent-based model discovery and fixed-prompt verification, with optional
+  masked OS keyring storage and environment-variable credentials.
+- `ccp setup search` for global local-model and runtime preferences and
+  `ccp doctor` for offline configuration, asset, runtime, index, and vector diagnostics.
+- Pseudo-terminal coverage of provider setup, navigation, cancellation, and
+  failed connections.
 
 ## [2.0.0] - 2026-12-17
 

@@ -32,7 +32,13 @@ EXAMPLES:
       Search without an embedding model or ONNX Runtime.
 
   ccp setup llm
-      Save LLM provider settings in ~/.ccprc without making a network request.
+      Save LLM provider settings in ~/.ccprc, with optional discovery and verification.
+
+  ccp setup search
+      Configure local model and runtime paths in the global preferences.
+
+  ccp doctor
+      Diagnose provider and search readiness offline.
 
 TREE FORMAT:
   Directories end with '/'. File content follows ':'; multiline content uses ':|'
@@ -49,13 +55,16 @@ CONFIGURATION:
   local settings, and explicit command-line arguments take priority over both.
 
 SEE ALSO:
-  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-generate(1),
+  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-doctor(1), ccp-generate(1),
   ccp-create(1), ccp-reverse(1), ccp-templates(1), ccp-launcher(1), ccp-update(1)"#;
 
 fn command_notes(name: &str) -> Option<&'static str> {
     match name {
         "setup" => Some(
-            "Interactive terminal setup only. Run ccp setup llm to enter the provider wizard directly. It saves provider, endpoint, model and the name of a credential environment variable in ~/.ccprc after review. It preserves unrelated preferences and makes no network requests. Esc goes back, Ctrl-C cancels, and redirected streams are refused. API keys are never stored. Remote explanations still require --allow-remote on each invocation.",
+            "Interactive terminal setup only. Run ccp setup llm to save provider settings in ~/.ccprc after review. Model discovery and fixed-prompt verification require separate consent. Environment variables and OS keyring credentials are supported. Run ccp setup search to configure global [search] model_dir and runtime paths. Esc goes back, Ctrl-C cancels, and redirected streams are refused. Remote explanations still require --allow-remote on each invocation.",
+        ),
+        "doctor" => Some(
+            "Read-only offline checks for provider settings, credentials, pinned embedding files, runtime presence, the saved index, and vector consistency. Runtime compatibility and working tree freshness are unknown without loading or scanning. Exit 0 for healthy or intentionally unconfigured features, 1 for a failed configured check, or 2 for usage errors.",
         ),
         "index" => Some(
             "The index is stored under the user cache unless --index-dir or index_dir in .ccprc is set. Local configuration comes from ROOT. Unchanged source is reused unless --rebuild is set. Retry after other writers finish. For a corrupt or incompatible index, preserve it and rebuild in a fresh --index-dir.\n\nWith --embeddings or --reembed, supply the provisioned local model and --runtime; the lexical update commits first. Indexing never contacts an LLM or downloads models.",
@@ -186,7 +195,7 @@ mod tests {
         assert!(output.contains(".SH EXTRA"));
         assert!(output.contains("EXAMPLES:"));
         assert!(output.contains(".SH SUBCOMMAND MANUAL: ccp-generate"));
-        for name in ["index", "search", "explain", "update"] {
+        for name in ["index", "search", "explain", "setup", "doctor", "update"] {
             assert!(output.contains(&format!(".SH SUBCOMMAND MANUAL: ccp-{name}")));
         }
         assert!(output.contains("Create files and directories from an indented .tree definition"));
@@ -220,6 +229,8 @@ mod tests {
             "ccp-index",
             "ccp-search",
             "ccp-explain",
+            "ccp-setup",
+            "ccp-doctor",
             "ccp-update",
             "ccp-generate",
             "ccp-create",

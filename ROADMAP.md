@@ -2,9 +2,8 @@
 
 ## Guided terminal setup
 
-**Status** · Milestone 1 implemented; milestones 2–4 planned. The baseline is
-[v2.0.0](CHANGELOG.md). Commands not yet implemented below describe the
-proposed experience. See the [README](README.md) for what works today.
+**Status** · All four milestones implemented. The baseline is
+[v2.0.0](CHANGELOG.md). See the [README](README.md) for command usage.
 
 A developer with an OpenAI-compatible endpoint and a key should be able to
 configure CCP without editing TOML, find out whether the current repository
@@ -18,7 +17,7 @@ an interactive chat interface out of this release.
 
 ### Command contract
 
-| Proposed command | What the user gets |
+| Command | What the user gets |
 | --- | --- |
 | `ccp setup` | Choose **Connect a model**, **Set up local search**, or **Exit**. Show current status beside each choice. |
 | `ccp setup llm` | Open the provider wizard directly. Reopen it to change or verify settings. |
@@ -168,19 +167,19 @@ alone. Verify all three commands use saved paths and honor explicit overrides.
 **Outcome** · The wizard works in everyday terminals and existing scripts
 continue to behave as before.
 
-- [ ] Test narrow windows, long URLs, Unicode, keyboard navigation, plain
+- [x] Test narrow windows, long URLs, Unicode, keyboard navigation, plain
       text with `NO_COLOR`, EOF and Ctrl-C. Restore terminal input and cursor
       visibility on every exit. Avoid relying on color alone for status.
-- [ ] With redirected input or output, interactive setup must exit promptly
+- [x] With redirected input or output, interactive setup must exit promptly
       with an actionable diagnostic and no changes. Keep `--help` and
       `doctor` available. Check snapshot output and search JSON for regressions.
-- [ ] Add pseudo-terminal tests for a successful run, Back, cancellation
+- [x] Add pseudo-terminal tests for a successful run, Back, cancellation
       and a failed connection followed by manual entry. Use temporary home
       and cache directories. CI must require no real keys or model downloads.
-- [ ] Update the README quick start, commented `.ccprc`, generated manual
+- [x] Update the README quick start, commented `.ccprc`, generated manual
       pages, changelog and dependency notices. Include lockfile updates.
       Document credential replacement, removal and offline setup.
-- [ ] Run the [contribution checks](CONTRIBUTING.md) and the additional
+- [x] Run the [contribution checks](CONTRIBUTING.md) and the additional
       lexical-only test suite below. Record the platforms actually tested.
 
 ```bash
@@ -196,6 +195,29 @@ restart CCP and run an explanation against a prepared fixture without
 repeating provider or runtime flags. Verify remote consent is still enforced.
 Repeat the local-only workflow without configuring a provider. Record any
 remaining macOS and Windows limitations before release.
+
+### Validation record
+
+- Windows: formatting, all-feature Clippy, all-target/all-feature tests and
+  lexical-only tests passed.
+- Ubuntu WSL: lexical-only and semantic-feature tests passed. The clean lexical
+  installation smoke test passed with an isolated home and cache.
+- Ubuntu WSL: pseudo-terminal tests passed for both provider flows, long URLs,
+  Unicode, Back, cancellation (including masked credentials), input closure, `NO_COLOR`, and failed discovery
+  followed by manual entry. Terminal settings and cursor visibility were checked.
+- Ubuntu WSL: the optional pseudo-terminal release gate passed with the pinned
+  Jina model, ONNX Runtime 1.29.0, and a fixture-only Ollama-compatible server.
+  The wizard discovered and verified the model, saved search paths, restarted
+  CCP for indexing and diagnostics, and produced a cited explanation without
+  provider or runtime arguments. Remote consent is covered by the integration
+  tests. No real provider credentials were used.
+- macOS and native Windows interactive terminal sessions were not exercised.
+  Native keyring behavior depends on the platform store; credential isolation
+  and rollback were covered with fake credentials and storage.
+
+Reproduce the terminal checks with `python3 scripts/test-setup-pty.py target/debug/ccp`.
+For the optional semantic release gate, append the provisioned model directory
+and ONNX Runtime shared-library path.
 
 ## Longer-term backlog
 

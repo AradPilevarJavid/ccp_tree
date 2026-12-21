@@ -1,2 +1,5 @@
 # Imported agent skills are third-party code, not CCP implementation.
 .agents/skills/** linguist-vendored=true
+
+# Shell scripts must also run from a Windows checkout under WSL.
+*.sh text eol=lf

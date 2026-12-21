@@ -1,5 +1,6 @@
 # Local ccp configuration. ~/.ccprc has higher priority than this file.
-# Run `ccp setup llm` in an interactive terminal to edit user LLM settings offline.
+# Run `ccp setup llm` in an interactive terminal to edit user LLM settings; discovery and verification are optional.
+# Run `ccp setup search` for local model paths and `ccp doctor` for offline diagnostics.
 # Uncomment the settings you want to use.
 
 # templates_dir = "templates"
@@ -36,3 +37,8 @@
 # timeout_secs = 60
 # limit = 6
 # context_tokens = 4096
+
+# Global user config only (~/.ccprc). Repository [search] paths are ignored.
+# [search]
+# model_dir = "/path/to/pinned/model"
+# runtime = "/path/to/onnxruntime/library"

@@ -61,6 +61,11 @@ enum Prompt<T> {
     Cancel,
 }
 
+enum Credential {
+    Environment(String),
+    Keyring(String),
+}
+
 enum MenuChoice {
     Provider,
     Search,
@@ -77,13 +82,13 @@ trait SetupUi {
     fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<MenuChoice>>;
     fn provider(&mut self, current: Option<ProviderKind>) -> Result<Prompt<Option<ProviderKind>>>;
     fn text(&mut self, label: &str, initial: &str) -> Result<Prompt<String>>;
-    fn credential(&mut self, draft: &Draft) -> Result<Prompt<(Option<String>, Option<String>)>> {
+    fn credential(&mut self, draft: &Draft) -> Result<Prompt<Credential>> {
         Ok(
             match self.text(
                 "API key environment variable name",
                 draft.api_key_env.as_deref().unwrap_or("OPENAI_API_KEY"),
             )? {
-                Prompt::Value(value) => Prompt::Value((Some(value), None)),
+                Prompt::Value(value) => Prompt::Value(Credential::Environment(value)),
                 Prompt::Back => Prompt::Back,
                 Prompt::Cancel => Prompt::Cancel,
             },
@@ -101,6 +106,33 @@ struct TerminalUi {
     verification: &'static str,
     listed: Option<(String, String)>,
     staged_key: Option<(String, String, String)>,
+}
+
+enum CredentialSaveError {
+    Store(anyhow::Error),
+    Preferences(anyhow::Error),
+}
+
+fn save_new_credential(
+    store: impl FnOnce() -> Result<()>,
+    persist: impl FnOnce() -> Result<()>,
+    remove: impl FnOnce() -> Result<()>,
+) -> std::result::Result<(), CredentialSaveError> {
+    if let Err(error) = store() {
+        // A backend may report an error after creating the credential.
+        let _ = remove();
+        return Err(CredentialSaveError::Store(error));
+    }
+    if let Err(error) = persist() {
+        let error = match remove() {
+            Ok(()) => error,
+            Err(cleanup) => error.context(format!(
+                "Could not clean up the staged credential: {cleanup}"
+            )),
+        };
+        return Err(CredentialSaveError::Preferences(error));
+    }
+    Ok(())
 }
 
 impl TerminalUi {
@@ -128,7 +160,12 @@ impl TerminalUi {
     fn save(&mut self, preferences: &UserPreferences, selection: &mut Selection) -> Result<bool> {
         if let Some((endpoint, id, key)) = self.staged_key.take() {
             if selection.keyring_id.as_deref() == Some(&id) {
-                if let Err(error) = ccp_tree::llm::store_key(&endpoint, &id, &key) {
+                let saved = save_new_credential(
+                    || ccp_tree::llm::store_key(&endpoint, &id, &key),
+                    || preferences.save(selection),
+                    || ccp_tree::llm::delete_key(&endpoint, &id),
+                );
+                if let Err(CredentialSaveError::Store(error)) = saved {
                     eprintln!("{error}");
                     match self.text(
                         "Use an environment variable instead (Esc cancels)",
@@ -143,8 +180,7 @@ impl TerminalUi {
                         _ => return Ok(false),
                     }
                 } else {
-                    if let Err(error) = preferences.save(selection) {
-                        ccp_tree::llm::delete_key(&endpoint, &id)?;
+                    if let Err(CredentialSaveError::Preferences(error)) = saved {
                         return Err(error);
                     }
                     self.remove_previous_key(preferences, selection);
@@ -212,15 +248,19 @@ impl SetupUi for TerminalUi {
         map_prompt(Text::new(label).with_initial_value(initial).prompt())
     }
 
-    fn credential(&mut self, draft: &Draft) -> Result<Prompt<(Option<String>, Option<String>)>> {
-        self.staged_key = None;
+    fn credential(&mut self, draft: &Draft) -> Result<Prompt<Credential>> {
         let mut choices = vec!["Environment variable", "Enter key for OS keyring"];
         if draft.keyring_id.is_some() {
             choices.insert(0, "Keep existing keyring credential");
         }
         match map_prompt(Select::new("Credential source", choices).prompt())? {
             Prompt::Value("Keep existing keyring credential") => {
-                return Ok(Prompt::Value((None, draft.keyring_id.clone())))
+                return Ok(Prompt::Value(Credential::Keyring(
+                    draft
+                        .keyring_id
+                        .clone()
+                        .expect("existing keyring credential"),
+                )))
             }
             Prompt::Value("Enter key for OS keyring") => {
                 match map_prompt(
@@ -234,7 +274,7 @@ impl SetupUi for TerminalUi {
                         let endpoint = draft.endpoint.clone().expect("validated endpoint");
                         // Storage is deferred until the user confirms the complete draft.
                         self.staged_key = Some((endpoint, id.clone(), key));
-                        return Ok(Prompt::Value((None, Some(id))));
+                        return Ok(Prompt::Value(Credential::Keyring(id)));
                     }
                     Prompt::Back => return Ok(Prompt::Back),
                     Prompt::Cancel => return Ok(Prompt::Cancel),
@@ -249,7 +289,10 @@ impl SetupUi for TerminalUi {
                 "API key environment variable name",
                 draft.api_key_env.as_deref().unwrap_or("OPENAI_API_KEY"),
             )? {
-                Prompt::Value(value) => Prompt::Value((Some(value), None)),
+                Prompt::Value(value) => {
+                    self.staged_key = None;
+                    Prompt::Value(Credential::Environment(value))
+                }
                 Prompt::Back => Prompt::Back,
                 Prompt::Cancel => Prompt::Cancel,
             },
@@ -470,21 +513,21 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                 }
             }
             Step::Credential => match ui.credential(&draft)? {
-                Prompt::Value((variable, id)) => {
-                    draft.api_key_env = variable;
-                    draft.keyring_id = id;
-                    match draft
-                        .api_key_env
-                        .as_deref()
-                        .map(validate_api_key_env)
-                        .transpose()
-                    {
-                        Ok(_) => Step::Model,
+                Prompt::Value(Credential::Environment(variable)) => {
+                    draft.api_key_env = Some(variable.clone());
+                    draft.keyring_id = None;
+                    match validate_api_key_env(&variable) {
+                        Ok(()) => Step::Model,
                         Err(error) => {
                             ui.invalid(&error.to_string());
                             Step::Credential
                         }
                     }
+                }
+                Prompt::Value(Credential::Keyring(id)) => {
+                    draft.keyring_id = Some(id);
+                    draft.api_key_env = None;
+                    Step::Model
                 }
                 Prompt::Back => Step::Endpoint,
                 Prompt::Cancel => return Ok(FlowExit::Done),
@@ -592,7 +635,7 @@ fn setup_search(preferences: &UserPreferences) -> Result<()> {
         return Ok(());
     }
     println!("Search paths are saved in your global [search] preferences. Older CCP versions may reject this section.");
-    let saved = preferences.search();
+    let saved = &config.search;
     #[cfg(feature = "semantic-fastembed")]
     let default_model = ccp_tree::search::embedding::FastEmbedProvider::default_model_dir().ok();
     #[cfg(not(feature = "semantic-fastembed"))]
@@ -602,11 +645,13 @@ fn setup_search(preferences: &UserPreferences) -> Result<()> {
         .as_ref()
         .or(default_model.as_ref())
         .map(|path| path.to_string_lossy())
+        .filter(|path| !path.chars().any(char::is_control))
         .unwrap_or_default();
     let initial_runtime = saved
         .runtime
         .as_ref()
         .map(|path| path.to_string_lossy())
+        .filter(|path| !path.chars().any(char::is_control))
         .unwrap_or_default();
     let Prompt::Value(model_dir) = map_prompt(
         Text::new("Pinned model directory (blank uses default)")
@@ -625,6 +670,10 @@ fn setup_search(preferences: &UserPreferences) -> Result<()> {
         return Ok(());
     };
     let absolute = |text: String| -> Result<Option<PathBuf>> {
+        anyhow::ensure!(
+            !text.chars().any(char::is_control),
+            "Search paths cannot contain terminal control characters"
+        );
         if text.trim().is_empty() {
             Ok(None)
         } else {
@@ -751,6 +800,49 @@ mod tests {
         fn invalid(&mut self, message: &str) {
             self.errors.push(message.to_owned());
         }
+    }
+
+    #[test]
+    fn keyring_storage_is_rolled_back_when_preferences_fail() {
+        use std::cell::Cell;
+        let stored = Cell::new(false);
+        let result = save_new_credential(
+            || {
+                stored.set(true);
+                Ok(())
+            },
+            || bail!("simulated config failure"),
+            || {
+                stored.set(false);
+                Ok(())
+            },
+        );
+        assert!(matches!(result, Err(CredentialSaveError::Preferences(_))));
+        assert!(!stored.get());
+        let result = save_new_credential(
+            || {
+                stored.set(true);
+                bail!("simulated unavailable keyring")
+            },
+            || panic!("must not save an unavailable credential"),
+            || {
+                stored.set(false);
+                Ok(())
+            },
+        );
+        assert!(matches!(result, Err(CredentialSaveError::Store(_))));
+        assert!(!stored.get());
+        save_new_credential(
+            || {
+                stored.set(true);
+                Ok(())
+            },
+            || Ok(()),
+            || panic!("must retain a committed credential"),
+        )
+        .ok()
+        .unwrap();
+        assert!(stored.get());
     }
 
     #[test]
