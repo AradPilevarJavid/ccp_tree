@@ -1,5 +1,51 @@
 # CCP roadmap
 
+## Active direction — CCP beyond the CLI
+
+**Status:** planned, as of 2026-12-21. Baseline: `c79b2bd01eb4f16b134426c62525f056cee2aedf` (guided terminal setup completed in source; see validation record below). This is a development plan, not a claim that the new interfaces already exist.
+
+CCP will remain a local-first Rust toolkit for repository context, reversible project blueprints, and hybrid code retrieval. Extend its reach to AI agents, desktop users, and browsers without replacing the CLI or duplicating its engine.
+
+| Order | Roadmap | First usable outcome |
+| --- | --- | --- |
+| 1 | [Shared core and service contracts](roadmaps/01-shared-core.md) | Existing CLI and new adapters share typed, tested operations; no behavior regression. |
+| 2 | [Local MCP server](roadmaps/02-mcp-server.md) | An agent can securely discover a repository, pack context and retrieve relevant source through MCP. |
+| 3 | [Graphical .tree editor](roadmaps/03-tree-editor.md) | A desktop user can edit, validate, preview and materialize a blueprint without the terminal. |
+| 4 | [Web platform](roadmaps/04-web-platform.md) | Browser users can edit blueprints and pack public GitHub repositories without installing CCP. |
+
+Each roadmap is independently testable and has explicit non-goals and a release gate. Complete core contracts before implementing adapters. Ship MCP independently; the editor and hosted web service must not block it. The editor's reusable frontend becomes part of the web app. No version numbers or deployment deadlines are promised yet.
+
+### Architecture
+
+```mermaid
+flowchart TD
+    CLI[CLI and setup TUI] --> Core[Shared Rust services]
+    MCP[Local MCP stdio adapter] --> Core
+    Desktop[Desktop shell] --> Core
+    Web[Web API and isolated workers] --> Core
+    Editor[Shared editor UI] --> Desktop
+    Editor --> Web
+    Core --> Snapshot[Snapshot / render / statistics]
+    Core --> Search[Index / lexical / semantic / hybrid]
+    Core --> Blueprint[Parse / validate / plan / scaffold]
+    Core --> Policy[Workspace and export policy]
+```
+
+### Rules for implementation
+
+- The latest source and tests are authoritative; inspect them before starting a milestone. Proposed file names are not existing APIs.
+- Keep bare `ccp`, configuration precedence, output schemas, existing installation methods, and lexical-only builds compatible.
+- Keep terminal I/O, network serving, GUI state, clipboard, and update checks at adapter boundaries. Core functions return data/errors rather than printing or prompting.
+- Local-first by default: no remote calls, model downloads, source upload, or credential transfer without explicit purpose and authorization. Hosted public repository processing is a separate trust boundary.
+- Use bounded workspaces, safe path handling, explicit consent for writes, secret-aware export, deterministic outputs, cancellation and resource limits.
+- Keep heavyweight dependencies optional or in separate adapter crates. Preserve GPL-3.0-or-later licensing and review dependency notices.
+- Implement in small branches/commits. Record real test commands and results, not merely checklist completion. Update this index and the relevant milestone only after acceptance is met. Follow [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- References for inspiration, not dependencies or UI templates: [Repomix](https://github.com/yamadashy/repomix), [its MCP documentation](https://repomix.com/guide/mcp-server), and [its web app](https://repomix.com/). Prefer CCP's indexed retrieval and reversible blueprints over copying another project's implementation.
+
+### Completed work and future backlog
+
+The guided terminal setup plan and its original validation record are retained below. The MCP and remote repository ideas in the historical backlog are now covered by the active roadmaps; other backlog items remain deferred.
+
 ## Guided terminal setup
 
 **Status** · All four milestones implemented. The baseline is
