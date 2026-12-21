@@ -1,12 +1,15 @@
 pub mod cli;
 pub mod config;
 pub mod exclude;
+pub mod explain;
 pub mod file;
 pub mod git;
 pub mod launcher;
+pub mod llm;
 pub mod parser;
 pub mod render;
 pub mod scaffold;
+pub mod search;
 pub mod secret;
 pub mod stats;
 pub mod template;
@@ -32,11 +35,13 @@ pub use git::{detect_git_metadata, GitMetadata};
 pub use launcher::{create_launcher, LAUNCHER_FILE_NAME};
 pub use parser::{nodes_to_entries, parse_tree_definition, TreeNode};
 pub use render::{
-    fmt_colored_tree, render_markdown, render_markdown_with_cache, render_markdown_with_options,
-    render_markdown_with_options_and_tokens, render_raw, render_raw_with_cache,
-    render_raw_with_options, render_structure, render_structure_with_cache,
+    fmt_colored_tree, render_json, render_json_with_cache, render_json_with_options,
+    render_json_with_options_and_tokens, render_markdown, render_markdown_with_cache,
+    render_markdown_with_options, render_markdown_with_options_and_tokens, render_raw,
+    render_raw_with_cache, render_raw_with_options, render_structure, render_structure_with_cache,
     render_structure_with_options, render_structure_with_options_and_tokens,
     render_tree_definition, render_tree_definition_with_cache, render_tree_definition_with_options,
+    render_xml, render_xml_with_cache, render_xml_with_options, render_xml_with_options_and_tokens,
 };
 pub use scaffold::{create_tree, GenerateEvent, GenerateOptions};
 pub use secret::{scan_snapshot_for_secrets, scan_snapshot_for_secrets_with_cache, SecretFinding};

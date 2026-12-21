@@ -25,6 +25,15 @@ EXAMPLES:
   ccp generate ./new-project --input project.tree
       Create files from a .tree definition.
 
+  ccp index ./my-project
+      Build a local index.
+
+  ccp search "request validation" --root ./my-project --lexical-only
+      Search without an embedding model or ONNX Runtime.
+
+  ccp setup llm
+      Save LLM provider settings in ~/.ccprc without making a network request.
+
 TREE FORMAT:
   Directories end with '/'. File content follows ':'; multiline content uses ':|'
   and is indented by two additional spaces.
@@ -40,7 +49,26 @@ CONFIGURATION:
   local settings, and explicit command-line arguments take priority over both.
 
 SEE ALSO:
-  ccp-generate(1), ccp-create(1), ccp-reverse(1), ccp-templates(1), ccp-launcher(1)"#;
+  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-generate(1),
+  ccp-create(1), ccp-reverse(1), ccp-templates(1), ccp-launcher(1), ccp-update(1)"#;
+
+fn command_notes(name: &str) -> Option<&'static str> {
+    match name {
+        "setup" => Some(
+            "Interactive terminal setup only. Run ccp setup llm to enter the provider wizard directly. It saves provider, endpoint, model and the name of a credential environment variable in ~/.ccprc after review. It preserves unrelated preferences and makes no network requests. Esc goes back, Ctrl-C cancels, and redirected streams are refused. API keys are never stored. Remote explanations still require --allow-remote on each invocation.",
+        ),
+        "index" => Some(
+            "The index is stored under the user cache unless --index-dir or index_dir in .ccprc is set. Local configuration comes from ROOT. Unchanged source is reused unless --rebuild is set. Retry after other writers finish. For a corrupt or incompatible index, preserve it and rebuild in a fresh --index-dir.\n\nWith --embeddings or --reembed, supply the provisioned local model and --runtime; the lexical update commits first. Indexing never contacts an LLM or downloads models.",
+        ),
+        "search" => Some(
+            "Use the same repository and --index-dir as index. Search reads stored source; reindex to pick up changes. Hybrid is the default. Run index --embeddings and supply --runtime before hybrid or semantic search. Use --lexical-only to search without either. Search does not contact an LLM or download models.\n\n--json emits an object with schema_version (1), mode (lexical, semantic, or hybrid), and results in ranked order. Hits include path, start_line, end_line, symbol_kind, symbol, rank, score, lexical_rank, and semantic_rank. Lines and ranks are one-based; end_line is inclusive. Missing symbols or channel ranks are null. Score is negated BM25, cosine similarity, or RRF respectively.",
+        ),
+        "explain" => Some(
+            "This command requires a provisioned local embedding model and an index built with index --embeddings. It retrieves bounded evidence through hybrid search. Ollama uses a trusted loopback daemon with an installed model and cloud features disabled. The OpenAI-compatible adapter requires an HTTPS endpoint, a key in the selected environment variable, and --allow-remote on each invocation. It lists the destination, ranges, and estimated size before sending the question and selected code. Never put a key in .ccprc.\n\nLocal .ccprc is read from --root. Set reusable provider options under [llm]; explicit command options override global configuration, which overrides local configuration. Citations refer to indexed ranges. Check the cited code before relying on model prose.",
+        ),
+        _ => None,
+    }
+}
 
 #[derive(Debug, Parser)]
 #[command(
@@ -73,7 +101,10 @@ fn run(args: Args, stdout: &mut dyn Write) -> Result<(), Box<dyn std::error::Err
     }
 
     fs::create_dir_all(&args.output_dir)?;
-    clap_mangen::generate_to(command.clone(), &args.output_dir)?;
+    for (name, page) in subcommand_manuals(&command) {
+        let mut file = fs::File::create(args.output_dir.join(format!("{name}.1")))?;
+        Man::new(page).render(&mut file)?;
+    }
 
     // Keep standalone pages for direct lookup, but make `man ccp` a complete
     // manual by embedding each subcommand's page after the main page.
@@ -95,20 +126,9 @@ fn render_combined_manual(
 ) -> Result<(), Box<dyn std::error::Error>> {
     Man::new(command.clone()).render(output)?;
 
-    for subcommand in command
-        .get_subcommands()
-        .filter(|subcommand| subcommand.get_name() != "help")
-    {
-        let name = match subcommand.get_name() {
-            "generate" => "ccp-generate",
-            "create" => "ccp-create",
-            "reverse" => "ccp-reverse",
-            "templates" => "ccp-templates",
-            "launcher" => "ccp-launcher",
-            _ => continue,
-        };
+    for (name, page) in subcommand_manuals(&command) {
         let mut rendered = Vec::new();
-        Man::new(subcommand.clone().name(name)).render(&mut rendered)?;
+        Man::new(page).render(&mut rendered)?;
         let body = String::from_utf8(rendered)?
             .lines()
             .filter(|line| {
@@ -118,8 +138,26 @@ fn render_combined_manual(
             .join("\n");
         writeln!(output, "\n.SH SUBCOMMAND MANUAL: {}\n{}", name, body)?;
     }
-
     Ok(())
+}
+
+fn subcommand_manuals(
+    command: &clap::Command,
+) -> impl Iterator<Item = (String, clap::Command)> + '_ {
+    command
+        .get_subcommands()
+        .filter(|subcommand| subcommand.get_name() != "help")
+        .map(|subcommand| {
+            let name = format!("ccp-{}", subcommand.get_name());
+            let mut page = subcommand
+                .clone()
+                .display_name(name.clone())
+                .bin_name(format!("ccp {}", subcommand.get_name()));
+            if let Some(notes) = command_notes(subcommand.get_name()) {
+                page = page.after_long_help(notes);
+            }
+            (name, page)
+        })
 }
 
 #[cfg(test)]
@@ -148,6 +186,75 @@ mod tests {
         assert!(output.contains(".SH EXTRA"));
         assert!(output.contains("EXAMPLES:"));
         assert!(output.contains(".SH SUBCOMMAND MANUAL: ccp-generate"));
+        for name in ["index", "search", "explain", "update"] {
+            assert!(output.contains(&format!(".SH SUBCOMMAND MANUAL: ccp-{name}")));
+        }
         assert!(output.contains("Create files and directories from an indented .tree definition"));
+    }
+
+    #[test]
+    fn output_directory_contains_standalone_and_combined_pages() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+        let output_dir = std::env::temp_dir().join(format!(
+            "ccp-mangen-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let args = Args {
+            output_dir: output_dir.clone(),
+            stdout: false,
+        };
+        let mut output = Vec::new();
+
+        run(args, &mut output).expect("manual pages should generate");
+        let output = String::from_utf8(output).expect("output should be UTF-8");
+        assert!(output.contains(&format!(
+            "Generated manual pages in {}",
+            output_dir.display()
+        )));
+
+        for name in [
+            "ccp",
+            "ccp-index",
+            "ccp-search",
+            "ccp-explain",
+            "ccp-update",
+            "ccp-generate",
+            "ccp-create",
+            "ccp-reverse",
+            "ccp-templates",
+            "ccp-launcher",
+        ] {
+            let path = output_dir.join(format!("{name}.1"));
+            assert!(path.is_file(), "missing {}", path.display());
+        }
+
+        let read = |name: &str| {
+            fs::read_to_string(output_dir.join(format!("{name}.1")))
+                .expect("manual page should be readable")
+        };
+        let index = read("ccp-index");
+        assert!(index.contains(".TH ccp-index 1"));
+        assert!(index.contains("Create, update, or inspect a local code index"));
+        assert!(index.contains("\\-\\-rebuild"));
+        assert!(index.contains("\\-\\-embeddings"));
+        let search = read("ccp-search");
+        assert!(search.contains(".TH ccp-search 1"));
+        assert!(search.contains("Search the local code index (hybrid by default)"));
+        assert!(search.contains("\\-\\-lexical\\-only"));
+        assert!(search.contains("\\-\\-json"));
+        let explain = read("ccp-explain");
+        assert!(explain.contains(".TH ccp-explain 1"));
+        assert!(explain
+            .contains("Explain code using hybrid retrieval and an explicitly configured LLM"));
+        assert!(explain.contains("\\-\\-allow\\-remote"));
+        let combined = read("ccp");
+        assert!(combined.contains(".TH ccp 1"));
+        assert!(combined.contains(".SH SUBCOMMAND MANUAL: ccp-search"));
+        assert!(combined.contains("Search the local code index (hybrid by default)"));
+
+        fs::remove_dir_all(&output_dir).expect("temporary output should be removed");
     }
 }

@@ -1,0 +1,271 @@
+{
+  "skills": {
+    "agent-instructions": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "0d9d5dcb822d10f95982a5518f4a38873e69079bfef2fb7512013b491fea2962",
+      "skillPath": "agent-harness/skills/agent-instructions/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "app-lifecycle": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "b5cd958e4da79a483e3e07905a21bb18d5569084ba2c32a522fd778e4fb08cdd",
+      "skillPath": "app-stack/skills/app-lifecycle/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "beachhead-segment": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "5b8b3e6496feebc053fe01b809c2bdac7c4a9317bf734ac53f93beceec4e8219",
+      "skillPath": "product/skills/beachhead-segment/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "clerk-production": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "174802eb909e916e93ceb25d3d1ced17f1e9e42a7d59ad324d4845d0d6bb64d0",
+      "skillPath": "app-stack/skills/clerk-production/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "code-review": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "6743398cab651fd7a18e4c40223c56705cb60af94a69a32ba7a5f9682d41253d",
+      "skillPath": "ai-shipping/skills/code-review/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "competitor-analysis": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "82159bcfd8c5e206a902c689859cb85a2cb7f2da50a1f9d56a89158f407245a7",
+      "skillPath": "product/skills/competitor-analysis/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "delegation": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "50e1db46b797ecbde0dc8083fcc30bb3640112833a982f9b1d6425e7bd49cbd0",
+      "skillPath": "agent-teams/skills/delegation/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "derive-tests": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "24e9b925ecb914a371e3ea6a19ad05e323e30eb340e72575b98ff163a0566769",
+      "skillPath": "ai-shipping/skills/derive-tests/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "document-app": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "cd70c2ba28a702b22788231a22fb0019512cc8b5726e69081710040f5dc72877",
+      "skillPath": "ai-shipping/skills/document-app/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "embedded-agents": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "6c358ad17e8bf105f484c042d680cbe801969270bc43fda72f0d4c1cfd581685",
+      "skillPath": "app-stack/skills/embedded-agents/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "environments": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "daf7fd2ef933fa2a8d327f5013142f3f309179a41408c9f5507aa47fc5fc4b5c",
+      "skillPath": "app-stack/skills/environments/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "flight-deck": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "0813b25842016c496cf2d0bef65366a852dd431ac165289b66dbafde69280237",
+      "skillPath": "agent-harness/skills/flight-deck/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "growth-loops": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "ae6889955b2371efaf03b92caa429fdf662c7e262f26b215ff7bbe1e1baffcba",
+      "skillPath": "product/skills/growth-loops/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "guardrail-hooks": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "c94e7bf72c13a1bb6523789f000a806b55c3e330725ecb415238b84215b35983",
+      "skillPath": "agent-harness/skills/guardrail-hooks/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "handover": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "3b9099173e20392a336c75488d0baf3e02e385debd5fcc54212208dbe78b3dc2",
+      "skillPath": "agent-harness/skills/handover/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "independent-review": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "ae7c98bc0081bf3bfbea01bb476f37b26678e223f477a645301338b0ee35ce6f",
+      "skillPath": "ai-shipping/skills/independent-review/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "intended-vs-implemented": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "b5ad37d6005f0261ac1e8fcf593f11913f1e19f0fb74fa63d7f08ba3ac873969",
+      "skillPath": "ai-shipping/skills/intended-vs-implemented/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "legal-pages": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "a5c99887bae059048b21d7cd46070228149eccbb94418fa4a1409f42132a2df8",
+      "skillPath": "app-stack/skills/legal-pages/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "market-segments": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "d85e40dd4836f7cb729ce19d9a3c3e045d3ff10bb5e1c0efc295180a9b7f913c",
+      "skillPath": "product/skills/market-segments/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "mcp-server": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "ed14a7f59127375f3827f9041ae072fc833fac30081bf352b986589f30887e11",
+      "skillPath": "app-stack/skills/mcp-server/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "product-analytics": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "65841fc85c1fee16398227029540c29e44f022290cea08f67b3df3cf5c09aad0",
+      "skillPath": "app-stack/skills/product-analytics/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "propose": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "e8d3d1ac81ea545841497e37b958159650844281168a7a16c02e5285be8cd862",
+      "skillPath": "product/skills/propose/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "release-gate": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "9bec4897eddcd858e7d44d1086c175ead5c1742aecb0e054258b96f275bfd6d7",
+      "skillPath": "ai-shipping/skills/release-gate/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "retro": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "23992d2a2aece1813344970413e36b9b44c3a8d08d7846190ee98a13026e7ead",
+      "skillPath": "agent-harness/skills/retro/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "saas-authorization": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "7a986a9c75fa7bdf26366e93356b00f39a301466e53a80d53beab212454c13ad",
+      "skillPath": "app-stack/skills/saas-authorization/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "ship-check": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "91db8dde5f84d3702ccad11907cc2bd86100a89c2cc06e777f97509eee4387d5",
+      "skillPath": "ai-shipping/skills/ship-check/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "shipping-artifacts": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "1a56d9ba4c6a299d6e2b202eeb6f57933c8183397982eed3c306a20190ccdafb",
+      "skillPath": "ai-shipping/skills/shipping-artifacts/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "start-here": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "82607749240df5a2a52376afe3e95440581d413884f5f96d78a55f10634fbdc6",
+      "skillPath": "product/skills/start-here/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "static-audit": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "6ba3e8ce97d54980f76cd589e79c6ca7b7b02e9b2803542df17e411e32fc826e",
+      "skillPath": "ai-shipping/skills/static-audit/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "supabase-production": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "bb72ecf8705c9e41d7498e119407ee0e9820d15914a2b7096848dfae2c0e328a",
+      "skillPath": "app-stack/skills/supabase-production/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "test-harness": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "a6a1247131db2c7ca00dd2dfa797bff9f32b875994c3f1fc308d754e50bdc9d6",
+      "skillPath": "ai-shipping/skills/test-harness/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "transactional-email": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "e1f3ddea997b25aee38f8f69eea678372bdd27e1fcdbae667bb9146e39a8db25",
+      "skillPath": "app-stack/skills/transactional-email/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "ui-design": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "3a43e8df438e9a22fb7bbe039b552fce0b686347ff24ab90127d058b9a972244",
+      "skillPath": "app-stack/skills/ui-design/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "uptime-monitoring": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "03311b47c6f5882be5f93687b9a8b37ba72ab6be92592fd94f9117b5e5913d11",
+      "skillPath": "app-stack/skills/uptime-monitoring/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "value-curve": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "e171de86c92efad6a70c3a0eb09d7b804840aa041df5a95c2c57f656031aafbc",
+      "skillPath": "product/skills/value-curve/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "value-proposition": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "fb70e4cf655d565890cc9ca1e0667c6d098cfcac8d2292ca1dca2a4b7a722c94",
+      "skillPath": "product/skills/value-proposition/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "windows-agent-shell": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "22daebe0accdd3beced353af2cb4d067793b016e0ee01024b2a62b972ffc1143",
+      "skillPath": "agent-harness/skills/windows-agent-shell/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "work-humanizer": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "e0c0039a5c8127ece40c57f36765a70a1e9739e32bfa149d456ab64b10c8163d",
+      "skillPath": "work-humanizer/skills/work-humanizer/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

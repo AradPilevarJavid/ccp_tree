@@ -1,22 +1,24 @@
 # Cargo.lock
 git
 
-
 release_workflow
 
-
 target/
-
 temp/
 
+# agents
+AGENTS.md
+SKILLS.md
+skills/
+!.agents/skills/
+AGENTS.md
 
+# ccp files
 ccp_project.md
 ccp.md
 
-
 flake.lock
 
-
+# jupyter notebooks
 example.ipynb
-
 

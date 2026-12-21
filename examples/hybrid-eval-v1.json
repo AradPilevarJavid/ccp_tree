@@ -1,0 +1,57 @@
+{
+  "version": "ccp-search-v1",
+  "source_commit": "c8ac22aaa948f7b9e42572a785e7ede9496e4e68",
+  "questions": [
+    {
+      "query": "How are stored vectors compared to the question?",
+      "relevant": [
+        ["src/search/index/semantic.rs", "IndexLocation::search_semantic"],
+        ["src/search/index/semantic.rs", "cosine"]
+      ],
+      "judgment": "The retrieval loop computes the normalized dot product for every eligible vector."
+    },
+    {
+      "query": "Which configuration wins when both files set the same option?",
+      "relevant": [
+        ["src/config.rs", "load_config_files"],
+        ["src/config.rs", "Config::merge"]
+      ],
+      "judgment": "Loading determines merge order; merging defines how populated fields override earlier ones."
+    },
+    {
+      "query": "Where are user phrases translated into SQLite full text syntax?",
+      "relevant": [["src/search/index/lexical.rs", "match_expression"]],
+      "judgment": "The parser quotes tokens, handles phrases and adds prefix matching."
+    },
+    {
+      "query": "How do we avoid rewriting vectors for unchanged chunks?",
+      "relevant": [["src/search/index/semantic.rs", "IndexLocation::synchronize_embeddings"]],
+      "judgment": "Existing vectors are counted and skipped; batches select only chunks without vectors."
+    },
+    {
+      "query": "Where is the input rejected if the vector contains NaN?",
+      "relevant": [["src/search/index/semantic.rs", "vector_norm"]],
+      "judgment": "The check requires every vector component to be finite."
+    },
+    {
+      "query": "embedding_input metadata",
+      "relevant": [["src/search/index/semantic.rs", "embedding_input"]],
+      "judgment": "This function assembles and bounds symbol, parent and path metadata."
+    },
+    {
+      "query": "scan_repository",
+      "relevant": [["src/search/scanner.rs", "scan_repository"]],
+      "judgment": "The entry point walks the repository and builds the file inventory."
+    },
+    {
+      "query": "prospective_path",
+      "relevant": [["src/search/index/database.rs", "prospective_path"]],
+      "judgment": "The helper resolves the existing ancestor of a path before its missing suffix exists."
+    },
+    {
+      "query": "incompatible embedding model",
+      "relevant": [["src/search/index/semantic.rs", "require_model"]],
+      "judgment": "The compatibility guard compares the stored identity, dimensions and input version."
+    }
+  ]
+}

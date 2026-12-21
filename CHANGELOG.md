@@ -1,5 +1,83 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Offline `ccp setup` and `ccp setup llm` wizard for manually saving Ollama or
+  OpenAI-compatible provider settings to the user config while preserving
+  comments and unrelated preferences.
+
+## [2.0.0] - 2026-12-17
+
+### Added
+
+- **Local repository scanning and incremental indexing** with ignore-aware
+  traversal, content hashes, hidden-file and exclusion controls, size limits,
+  symlink protection, and a reusable scanner API.
+- **Tree-sitter parsing and symbol-aware code chunks** for Rust, Python,
+  JavaScript/JSX, TypeScript, and TSX, with exact source line ranges, doc
+  comments, deterministic splitting of large declarations, parser diagnostics,
+  and text-chunk fallback for other indexed source extensions.
+- **Versioned SQLite persistence and migrations** using bundled SQLite and
+  FTS5, with atomic updates, rollback on failure, schema version 2 vector
+  migration, and `ccp index --status` and `--rebuild`.
+- **BM25 lexical retrieval** over indexed chunks with prefix and phrase
+  queries, path filters, result limits, deterministic ordering, snippets, and
+  `ccp search --lexical-only`.
+- **Local semantic retrieval** using the pinned quantized Jina Embeddings v2
+  Base Code model through FastEmbed and ONNX Runtime, exact cosine similarity,
+  incremental embedding synchronization, `--reembed`, and model/runtime
+  provisioning controls.
+- **Hybrid retrieval with Reciprocal Rank Fusion** as the default search mode,
+  with `--rrf-k` smoothing, `--lexical-only` and `--semantic-only` modes, a
+  versioned evaluation dataset, and a reproducible performance report.
+- **Optional LLM explanations** through `ccp explain` with local Ollama and
+  OpenAI-compatible providers, explicit provider selection, `--allow-remote`
+  consent for remote endpoints, bounded context, citation validation, and
+  `[llm]` configuration. Indexing and ordinary search never invoke an LLM.
+- **Versioned JSON search output** via `ccp search --json` (schema version 1)
+  with ranked paths, line ranges, symbols, scores, and channel ranks.
+- **Line-count output** via `-l` / `--lines` to print the number of lines of
+  code and exit.
+- **Standalone manual pages** for `ccp-index`, `ccp-search`, and `ccp-explain`,
+  plus a complete combined `ccp(1)` manual and updated CLI help.
+- **Release and validation tooling**: clean lexical-install smoke test,
+  no-default-features test job, macOS lexical CI job, search benchmarks, and
+  hybrid retrieval evaluation.
+
+### Changed
+
+- Relicensed the project from MIT to **GPL-3.0-or-later** and updated Cargo
+  metadata, README, `flake.nix`, and AUR packaging to match.
+- Default features now enable `clipboard` and `semantic-fastembed`; lexical-only
+  builds are available with `--no-default-features` (optionally with
+  `--features clipboard`).
+- Rewrote the README as user-facing documentation for local-first project
+  context and code search, and moved unfinished ideas to `ROADMAP.md`.
+- Excluded `skills/` directories by default in snapshots and scans.
+- Update notifications are skipped for `index`, `search`, and `explain`.
+- Clarified RRF smoothing behavior in `ccp search --help`.
+- Documented supported languages, chunking behavior, indexing storage, model
+  provisioning, offline behavior, privacy, recovery, and troubleshooting.
+- Preserved the validation distinction: hybrid search checks were run on
+  x86-64 Linux, while macOS CI runs lexical-only build and test checks.
+
+### Fixed
+
+- Resolved the macOS lexical build validation failure and made the explicit
+  index path assertion portable.
+- Added tests verifying that indexing and search never invoke an LLM and that
+  complete man pages are generated.
+
+## [1.3.0] - 2026-12-08
+
+### Added
+- XML output format via `--xml` (or `xml = true` in `.ccprc`), emitting the project
+  tree, statistics, Git metadata, and file contents as a structured XML document.
+- JSON output format via `--json` (or `json = true` in `.ccprc`), emitting the same
+  snapshot as a JSON document for programmatic consumption.
+
 ## [1.2.0] - 2026-10-13
 
 ### Added

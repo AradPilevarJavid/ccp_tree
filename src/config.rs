@@ -1,4 +1,4 @@
-use crate::cli::{Cli, Command};
+use crate::cli::{Cli, Command, LlmOptions};
 use crate::tree::normalize_file_type;
 use anyhow::{Context, Result};
 use clap::parser::ValueSource;
@@ -13,6 +13,9 @@ pub const CONFIG_FILE_NAME: &str = ".ccprc";
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub templates_dir: Option<PathBuf>,
+    pub index_dir: Option<PathBuf>,
+    #[serde(default)]
+    pub llm: LlmOptions,
     pub clipboard: Option<bool>,
     pub include_hidden: Option<bool>,
     pub no_ignore: Option<bool>,
@@ -29,6 +32,8 @@ pub struct Config {
     pub structure: Option<bool>,
     pub reverse: Option<bool>,
     pub raw: Option<bool>,
+    pub xml: Option<bool>,
+    pub json: Option<bool>,
     pub dry_run: Option<bool>,
     pub verbose: Option<bool>,
     pub quiet: Option<bool>,
@@ -37,10 +42,14 @@ pub struct Config {
 }
 
 pub fn load_default_config() -> Result<Config> {
+    load_config_for_directory(
+        &std::env::current_dir().context("Failed to determine current directory")?,
+    )
+}
+
+pub fn load_config_for_directory(directory: &Path) -> Result<Config> {
     let global = global_config_path();
-    let local = std::env::current_dir()
-        .context("Failed to determine current directory")?
-        .join(CONFIG_FILE_NAME);
+    let local = directory.join(CONFIG_FILE_NAME);
     load_config_files(global.as_deref(), Some(&local))
 }
 
@@ -63,7 +72,7 @@ pub fn load_config_files(global: Option<&Path>, local: Option<&Path>) -> Result<
 
 pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Result<()> {
     #[cfg(not(feature = "clipboard"))]
-    if config.clipboard == Some(true) {
+    if config.clipboard == Some(true) && matches!(cli.command, None | Some(Command::Reverse(_))) {
         anyhow::bail!(
             "Config enables 'clipboard', but this ccp build does not include clipboard support"
         );
@@ -71,6 +80,54 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
 
     match &mut cli.command {
         None => apply_copy_config(cli, matches, config),
+        Some(Command::Index(command)) => {
+            let matches = matches
+                .subcommand_matches("index")
+                .expect("index matches should exist");
+            set_optional_if_not_cli(
+                matches,
+                "index_dir",
+                &mut command.index_dir,
+                config.index_dir.clone(),
+            );
+            set_if_not_cli(
+                matches,
+                "include_hidden",
+                &mut command.include_hidden,
+                config.include_hidden,
+            );
+            set_if_not_cli(
+                matches,
+                "exclude",
+                &mut command.exclude,
+                config.exclude.clone(),
+            );
+            set_if_not_cli(matches, "max_size", &mut command.max_size, config.max_size);
+            set_if_not_cli(matches, "quiet", &mut command.quiet, config.quiet);
+            Ok(())
+        }
+        Some(Command::Search(command)) => {
+            let matches = matches
+                .subcommand_matches("search")
+                .expect("search matches should exist");
+            set_optional_if_not_cli(
+                matches,
+                "index_dir",
+                &mut command.index_dir,
+                config.index_dir.clone(),
+            );
+            Ok(())
+        }
+        Some(Command::Explain(command)) => {
+            if command.index_dir.is_none() {
+                command.index_dir = config.index_dir.clone();
+            }
+            command.llm = config
+                .llm
+                .clone()
+                .with_overrides(std::mem::take(&mut command.llm));
+            command.llm.validate()
+        }
         Some(Command::Reverse(command)) => {
             let matches = matches
                 .subcommand_matches("reverse")
@@ -186,6 +243,7 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
             Ok(())
         }
         Some(Command::Launcher(_)) => Ok(()),
+        Some(Command::Setup(_)) => Ok(()),
         Some(Command::Update) => Ok(()),
     }
 }
@@ -227,7 +285,7 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
         &mut cli.no_content,
         config.no_content,
     );
-    let output_mode_on_cli = ["structure", "reverse", "raw"]
+    let output_mode_on_cli = ["structure", "reverse", "raw", "xml", "json"]
         .iter()
         .any(|id| is_command_line(matches, id));
     if !output_mode_on_cli {
@@ -239,6 +297,12 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
         }
         if let Some(raw) = config.raw {
             cli.raw = raw;
+        }
+        if let Some(xml) = config.xml {
+            cli.xml = xml;
+        }
+        if let Some(json) = config.json {
+            cli.json = json;
         }
     }
     set_if_not_cli(matches, "dry_run", &mut cli.dry_run, config.dry_run);
@@ -261,6 +325,12 @@ fn apply_copy_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Re
     validate_content_options(cli.head, cli.tail, cli.from_end, cli.max_chars)?;
     if cli.raw && cli.structure {
         anyhow::bail!("Config enables both 'raw' and 'structure'; choose only one output mode");
+    }
+    if cli.xml && (cli.raw || cli.reverse || cli.structure || cli.json) {
+        anyhow::bail!("Config enables 'xml' alongside another output mode; choose only one");
+    }
+    if cli.json && (cli.raw || cli.reverse || cli.structure) {
+        anyhow::bail!("Config enables 'json' alongside another output mode; choose only one");
     }
     Ok(())
 }
@@ -322,21 +392,32 @@ fn validate_content_options(
 fn read_config(path: &Path) -> Result<Config> {
     let contents = fs::read_to_string(path)
         .with_context(|| format!("Failed to read config {}", path.display()))?;
-    let mut config: Config = toml::from_str(&contents)
-        .with_context(|| format!("Failed to parse config {}", path.display()))?;
-    if let Some(templates_dir) = &config.templates_dir {
-        if templates_dir.is_relative() {
-            config.templates_dir = Some(
+    let mut config: Config = toml::from_str(&contents).map_err(|error| {
+        let line = error.span().map_or(1, |span| {
+            contents.as_bytes()[..span.start.min(contents.len())]
+                .iter()
+                .filter(|&&byte| byte == b'\n')
+                .count()
+                + 1
+        });
+        anyhow::anyhow!(
+            "Failed to parse config {} at line {line}; check setting names and value types",
+            path.display()
+        )
+    })?;
+    for directory in [&mut config.templates_dir, &mut config.index_dir] {
+        if let Some(relative) = directory.as_ref().filter(|path| path.is_relative()) {
+            *directory = Some(
                 path.parent()
                     .unwrap_or_else(|| Path::new("."))
-                    .join(templates_dir),
+                    .join(relative),
             );
         }
     }
     Ok(config)
 }
 
-fn global_config_path() -> Option<PathBuf> {
+pub fn global_config_path() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
@@ -352,6 +433,7 @@ fn paths_refer_to_same_file(left: &Path, right: &Path) -> bool {
 
 impl Config {
     fn merge(&mut self, higher_priority: Config) {
+        self.llm = std::mem::take(&mut self.llm).with_overrides(higher_priority.llm);
         if higher_priority.head.is_some() || higher_priority.tail.is_some() {
             self.head = None;
             self.tail = None;
@@ -359,10 +441,14 @@ impl Config {
         if higher_priority.structure.is_some()
             || higher_priority.reverse.is_some()
             || higher_priority.raw.is_some()
+            || higher_priority.xml.is_some()
+            || higher_priority.json.is_some()
         {
             self.structure = None;
             self.reverse = None;
             self.raw = None;
+            self.xml = None;
+            self.json = None;
         }
 
         macro_rules! merge_fields {
@@ -374,6 +460,7 @@ impl Config {
         }
         merge_fields!(
             templates_dir,
+            index_dir,
             clipboard,
             include_hidden,
             no_ignore,
@@ -389,6 +476,8 @@ impl Config {
             structure,
             reverse,
             raw,
+            xml,
+            json,
             dry_run,
             verbose,
             quiet,
@@ -397,7 +486,7 @@ impl Config {
         );
     }
 
-    fn validate(&self) -> Result<()> {
+    pub fn validate(&self) -> Result<()> {
         validate_content_options(
             self.head,
             self.tail,
@@ -405,6 +494,56 @@ impl Config {
             self.max_chars,
         )
     }
+}
+
+impl LlmOptions {
+    fn with_overrides(self, higher: Self) -> Self {
+        Self {
+            provider: higher.provider.or(self.provider),
+            model: higher.model.or(self.model),
+            endpoint: higher.endpoint.or(self.endpoint),
+            api_key_env: higher.api_key_env.or(self.api_key_env),
+            timeout_secs: higher.timeout_secs.or(self.timeout_secs),
+            limit: higher.limit.or(self.limit),
+            context_tokens: higher.context_tokens.or(self.context_tokens),
+        }
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        use crate::explain::{MAX_CHUNKS, MAX_CONTEXT_TOKENS};
+        anyhow::ensure!(
+            self.timeout_secs
+                .is_none_or(|value| (1..=600).contains(&value)),
+            "LLM timeout must be between 1 and 600 seconds"
+        );
+        anyhow::ensure!(
+            self.limit
+                .is_none_or(|value| (1..=MAX_CHUNKS).contains(&value)),
+            "Explanation limit must be between 1 and {MAX_CHUNKS}"
+        );
+        anyhow::ensure!(
+            self.context_tokens
+                .is_none_or(|value| (1..=MAX_CONTEXT_TOKENS).contains(&value)),
+            "Context budget must be between 1 and {MAX_CONTEXT_TOKENS} tokens"
+        );
+        if let Some(name) = &self.api_key_env {
+            validate_api_key_env(name)?;
+        }
+        Ok(())
+    }
+}
+
+pub fn validate_api_key_env(name: &str) -> Result<()> {
+    anyhow::ensure!(
+        name.bytes()
+            .next()
+            .is_some_and(|first| first.is_ascii_alphabetic() || first == b'_')
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'),
+        "LLM credential configuration must name an environment variable"
+    );
+    Ok(())
 }
 
 #[cfg(test)]
@@ -544,6 +683,41 @@ mod tests {
     }
 
     #[test]
+    fn configured_xml_mode_applies_unless_another_output_mode_is_on_the_cli() {
+        let config = Config {
+            xml: Some(true),
+            ..Config::default()
+        };
+
+        let (mut cli, matches) = parse(&["ccp"]);
+        apply_config(&mut cli, &matches, &config).expect("xml config should apply");
+        assert!(cli.xml);
+
+        let (mut cli, matches) = parse(&["ccp", "--raw"]);
+        apply_config(&mut cli, &matches, &config).expect("config should apply");
+        assert!(!cli.xml);
+        assert!(cli.raw);
+    }
+
+    #[test]
+    fn configured_json_mode_applies_unless_another_output_mode_is_on_the_cli() {
+        let config = Config {
+            json: Some(true),
+            ..Config::default()
+        };
+
+        let (mut cli, matches) = parse(&["ccp"]);
+        apply_config(&mut cli, &matches, &config).expect("json config should apply");
+        assert!(cli.json);
+        assert!(!cli.xml);
+
+        let (mut cli, matches) = parse(&["ccp", "--xml"]);
+        apply_config(&mut cli, &matches, &config).expect("config should apply");
+        assert!(!cli.json);
+        assert!(cli.xml);
+    }
+
+    #[test]
     fn explicit_tail_replaces_configured_head() {
         let (mut cli, matches) = parse(&["ccp", "--tail", "5"]);
         let config = Config {
@@ -601,6 +775,52 @@ mod tests {
         assert!(error.to_string().contains(&path.display().to_string()));
 
         fs::remove_dir_all(root).expect("test root should be removed");
+    }
+
+    #[test]
+    fn explanation_settings_merge_per_field_and_validate_after_cli_overrides() {
+        use crate::llm::ProviderKind;
+        let local: Config = toml::from_str(
+            "[llm]\nprovider = 'ollama'\nmodel = 'local-model'\ntimeout_secs = 40\nlimit = 5\n",
+        )
+        .unwrap();
+        let global: Config = toml::from_str(
+            "[llm]\nprovider = 'openai-compatible'\nendpoint = 'https://example.test/v1'\napi_key_env = 'MY_LLM_KEY'\nlimit = 21\n",
+        ).unwrap();
+        let mut config = local;
+        config.merge(global);
+        let (mut cli, matches) = parse(&["ccp", "explain", "question"]);
+        assert!(apply_config(&mut cli, &matches, &config)
+            .unwrap_err()
+            .to_string()
+            .contains("Explanation limit"));
+        let (mut cli, matches) = parse(&[
+            "ccp",
+            "explain",
+            "question",
+            "--limit",
+            "2",
+            "--llm-model",
+            "cli-model",
+            "--context-tokens",
+            "1000",
+        ]);
+        apply_config(&mut cli, &matches, &config).unwrap();
+        let Some(Command::Explain(command)) = cli.command else {
+            panic!("expected explain");
+        };
+        assert_eq!(command.llm.provider, Some(ProviderKind::OpenaiCompatible));
+        assert_eq!(
+            command.llm.endpoint.as_deref(),
+            Some("https://example.test/v1")
+        );
+        assert_eq!(command.llm.api_key_env.as_deref(), Some("MY_LLM_KEY"));
+        assert_eq!(command.llm.model.as_deref(), Some("cli-model"));
+        assert_eq!(command.llm.timeout_secs, Some(40));
+        assert_eq!(command.llm.limit, Some(2));
+        assert_eq!(command.llm.context_tokens, Some(1000));
+        assert!(!command.allow_remote);
+        assert!(toml::from_str::<Config>("[llm]\nallow_remote = true\n").is_err());
     }
 
     #[test]

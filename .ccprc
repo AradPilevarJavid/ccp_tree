@@ -1,7 +1,9 @@
 # Local ccp configuration. ~/.ccprc has higher priority than this file.
+# Run `ccp setup llm` in an interactive terminal to edit user LLM settings offline.
 # Uncomment the settings you want to use.
 
 # templates_dir = "templates"
+# index_dir = "/path/to/indexes"  # index, search, and explain; omitting uses the user cache
 # clipboard = true
 # include_hidden = false
 # no_ignore = false
@@ -10,15 +12,27 @@
 # exclude = ["*.generated", "secrets/"]
 # max_size = 1048576
 # max_chars = 12000
-# head = 200
+# head = 200  # choose head or tail
 # tail = 200
 # from_end = false
 # no_content = false
 # structure = false
 # reverse = false
 # raw = false
+# xml = false
+# json = false
 # dry_run = false
 # verbose = false
-# quiet = false
+# quiet = false  # suppresses progress, including for ccp index
 # security_scan = false
 # force = false
+
+# Optional ccp explain settings. Remote requests also require --allow-remote.
+# [llm]
+# provider = "ollama"  # or "openai-compatible"
+# model = "your-installed-model"
+# endpoint = "http://127.0.0.1:11434"  # use an HTTPS base URL for a remote provider
+# api_key_env = "OPENAI_API_KEY"  # name only; set the value in your environment
+# timeout_secs = 60
+# limit = 6
+# context_tokens = 4096

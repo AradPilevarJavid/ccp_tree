@@ -1,0 +1,186 @@
+use super::*;
+use serde_json::json;
+
+const TIMEOUT: Duration = Duration::from_secs(1);
+const SECRET: &str = "fixture-token";
+const SOURCE: &str = "fixture-private-code";
+
+fn reply(status: u16, status_text: &str, body: &str) -> HttpResponse {
+    ureq::Response::new(status, status_text, body).map_err(Box::new)
+}
+
+fn remote() -> OpenAiCompatible {
+    OpenAiCompatible::new(
+        "https://models.example.test/tenant/v1/",
+        "fixture".into(),
+        SECRET.into(),
+        TIMEOUT,
+        true,
+    )
+    .unwrap()
+}
+
+#[test]
+fn openai_compatible_sends_bearer_auth_and_chat_messages() {
+    let mut remote = remote();
+    remote.http.mock = Some(Box::new(|request, body| {
+        assert_eq!(
+            request.url(),
+            "https://models.example.test/tenant/v1/chat/completions"
+        );
+        assert_eq!(request.method(), "POST");
+        assert_eq!(
+            request.header("Authorization"),
+            Some("Bearer fixture-token")
+        );
+        let body: Value = serde_json::from_str(body).unwrap();
+        assert_eq!(body["stream"], false);
+        assert_eq!(
+            body["messages"][0],
+            json!({"role":"system","content":"instructions"})
+        );
+        assert_eq!(
+            body["messages"][1],
+            json!({"role":"user","content": SOURCE})
+        );
+        reply(
+            200,
+            "OK",
+            r#"{"choices":[{"message":{"content":"answer"}}]}"#,
+        )
+    }));
+    assert_eq!(remote.complete("instructions", SOURCE).unwrap(), "answer");
+}
+
+#[test]
+fn ollama_checks_the_model_before_sending_source() {
+    let mut local = Ollama::new("http://127.0.0.1:11434", "fixture:local".into(), TIMEOUT).unwrap();
+    let calls = std::rc::Rc::new(std::cell::Cell::new(0));
+    let observed = calls.clone();
+    local.http.mock = Some(Box::new(move |request, body| {
+        assert_eq!(request.header("Authorization"), None);
+        let body: Value = serde_json::from_str(body).unwrap();
+        let index = observed.replace(observed.get() + 1);
+        if index == 0 {
+            assert!(request.url().ends_with("/api/show"));
+            assert_eq!(body, json!({"model":"fixture:local"}));
+            reply(
+                200,
+                "OK",
+                r#"{"model_info":{"general.architecture":"llama"}}"#,
+            )
+        } else {
+            assert!(request.url().ends_with("/api/chat"));
+            assert_eq!(body["format"], "json");
+            assert_eq!(body["stream"], false);
+            assert_eq!(body["messages"][1]["content"], SOURCE);
+            reply(200, "OK", r#"{"message":{"content":"answer"}}"#)
+        }
+    }));
+    assert_eq!(local.complete("instructions", SOURCE).unwrap(), "answer");
+    assert_eq!(calls.get(), 2);
+
+    local.http.mock = Some(Box::new(|request, body| {
+        assert!(request.url().ends_with("/api/show"));
+        assert!(!body.contains(SOURCE));
+        reply(
+            200,
+            "OK",
+            r#"{"remote_model":"example","model_info":{"general.architecture":"llama"}}"#,
+        )
+    }));
+    assert!(local
+        .complete("instructions", SOURCE)
+        .unwrap_err()
+        .to_string()
+        .contains("installed local model"));
+}
+
+#[test]
+fn providers_refuse_insecure_endpoints_and_missing_consent() {
+    for base in [
+        "http://example.test",
+        "http://localhost:11434",
+        "http://127.0.0.1:11434/?secret=1",
+    ] {
+        assert!(Ollama::new(base, "fixture".into(), TIMEOUT).is_err());
+    }
+    assert!(Ollama::new("http://[::1]:11434", "fixture:cloud".into(), TIMEOUT).is_err());
+    for base in [
+        "http://example.test",
+        "https://secret@example.test",
+        "https://example.test#secret",
+    ] {
+        assert!(
+            OpenAiCompatible::new(base, "fixture".into(), SECRET.into(), TIMEOUT, true).is_err()
+        );
+    }
+    assert!(OpenAiCompatible::new(
+        "https://example.test",
+        "fixture".into(),
+        SECRET.into(),
+        TIMEOUT,
+        false
+    )
+    .err()
+    .unwrap()
+    .to_string()
+    .contains("--allow-remote"));
+    assert!(OpenAiCompatible::new(
+        "https://example.test",
+        "fixture".into(),
+        "invalid\nkey".into(),
+        TIMEOUT,
+        true
+    )
+    .is_err());
+}
+
+#[test]
+fn provider_errors_are_actionable_without_echoing_bodies_or_transport_details() {
+    let mut remote = remote();
+    for (status, expected) in [
+        (307, "redirect"),
+        (401, "access denied"),
+        (404, "not found"),
+        (429, "rate limit"),
+        (503, "HTTP 503"),
+    ] {
+        remote.http.mock = Some(Box::new(move |_, _| {
+            let response = reply(status, "error", &format!("{SECRET} {SOURCE}"))?;
+            if status >= 400 {
+                return Err(Box::new(ureq::Error::Status(status, response)));
+            }
+            Ok(response)
+        }));
+        let error = format!("{:#}", remote.complete("instructions", SOURCE).unwrap_err());
+        assert!(error.contains(expected), "{error}");
+        assert!(!error.contains(SECRET) && !error.contains(SOURCE));
+    }
+    for (body, expected) in [
+        (format!("bad JSON {SECRET} {SOURCE}"), "Malformed"),
+        (r#"{"choices":[]}"#.into(), "no completion"),
+        (
+            r#"{"choices":[{"message":{"content":"  "}}]}"#.into(),
+            "empty message",
+        ),
+        ("x".repeat(MAX_RESPONSE_BYTES + 1), "size limit"),
+    ] {
+        remote.http.mock = Some(Box::new(move |_, _| reply(200, "OK", &body)));
+        let error = format!("{:#}", remote.complete("instructions", SOURCE).unwrap_err());
+        assert!(error.contains(expected), "{error}");
+        assert!(!error.contains(SECRET) && !error.contains(SOURCE));
+    }
+    for (kind, expected) in [
+        (io::ErrorKind::TimedOut, "timed out"),
+        (io::ErrorKind::Interrupted, "interrupted"),
+        (io::ErrorKind::ConnectionRefused, "Cannot reach"),
+    ] {
+        remote.http.mock = Some(Box::new(move |_, _| {
+            Err(Box::new(io::Error::new(kind, SECRET).into()))
+        }));
+        let error = format!("{:#}", remote.complete("instructions", SOURCE).unwrap_err());
+        assert!(error.contains(expected), "{error}");
+        assert!(!error.contains(SECRET));
+    }
+}

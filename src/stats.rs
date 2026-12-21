@@ -152,6 +152,63 @@ mod tests {
     }
 
     #[test]
+    fn skills_directories_are_excluded_from_default_snapshot_and_line_total() {
+        use crate::tree::{snapshot, WalkOptions};
+
+        let root =
+            std::env::temp_dir().join(format!("ccp-skills-stats-test-{}", std::process::id()));
+        for (path, content) in [
+            ("skills/SKILL.md", "top skill\nsecond line\n"),
+            ("tools/skills/SKILL.md", "nested skill\n"),
+            ("docs/skills", "same-name file\n"),
+            ("my-skills/README.md", "similar-name folder\n"),
+            ("main.rs", "fn main() {}\n"),
+        ] {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().expect("fixture should have a parent"))
+                .expect("fixture directory should be created");
+            fs::write(path, content).expect("fixture file should be written");
+        }
+
+        let options = WalkOptions {
+            include_hidden: false,
+            no_ignore: false,
+            include_useless: false,
+            exclude: Vec::new(),
+            mktree_ignore: true,
+            max_size: 1_000,
+            file_type: None,
+        };
+        let filtered = snapshot(&root, &options).expect("default snapshot should succeed");
+        assert!(!filtered.tree.contains_key("skills"));
+        assert!(!filtered.tree["tools"].children.contains_key("skills"));
+        assert!(filtered.tree["docs"].children.contains_key("skills"));
+        assert!(filtered.tree["my-skills"]
+            .children
+            .contains_key("README.md"));
+        let stats = compute_stats(&filtered, 1_000, None);
+        assert_eq!((stats.files, stats.lines), (3, 3));
+
+        let all = snapshot(
+            &root,
+            &WalkOptions {
+                include_useless: true,
+                no_ignore: true,
+                ..options
+            },
+        )
+        .expect("unfiltered snapshot should succeed");
+        assert!(all.tree["skills"].children.contains_key("SKILL.md"));
+        assert!(all.tree["tools"].children["skills"]
+            .children
+            .contains_key("SKILL.md"));
+        let stats = compute_stats(&all, 1_000, None);
+        assert_eq!((stats.files, stats.lines), (5, 6));
+
+        fs::remove_dir_all(root).expect("test root should be removed");
+    }
+
+    #[test]
     fn filtered_snapshot_statistics_count_only_matching_files() {
         let root =
             std::env::temp_dir().join(format!("ccp-filtered-stats-test-{}", std::process::id()));

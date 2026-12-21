@@ -1,15 +1,14 @@
 [package]
 name = "ccp_tree"
-version = "1.2.0"
+version = "2.0.0"
 edition = "2021"
-description = "ccp: Snapshot, blueprint, scaffold. Instantly capture project structure and files to Markdown/.tree, then regenerate anywhere."
-license = "MIT"
+description = "ccp: Local-first project context, snapshots, scaffolding, and hybrid code search CLI."
+license = "GPL-3.0-or-later"
 repository = "https://github.com/AradPilevarJavid/ccp_tree"
-homepage = "https://github.com/AradPilevarJavid/ccp_tree"
 documentation = "https://docs.rs/ccp_tree"
 readme = "README.md"
-keywords = ["snapshot", "blueprint", "scaffold", "markdown", "cli"]
-categories = ["command-line-utilities", "development-tools"]
+keywords = ["code-search", "semantic-search", "snapshot", "scaffold", "cli"]
+categories = ["command-line-utilities", "development-tools", "text-processing"]
 authors = ["Arad Pilevar Javid"]
 
 [dependencies]
@@ -17,18 +16,32 @@ anyhow = "1.0"
 anstream = "1.0"
 clap = { version = "4.5", features = ["derive"] }
 clap_mangen = "0.2"
+dirs = "6"
+fastembed = { version = "=7.8.2", optional = true, default-features = false, features = ["ort-load-dynamic", "fancy-regex"] }
 ignore = "0.4"
+inquire = "0.9.5"
 glob = "0.3"
 arboard = { version = "3.3", optional = true }
 tiktoken-rs = "0.12.0"
 infer = { version = "0.22.0", default-features = false, features = ["alloc"] }
 mime_guess = { version = "2.0.5", default-features = false }
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false }
 regex = "1.11"
+ring = "0.17"
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 semver = "1.0"
 toml = "0.8"
+toml_edit = "0.22.27"
+tempfile = "3.27"
+tree-sitter = "0.27.3"
+tree-sitter-javascript = "0.25.0"
+tree-sitter-python = "0.25.0"
+tree-sitter-rust = "0.24.2"
+tree-sitter-typescript = "0.23.2"
 ureq = { version = "2.12", default-features = false, features = ["json", "tls"] }
+url = "2.5"
 
 [[bin]]
 name = "ccp"
@@ -39,5 +52,14 @@ name = "ccp-mangen"
 path = "src/bin/ccp-mangen.rs"
 
 [features]
-default = ["clipboard"]
+default = ["clipboard", "semantic-fastembed"]
 clipboard = ["dep:arboard"]
+semantic-fastembed = ["dep:fastembed", "dep:ort"]
+
+[[example]]
+name = "semantic_search"
+required-features = ["semantic-fastembed"]
+
+[[example]]
+name = "hybrid_eval"
+required-features = ["semantic-fastembed"]

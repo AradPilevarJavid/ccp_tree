@@ -6,6 +6,7 @@ use std::path::Path;
 pub const DEFAULT_EXCLUDES: &[&str] = &[
     "target/",
     "node_modules/",
+    "skills/",
     "dist/",
     "build/",
     ".next/",

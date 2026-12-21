@@ -4,10 +4,10 @@ use std::path::PathBuf;
 #[derive(Parser)]
 #[command(name = "ccp")]
 #[command(version)]
-#[command(about = "Snapshot, scaffold, and blueprint projects")]
+#[command(about = "Snapshot, scaffold, and search projects")]
 #[command(long_about = "\
 Create AI-friendly project snapshots, inspect directory structures, produce \
-reusable .tree blueprints, and scaffold projects from those blueprints.")]
+reusable .tree blueprints, scaffold projects, and search a local code index.")]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -74,6 +74,10 @@ pub struct Cli {
     #[arg(short = 't', long = "tokens")]
     pub tokens: bool,
 
+    /// Output only the number of lines of code and exit
+    #[arg(short = 'l', long = "lines")]
+    pub lines: bool,
+
     /// Omit file contents from reverse .tree output
     #[arg(long)]
     pub no_content: bool,
@@ -89,6 +93,14 @@ pub struct Cli {
     /// Output raw concatenated file contents (no Markdown, no tree)
     #[arg(long)]
     pub raw: bool,
+
+    /// Output a structured XML snapshot instead of Markdown
+    #[arg(long, conflicts_with_all = ["raw", "reverse", "structure", "json"])]
+    pub xml: bool,
+
+    /// Output a structured JSON snapshot instead of Markdown
+    #[arg(long, conflicts_with_all = ["raw", "reverse", "structure", "xml"])]
+    pub json: bool,
 
     /// Preview filesystem operations or scan output only
     #[arg(long)]
@@ -109,6 +121,14 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Configure an LLM provider through an interactive terminal wizard
+    Setup(SetupCommand),
+    /// Create, update, or inspect a local code index
+    Index(IndexCommand),
+    /// Search the local code index (hybrid by default)
+    Search(SearchCommand),
+    /// Explain code using hybrid retrieval and an explicitly configured LLM
+    Explain(ExplainCommand),
     /// Install the latest version from crates.io
     Update,
     /// Create a desktop launcher that runs `ccp -c` for its folder
@@ -124,17 +144,187 @@ pub enum Command {
 }
 
 #[derive(Parser)]
+pub struct SetupCommand {
+    #[command(subcommand)]
+    pub action: Option<SetupAction>,
+}
+
+#[derive(Subcommand)]
+pub enum SetupAction {
+    /// Configure an Ollama or OpenAI-compatible provider
+    Llm,
+}
+
+#[derive(Parser)]
+pub struct IndexCommand {
+    /// Repository directory to index
+    #[arg(default_value = ".")]
+    pub root: PathBuf,
+
+    /// Show the existing index without scanning or writing
+    #[arg(long, conflicts_with = "rebuild")]
+    pub status: bool,
+
+    /// Reprocess all eligible files, even if unchanged
+    #[arg(long)]
+    pub rebuild: bool,
+
+    /// Directory containing per-repository index directories
+    #[arg(long)]
+    pub index_dir: Option<PathBuf>,
+
+    /// Include hidden entries, subject to ignore rules
+    #[arg(long)]
+    pub include_hidden: bool,
+
+    /// Glob patterns to exclude (can be repeated)
+    #[arg(short, long)]
+    pub exclude: Vec<String>,
+
+    /// Maximum file size in bytes
+    #[arg(long, default_value_t = crate::search::scanner::ScanOptions::default().max_size)]
+    pub max_size: u64,
+
+    /// Suppress indexing progress on stderr
+    #[arg(short, long)]
+    pub quiet: bool,
+
+    /// Synchronize local embeddings after updating the lexical index
+    #[arg(long, conflicts_with = "status")]
+    pub embeddings: bool,
+
+    /// Synchronize embeddings and regenerate all vectors
+    #[arg(long, conflicts_with = "status")]
+    pub reembed: bool,
+
+    #[command(flatten)]
+    pub model: LocalModelArgs,
+}
+
+#[derive(Parser)]
+pub struct SearchCommand {
+    /// Natural-language question, keywords, or double-quoted phrases
+    pub query: String,
+
+    /// Repository directory whose index to search
+    #[arg(long, default_value = ".")]
+    pub root: PathBuf,
+
+    /// Maximum number of results (1–100)
+    #[arg(long, default_value_t = crate::search::index::DEFAULT_SEARCH_LIMIT)]
+    pub limit: usize,
+
+    /// Restrict results to a repository-relative file or directory
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+
+    /// Write versioned JSON results instead of terminal output
+    #[arg(long)]
+    pub json: bool,
+
+    /// Directory containing per-repository index directories
+    #[arg(long)]
+    pub index_dir: Option<PathBuf>,
+
+    /// Search using full-text BM25 only, without a model
+    #[arg(long, conflicts_with = "semantic_only")]
+    pub lexical_only: bool,
+
+    /// Search using local cosine similarity only
+    #[arg(long)]
+    pub semantic_only: bool,
+
+    /// Adjust RRF smoothing: smaller values emphasize top ranks; larger values flatten rank differences
+    #[arg(long, default_value_t = crate::search::index::DEFAULT_RRF_K, conflicts_with_all = ["lexical_only", "semantic_only"])]
+    pub rrf_k: std::num::NonZeroU32,
+
+    #[command(flatten)]
+    pub model: LocalModelArgs,
+}
+
+#[derive(clap::Args)]
+pub struct LocalModelArgs {
+    /// Directory holding the pinned local model files (defaults to the user cache)
+    #[arg(long)]
+    pub model_dir: Option<PathBuf>,
+
+    /// Path to the installed ONNX Runtime shared library for embeddings
+    #[arg(long)]
+    pub runtime: Option<PathBuf>,
+}
+
+#[derive(Parser)]
+pub struct ExplainCommand {
+    /// Question about indexed repository code
+    pub query: String,
+
+    /// Repository directory whose index to search
+    #[arg(long, default_value = ".")]
+    pub root: PathBuf,
+
+    /// Restrict evidence to a repository-relative file or directory
+    #[arg(long)]
+    pub path: Option<PathBuf>,
+
+    /// Directory containing per-repository index directories
+    #[arg(long)]
+    pub index_dir: Option<PathBuf>,
+
+    /// Permit this invocation to send the question and evidence to the remote endpoint
+    #[arg(long)]
+    pub allow_remote: bool,
+
+    #[command(flatten)]
+    pub model: LocalModelArgs,
+
+    #[command(flatten)]
+    pub llm: LlmOptions,
+}
+
+#[derive(clap::Args, Debug, Clone, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LlmOptions {
+    /// LLM provider; an explicit selection is required
+    #[arg(long, value_enum)]
+    pub provider: Option<crate::llm::ProviderKind>,
+
+    /// Model name as configured by the LLM provider
+    #[arg(long = "llm-model")]
+    pub model: Option<String>,
+
+    /// LLM base URL (include /v1 for OpenAI-compatible endpoints that use it)
+    #[arg(long)]
+    pub endpoint: Option<String>,
+
+    /// Name of the environment variable holding the remote API key
+    #[arg(long)]
+    pub api_key_env: Option<String>,
+
+    /// HTTP request timeout in seconds (default: 60)
+    #[arg(long)]
+    pub timeout_secs: Option<u64>,
+
+    /// Maximum number of retrieved chunks (default: 6, maximum: 20)
+    #[arg(long)]
+    pub limit: Option<usize>,
+
+    /// Estimated input token budget, including the question (default: 4096)
+    #[arg(long)]
+    pub context_tokens: Option<usize>,
+}
+
+#[derive(Parser)]
 pub struct GenerateCommand {
     /// Target directory to create into
     #[arg(default_value = ".")]
     pub root: PathBuf,
 
     /// Read structure from a .tree file
-    #[arg(short, long)]
+    #[arg(short, long, conflicts_with_all = ["template", "inline"])]
     pub input: Option<PathBuf>,
 
     /// Load a .tree file from the templates directory
-    #[arg(long)]
+    #[arg(long, conflicts_with = "inline")]
     pub template: Option<String>,
 
     /// Directory containing .tree templates
