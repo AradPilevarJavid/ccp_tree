@@ -300,6 +300,10 @@ pub struct LlmOptions {
     #[arg(long)]
     pub api_key_env: Option<String>,
 
+    /// User keyring credential identifier, managed by setup
+    #[arg(skip)]
+    pub keyring_id: Option<String>,
+
     /// HTTP request timeout in seconds (default: 60)
     #[arg(long)]
     pub timeout_secs: Option<u64>,

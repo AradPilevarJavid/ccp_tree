@@ -2,11 +2,15 @@ use anyhow::{bail, Result};
 use ccp_tree::{
     cli::{LlmOptions, SetupAction, SetupCommand},
     config::validate_api_key_env,
-    llm::{validate_endpoint, validate_model, Ollama, ProviderKind},
+    llm::{
+        discover_models, validate_endpoint, validate_model, verify_model, Ollama, OpenAiCompatible,
+        ProviderKind,
+    },
 };
-use inquire::{Confirm, InquireError, Select, Text};
+use inquire::{Confirm, InquireError, Password, PasswordDisplayMode, Select, Text};
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crate::{escape_controls, setup_preferences::UserPreferences};
 
@@ -15,6 +19,7 @@ struct Draft {
     provider: Option<ProviderKind>,
     endpoint: Option<String>,
     api_key_env: Option<String>,
+    keyring_id: Option<String>,
     model: Option<String>,
 }
 
@@ -35,6 +40,7 @@ impl From<&LlmOptions> for Draft {
                     .then(|| Ollama::DEFAULT_ENDPOINT.to_owned())
             }),
             api_key_env: llm.api_key_env.clone(),
+            keyring_id: llm.keyring_id.clone(),
             model: model.cloned(),
         }
     }
@@ -45,6 +51,7 @@ pub(super) struct Selection {
     pub(super) provider: ProviderKind,
     pub(super) endpoint: String,
     pub(super) api_key_env: Option<String>,
+    pub(super) keyring_id: Option<String>,
     pub(super) model: String,
 }
 
@@ -64,12 +71,85 @@ trait SetupUi {
     fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<bool>>;
     fn provider(&mut self, current: Option<ProviderKind>) -> Result<Prompt<Option<ProviderKind>>>;
     fn text(&mut self, label: &str, initial: &str) -> Result<Prompt<String>>;
+    fn credential(&mut self, draft: &Draft) -> Result<Prompt<(Option<String>, Option<String>)>> {
+        Ok(
+            match self.text(
+                "API key environment variable name",
+                draft.api_key_env.as_deref().unwrap_or("OPENAI_API_KEY"),
+            )? {
+                Prompt::Value(value) => Prompt::Value((Some(value), None)),
+                Prompt::Back => Prompt::Back,
+                Prompt::Cancel => Prompt::Cancel,
+            },
+        )
+    }
+    fn model(&mut self, draft: &Draft) -> Result<Prompt<String>> {
+        self.text("Model name", draft.model.as_deref().unwrap_or(""))
+    }
     fn confirm(&mut self, selection: &Selection) -> Result<Prompt<bool>>;
     fn invalid(&mut self, message: &str);
 }
 
 struct TerminalUi {
     path: PathBuf,
+    verification: &'static str,
+    listed: Option<(String, String)>,
+    staged_key: Option<(String, String, String)>,
+}
+
+impl TerminalUi {
+    fn key(&self, endpoint: &str, variable: Option<&str>, id: Option<&str>) -> Result<String> {
+        if let Some((staged_endpoint, staged_id, key)) = &self.staged_key {
+            if endpoint == staged_endpoint && id == Some(staged_id) {
+                return Ok(key.clone());
+            }
+        }
+        ccp_tree::llm::resolve_key(endpoint, variable, id)
+    }
+
+    fn remove_previous_key(&self, preferences: &UserPreferences, selection: &Selection) {
+        if let (Some(endpoint), Some(id)) =
+            (&preferences.llm().endpoint, &preferences.llm().keyring_id)
+        {
+            if selection.keyring_id.as_ref() != Some(id) {
+                if let Err(error) = ccp_tree::llm::delete_key(endpoint, id) {
+                    eprintln!("Previous credential: {error}");
+                }
+            }
+        }
+    }
+
+    fn save(&mut self, preferences: &UserPreferences, selection: &mut Selection) -> Result<bool> {
+        if let Some((endpoint, id, key)) = self.staged_key.take() {
+            if selection.keyring_id.as_deref() == Some(&id) {
+                if let Err(error) = ccp_tree::llm::store_key(&endpoint, &id, &key) {
+                    eprintln!("{error}");
+                    match self.text(
+                        "Use an environment variable instead (Esc cancels)",
+                        "OPENAI_API_KEY",
+                    )? {
+                        Prompt::Value(name) => {
+                            validate_api_key_env(&name)?;
+                            selection.api_key_env = Some(name);
+                            selection.keyring_id = None;
+                            self.verification = "not tested";
+                        }
+                        _ => return Ok(false),
+                    }
+                } else {
+                    if let Err(error) = preferences.save(selection) {
+                        ccp_tree::llm::delete_key(&endpoint, &id)?;
+                        return Err(error);
+                    }
+                    self.remove_previous_key(preferences, selection);
+                    return Ok(true);
+                }
+            }
+        }
+        preferences.save(selection)?;
+        self.remove_previous_key(preferences, selection);
+        Ok(true)
+    }
 }
 
 fn map_prompt<T>(result: inquire::error::InquireResult<T>) -> Result<Prompt<T>> {
@@ -119,7 +199,162 @@ impl SetupUi for TerminalUi {
         map_prompt(Text::new(label).with_initial_value(initial).prompt())
     }
 
+    fn credential(&mut self, draft: &Draft) -> Result<Prompt<(Option<String>, Option<String>)>> {
+        self.staged_key = None;
+        let mut choices = vec!["Environment variable", "Enter key for OS keyring"];
+        if draft.keyring_id.is_some() {
+            choices.insert(0, "Keep existing keyring credential");
+        }
+        match map_prompt(Select::new("Credential source", choices).prompt())? {
+            Prompt::Value("Keep existing keyring credential") => {
+                return Ok(Prompt::Value((None, draft.keyring_id.clone())))
+            }
+            Prompt::Value("Enter key for OS keyring") => {
+                match map_prompt(
+                    Password::new("API key")
+                        .with_display_mode(PasswordDisplayMode::Masked)
+                        .without_confirmation()
+                        .prompt(),
+                )? {
+                    Prompt::Value(key) => {
+                        let id = ccp_tree::llm::new_keyring_id()?;
+                        let endpoint = draft.endpoint.clone().expect("validated endpoint");
+                        // Storage is deferred until the user confirms the complete draft.
+                        self.staged_key = Some((endpoint, id.clone(), key));
+                        return Ok(Prompt::Value((None, Some(id))));
+                    }
+                    Prompt::Back => return Ok(Prompt::Back),
+                    Prompt::Cancel => return Ok(Prompt::Cancel),
+                }
+            }
+            Prompt::Back => return Ok(Prompt::Back),
+            Prompt::Cancel => return Ok(Prompt::Cancel),
+            Prompt::Value(_) => {}
+        }
+        Ok(
+            match self.text(
+                "API key environment variable name",
+                draft.api_key_env.as_deref().unwrap_or("OPENAI_API_KEY"),
+            )? {
+                Prompt::Value(value) => Prompt::Value((Some(value), None)),
+                Prompt::Back => Prompt::Back,
+                Prompt::Cancel => Prompt::Cancel,
+            },
+        )
+    }
+
+    fn model(&mut self, draft: &Draft) -> Result<Prompt<String>> {
+        self.listed = None;
+        let endpoint = draft.endpoint.as_deref().expect("validated endpoint");
+        let provider = draft.provider.expect("selected provider");
+        println!("Model discovery destination: {}", escape_controls(endpoint));
+        match map_prompt(
+            Confirm::new("Request model list from this provider?")
+                .with_default(false)
+                .prompt(),
+        )? {
+            Prompt::Value(true) => {
+                let key = self
+                    .key(
+                        endpoint,
+                        draft.api_key_env.as_deref(),
+                        draft.keyring_id.as_deref(),
+                    )
+                    .ok();
+                match discover_models(provider, endpoint, key.as_deref(), Duration::from_secs(15)) {
+                    Ok(mut models) if !models.is_empty() => {
+                        models.insert(0, "Enter a model manually".to_owned());
+                        match map_prompt(Select::new("Choose model", models).prompt())? {
+                            Prompt::Value(model) if model != "Enter a model manually" => {
+                                self.listed = Some((endpoint.to_owned(), model.clone()));
+                                return Ok(Prompt::Value(model));
+                            }
+                            Prompt::Cancel => return Ok(Prompt::Cancel),
+                            _ => {}
+                        }
+                    }
+                    Ok(_) => println!("No compatible models returned; enter a name manually."),
+                    Err(error) => self.invalid(&error.to_string()),
+                }
+            }
+            Prompt::Back => return Ok(Prompt::Back),
+            Prompt::Cancel => return Ok(Prompt::Cancel),
+            Prompt::Value(false) => {}
+        }
+        self.text("Model name", draft.model.as_deref().unwrap_or(""))
+    }
+
     fn confirm(&mut self, selection: &Selection) -> Result<Prompt<bool>> {
+        self.verification = if self.listed.as_ref().is_some_and(|(endpoint, model)| {
+            endpoint == &selection.endpoint && model == &selection.model
+        }) {
+            "listed"
+        } else {
+            "not tested"
+        };
+        println!(
+            "Verification destination: {}",
+            escape_controls(&selection.endpoint)
+        );
+        loop {
+            match map_prompt(
+                Confirm::new("Send a fixed model test prompt? This may incur charges.")
+                    .with_default(false)
+                    .prompt(),
+            )? {
+                Prompt::Value(true) => {
+                    let timeout = Duration::from_secs(30);
+                    let result = match selection.provider {
+                        ProviderKind::Ollama => {
+                            Ollama::new(&selection.endpoint, selection.model.clone(), timeout)
+                                .and_then(|provider| verify_model(&provider))
+                        }
+                        ProviderKind::OpenaiCompatible => {
+                            let key = self
+                                .key(
+                                    &selection.endpoint,
+                                    selection.api_key_env.as_deref(),
+                                    selection.keyring_id.as_deref(),
+                                )
+                                .unwrap_or_default();
+                            OpenAiCompatible::new(
+                                &selection.endpoint,
+                                selection.model.clone(),
+                                key,
+                                timeout,
+                                true,
+                            )
+                            .and_then(|provider| verify_model(&provider))
+                        }
+                    };
+                    match result {
+                        Ok(()) => {
+                            self.verification = "verified";
+                            break;
+                        }
+                        Err(error) => {
+                            self.invalid(&error.to_string());
+                            self.verification = "failed";
+                        }
+                    }
+                    match map_prompt(
+                        Select::new(
+                            "Verification failed",
+                            vec!["Retry", "Edit model", "Save unverified"],
+                        )
+                        .prompt(),
+                    )? {
+                        Prompt::Value("Retry") => continue,
+                        Prompt::Value("Save unverified") => break,
+                        Prompt::Cancel => return Ok(Prompt::Cancel),
+                        _ => return Ok(Prompt::Back),
+                    }
+                }
+                Prompt::Value(false) => break,
+                Prompt::Back => return Ok(Prompt::Back),
+                Prompt::Cancel => return Ok(Prompt::Cancel),
+            }
+        }
         println!("\nReview provider settings:");
         println!("  Provider: {}", provider_label(Some(selection.provider)));
         println!("  Endpoint: {}", escape_controls(&selection.endpoint));
@@ -130,10 +365,12 @@ impl SetupUi for TerminalUi {
                 "  Credentials: {name} ({})",
                 if available { "available" } else { "not set" }
             );
+        } else if selection.keyring_id.is_some() {
+            println!("  Credentials: OS keyring");
         } else {
             println!("  Credentials: none (local Ollama)");
         }
-        println!("  Verification: not tested (offline setup)");
+        println!("  Verification: {}", self.verification);
         println!(
             "  File: {}",
             escape_controls(&self.path.display().to_string())
@@ -180,10 +417,12 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                         draft.api_key_env = (provider == ProviderKind::OpenaiCompatible)
                             .then(|| "OPENAI_API_KEY".to_owned());
                         draft.model = None;
+                        draft.keyring_id = None;
                     }
                     if provider == ProviderKind::Ollama {
                         draft.api_key_env = None;
-                    } else if draft.api_key_env.is_none() {
+                        draft.keyring_id = None;
+                    } else if draft.api_key_env.is_none() && draft.keyring_id.is_none() {
                         draft.api_key_env = Some("OPENAI_API_KEY".to_owned());
                     }
                     Step::Endpoint
@@ -195,6 +434,9 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                 let provider = draft.provider.expect("provider step precedes endpoint");
                 match ui.text("Base endpoint URL", draft.endpoint.as_deref().unwrap_or(""))? {
                     Prompt::Value(value) => {
+                        if draft.endpoint.as_deref() != Some(&value) {
+                            draft.keyring_id = None;
+                        }
                         draft.endpoint = Some(value.clone());
                         match validate_endpoint(provider, &value) {
                             Ok(()) => {
@@ -214,26 +456,29 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                     Prompt::Cancel => return Ok(FlowExit::Done),
                 }
             }
-            Step::Credential => {
-                let initial = draft.api_key_env.as_deref().unwrap_or("OPENAI_API_KEY");
-                match ui.text("API key environment variable name", initial)? {
-                    Prompt::Value(value) => {
-                        draft.api_key_env = Some(value.clone());
-                        match validate_api_key_env(&value) {
-                            Ok(()) => Step::Model,
-                            Err(error) => {
-                                ui.invalid(&error.to_string());
-                                Step::Credential
-                            }
+            Step::Credential => match ui.credential(&draft)? {
+                Prompt::Value((variable, id)) => {
+                    draft.api_key_env = variable;
+                    draft.keyring_id = id;
+                    match draft
+                        .api_key_env
+                        .as_deref()
+                        .map(validate_api_key_env)
+                        .transpose()
+                    {
+                        Ok(_) => Step::Model,
+                        Err(error) => {
+                            ui.invalid(&error.to_string());
+                            Step::Credential
                         }
                     }
-                    Prompt::Back => Step::Endpoint,
-                    Prompt::Cancel => return Ok(FlowExit::Done),
                 }
-            }
+                Prompt::Back => Step::Endpoint,
+                Prompt::Cancel => return Ok(FlowExit::Done),
+            },
             Step::Model => {
                 let provider = draft.provider.expect("provider step precedes model");
-                match ui.text("Model name", draft.model.as_deref().unwrap_or(""))? {
+                match ui.model(&draft)? {
                     Prompt::Value(value) => {
                         draft.model = Some(value.clone());
                         match validate_model(provider, &value) {
@@ -262,6 +507,7 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                         .clone()
                         .expect("endpoint step precedes review"),
                     api_key_env: draft.api_key_env.clone(),
+                    keyring_id: draft.keyring_id.clone(),
                     model: draft.model.clone().expect("model step precedes review"),
                 };
                 match ui.confirm(&selection)? {
@@ -281,21 +527,28 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
     let preferences = UserPreferences::load_current()?;
     let mut ui = TerminalUi {
         path: preferences.path().to_owned(),
+        verification: "not tested",
+        listed: None,
+        staged_key: None,
     };
     let draft = Draft::from(preferences.llm());
     if matches!(command.action, Some(SetupAction::Llm)) {
-        if let FlowExit::Ready(selection) = run_flow(&mut ui, draft)? {
-            preferences.save(&selection)?;
-            print_saved(&preferences, &selection)?;
+        if let FlowExit::Ready(mut selection) = run_flow(&mut ui, draft)? {
+            if !ui.save(&preferences, &mut selection)? {
+                return Ok(());
+            }
+            print_saved(&preferences, &selection, ui.verification)?;
         }
         return Ok(());
     }
     loop {
         match ui.menu(draft.provider)? {
             Prompt::Value(true) => match run_flow(&mut ui, draft.clone())? {
-                FlowExit::Ready(selection) => {
-                    preferences.save(&selection)?;
-                    print_saved(&preferences, &selection)?;
+                FlowExit::Ready(mut selection) => {
+                    if !ui.save(&preferences, &mut selection)? {
+                        return Ok(());
+                    }
+                    print_saved(&preferences, &selection, ui.verification)?;
                     return Ok(());
                 }
                 FlowExit::Back => continue,
@@ -306,7 +559,11 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
     }
 }
 
-fn print_saved(preferences: &UserPreferences, selection: &Selection) -> Result<()> {
+fn print_saved(
+    preferences: &UserPreferences,
+    selection: &Selection,
+    verification: &str,
+) -> Result<()> {
     let reloaded = ccp_tree::config::load_config_files(Some(preferences.path()), None)?;
     anyhow::ensure!(
         reloaded.llm.provider == Some(selection.provider)
@@ -314,7 +571,7 @@ fn print_saved(preferences: &UserPreferences, selection: &Selection) -> Result<(
         "The saved provider settings could not be reloaded"
     );
     println!(
-        "Provider saved, unverified: {} · {}",
+        "Provider saved ({verification}): {} · {}",
         escape_controls(&selection.endpoint),
         escape_controls(&selection.model)
     );
@@ -436,6 +693,7 @@ mod tests {
             provider: Some(ProviderKind::OpenaiCompatible),
             endpoint: Some("https://old.example/v1".into()),
             api_key_env: Some("OLD_KEY".into()),
+            keyring_id: None,
             model: Some("remote-model".into()),
         };
         let FlowExit::Ready(selection) = run_flow(&mut ui, draft).unwrap() else {

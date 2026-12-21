@@ -688,19 +688,19 @@ fn hybrid_fuses_mocked_semantic_candidates_and_reports_stale_embeddings() {
         .synchronize_embeddings(&mut mock, EmbeddingUpdate::Incremental)
         .unwrap();
     assert_eq!(
-        index.search_lexical(query, &options).unwrap()[0].display_path,
-        "api/auth.rs"
+        Path::new(&index.search_lexical(query, &options).unwrap()[0].display_path),
+        Path::new("api/auth.rs")
     );
     assert_eq!(
-        index.search_semantic(&mut mock, query, &options).unwrap()[0].display_path,
-        "api/guard.rs"
+        Path::new(&index.search_semantic(&mut mock, query, &options).unwrap()[0].display_path),
+        Path::new("api/guard.rs")
     );
     let hits = index
         .search_hybrid(&mut mock, query, &options, DEFAULT_RRF_K)
         .unwrap();
     assert_eq!(hits.len(), 2);
     let top = &hits[0];
-    assert_eq!(top.display_path, "api/auth.rs");
+    assert_eq!(Path::new(&top.display_path), Path::new("api/auth.rs"));
     assert_eq!(top.qualified_name.as_deref(), Some("check_token"));
     assert_eq!(
         (top.rank, top.lexical_rank, top.semantic_rank),
@@ -712,11 +712,11 @@ fn hybrid_fuses_mocked_semantic_candidates_and_reports_stale_embeddings() {
     );
     assert_eq!(
         (
-            hits[1].display_path.as_str(),
+            Path::new(&hits[1].display_path),
             hits[1].lexical_rank,
             hits[1].semantic_rank
         ),
-        ("api/guard.rs", None, Some(1))
+        (Path::new("api/guard.rs"), None, Some(1))
     );
     let limited = SearchOptions {
         limit: 1,

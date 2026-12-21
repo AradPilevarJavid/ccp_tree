@@ -35,7 +35,10 @@ impl IndexLocation {
         let root = canonical_repository_root(root)?;
         let base = match index_dir {
             Some(path) => std::path::absolute(path)?,
-            None => dirs::cache_dir()
+            None => std::env::var_os("XDG_CACHE_HOME")
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .or_else(dirs::cache_dir)
                 .context("Cannot locate the user cache; specify --index-dir")?
                 .join("ccp")
                 .join("indexes"),

@@ -1,5 +1,7 @@
 //! Optional chat providers, separate from embedding generation.
 
+mod credentials;
+pub use credentials::{delete_key, new_keyring_id, resolve_key, store_key};
 mod ollama;
 mod openai;
 
@@ -136,7 +138,11 @@ impl Http {
         if let Some(mock) = &self.mock {
             return mock(request, body);
         }
-        request.send_string(body).map_err(Box::new)
+        if request.method() == "GET" {
+            request.call().map_err(Box::new)
+        } else {
+            request.send_string(body).map_err(Box::new)
+        }
     }
 }
 
@@ -153,7 +159,11 @@ fn post<T: DeserializeOwned>(http: &Http, url: &Url, body: &Value, key: Option<&
     if let Some(key) = key {
         request = request.set("Authorization", &format!("Bearer {key}"));
     }
-    let response = match http.send(request, &body) {
+    read_response(http.send(request, &body))
+}
+
+fn read_response<T: DeserializeOwned>(result: HttpResponse) -> Result<T> {
+    let response = match result {
         Ok(response) if (200..300).contains(&response.status()) => response,
         Ok(response) => return Err(status_error(response.status())),
         Err(error) => match *error {
@@ -198,6 +208,58 @@ fn post<T: DeserializeOwned>(http: &Http, url: &Url, body: &Value, key: Option<&
     );
     serde_json::from_slice(&bytes)
         .map_err(|_| anyhow!("Malformed LLM response; check API compatibility"))
+}
+
+/// Discover models using the same endpoint and transport rules as chat.
+pub fn discover_models(
+    kind: ProviderKind,
+    base: &str,
+    key: Option<&str>,
+    timeout: Duration,
+) -> Result<Vec<String>> {
+    discover_with(&Http::new(timeout), kind, base, key)
+}
+
+fn discover_with(
+    http: &Http,
+    kind: ProviderKind,
+    base: &str,
+    key: Option<&str>,
+) -> Result<Vec<String>> {
+    let local = kind == ProviderKind::Ollama;
+    let url = endpoint(base, if local { "api/tags" } else { "models" }, local)?;
+    let mut request = http.agent.request_url("GET", &url);
+    if !local {
+        let key = key
+            .filter(|key| !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_graphic()))
+            .ok_or_else(|| anyhow!("Set a valid API key before discovering models"))?;
+        request = request.set("Authorization", &format!("Bearer {key}"));
+    }
+    let response: Value = read_response(http.send(request, ""))?;
+    let models = response[if local { "models" } else { "data" }]
+        .as_array()
+        .ok_or_else(|| anyhow!("The provider did not return a model list"))?;
+    let mut names: Vec<String> = models
+        .iter()
+        .filter_map(|model| model[if local { "name" } else { "id" }].as_str())
+        .filter(|name| validate_model(kind, name).is_ok())
+        .map(str::to_owned)
+        .collect();
+    names.sort();
+    names.dedup();
+    Ok(names)
+}
+
+/// Verify chat compatibility with a fixed request containing no repository information.
+pub fn verify_model(provider: &dyn LlmProvider) -> Result<()> {
+    let response = provider.complete(
+        "Return a JSON object containing an ok field.",
+        "Return {\"ok\":true}.",
+    )?;
+    let parsed: Value = serde_json::from_str(&response)
+        .map_err(|_| anyhow!("The model did not return compatible JSON"))?;
+    ensure!(parsed.is_object(), "The model did not return a JSON object");
+    Ok(())
 }
 
 fn status_error(status: u16) -> anyhow::Error {

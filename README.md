@@ -74,7 +74,7 @@ model, and never send source code to a remote service.
 - **Versioned JSON search output** – `ccp search --json` for scripts and tools.
 - **Optional LLM explanations** – `ccp explain` with a local Ollama daemon or an
   explicitly authorized OpenAI-compatible HTTPS endpoint. `ccp setup llm` saves
-  provider preferences offline; it does not contact or verify the model.
+  provider preferences offline or optionally discovers and verifies a model with your permission.
 
 ---
 
@@ -320,11 +320,9 @@ an HTTPS base URL. Esc goes back one step; Ctrl-C cancels. Selecting **Skip**
 leaves the current settings intact. Redirected input or output is refused.
 
 The wizard edits only the reviewed provider, endpoint, model, and credential
-environment-variable name in `~/.ccprc`. It preserves comments and unrelated
+credential reference in `~/.ccprc`. It preserves comments and unrelated
 settings, checks for intervening edits, and saves through a private temporary
-file after confirmation. It does not make network requests, verify a model,
-download assets, or store an API key. Set the named variable in your environment
-for a remote provider; for local Ollama, start its daemon with
+file after confirmation. Model discovery and a fixed chat verification request are optional and require confirmation. Verification may incur provider charges. Choose an environment variable or a masked key stored in the OS keyring. Keys are never written to TOML. For an environment credential, set the named variable; for local Ollama, start its daemon with
 `OLLAMA_NO_CLOUD=1`. Reopen the wizard to change settings. A malformed or
 symlinked user config must be repaired manually before setup can save it.
 

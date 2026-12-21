@@ -39,4 +39,5 @@ license. The locked dependency tree uses permissive and copyleft-compatible
 licenses, including MIT, Apache-2.0, BSD, ISC, MPL-2.0, Unicode-3.0, Zlib,
 BSL-1.0, CDLA-Permissive-2.0, and Unlicense terms.
 The setup wizard adds `inquire` for terminal prompts, `toml_edit` for preserving
-configuration formatting, and `tempfile` for same-directory atomic saves.
+configuration formatting, `tempfile` for same-directory atomic saves, and
+`keyring` for platform credential storage.

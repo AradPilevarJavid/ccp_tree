@@ -47,13 +47,11 @@ pub(super) fn run(command: ExplainCommand) -> Result<()> {
                 .endpoint
                 .as_deref()
                 .context("Set an HTTPS base URL with --endpoint or llm.endpoint")?;
-            let variable = command
-                .llm
-                .api_key_env
-                .as_deref()
-                .unwrap_or("OPENAI_API_KEY");
-            let key = std::env::var(variable)
-                .map_err(|_| anyhow::anyhow!("Set the configured LLM API key environment variable before running ccp explain"))?;
+            let key = ccp_tree::llm::resolve_key(
+                endpoint,
+                command.llm.api_key_env.as_deref(),
+                command.llm.keyring_id.as_deref(),
+            )?;
             let remote = OpenAiCompatible::new(
                 endpoint,
                 model.to_owned(),

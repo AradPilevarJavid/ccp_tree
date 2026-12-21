@@ -76,8 +76,11 @@ impl UserPreferences {
         if let Some(name) = &selection.api_key_env {
             ccp_tree::config::validate_api_key_env(name)?;
         }
-        if selection.provider == ProviderKind::OpenaiCompatible && selection.api_key_env.is_none() {
-            bail!("Remote providers require an API key environment variable name");
+        if selection.provider == ProviderKind::OpenaiCompatible
+            && selection.api_key_env.is_none()
+            && selection.keyring_id.is_none()
+        {
+            bail!("Remote providers require an environment variable or keyring credential");
         }
 
         let mut document = self.document.clone();
@@ -96,6 +99,13 @@ impl UserPreferences {
             table.remove("api_key_env");
         } else if let Some(table) = document["llm"].as_inline_table_mut() {
             table.remove("api_key_env");
+        }
+        if let Some(id) = &selection.keyring_id {
+            document["llm"]["keyring_id"] = value(id);
+        } else if let Some(table) = document["llm"].as_table_mut() {
+            table.remove("keyring_id");
+        } else if let Some(table) = document["llm"].as_inline_table_mut() {
+            table.remove("keyring_id");
         }
         let edited = document.to_string();
         let parsed: Config = toml::from_str(&edited)
@@ -167,6 +177,7 @@ mod tests {
             provider: ProviderKind::OpenaiCompatible,
             endpoint: "https://example.com/v1".into(),
             api_key_env: Some("TEST_API_KEY".into()),
+            keyring_id: None,
             model: "example-model".into(),
         }
     }
@@ -232,6 +243,7 @@ mod tests {
                 provider: ProviderKind::Ollama,
                 endpoint: "http://127.0.0.1:11434".into(),
                 api_key_env: None,
+                keyring_id: None,
                 model: "local-model".into(),
             })
             .unwrap();

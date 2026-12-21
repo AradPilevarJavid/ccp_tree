@@ -184,3 +184,61 @@ fn provider_errors_are_actionable_without_echoing_bodies_or_transport_details() 
         assert!(!error.contains(SECRET));
     }
 }
+
+#[test]
+fn discovery_uses_provider_routes_and_filters_invalid_names() {
+    let mut http = Http::new(TIMEOUT);
+    http.mock = Some(Box::new(|request, body| {
+        assert_eq!(request.method(), "GET");
+        assert!(body.is_empty());
+        assert_eq!(request.url(), "https://example.test/v1/models");
+        assert_eq!(
+            request.header("Authorization"),
+            Some("Bearer fixture-token")
+        );
+        reply(
+            200,
+            "OK",
+            r#"{"data":[{"id":"b"},{"id":"a"},{"id":"b"},{"id":""}]}"#,
+        )
+    }));
+    assert_eq!(
+        discover_with(
+            &http,
+            ProviderKind::OpenaiCompatible,
+            "https://example.test/v1",
+            Some(SECRET)
+        )
+        .unwrap(),
+        vec!["a", "b"]
+    );
+    http.mock = Some(Box::new(|request, body| {
+        assert_eq!(request.url(), "http://127.0.0.1:11434/api/tags");
+        assert_eq!(request.header("Authorization"), None);
+        assert!(body.is_empty());
+        reply(
+            200,
+            "OK",
+            r#"{"models":[{"name":"local"},{"name":"remote-cloud"}]}"#,
+        )
+    }));
+    assert_eq!(
+        discover_with(&http, ProviderKind::Ollama, Ollama::DEFAULT_ENDPOINT, None).unwrap(),
+        vec!["local"]
+    );
+}
+
+#[test]
+fn verification_sends_only_fixed_prompt() {
+    let mut provider = remote();
+    provider.http.mock = Some(Box::new(|_, body| {
+        assert!(!body.contains(SOURCE));
+        assert!(body.contains("Return a JSON object"));
+        reply(
+            200,
+            "OK",
+            r#"{"choices":[{"message":{"content":"{\"ok\":true}"}}]}"#,
+        )
+    }));
+    verify_model(&provider).unwrap();
+}

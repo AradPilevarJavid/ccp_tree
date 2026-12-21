@@ -59,7 +59,9 @@ pub fn load_config_files(global: Option<&Path>, local: Option<&Path>) -> Result<
     if let Some(path) = local.filter(|path| path.is_file()) {
         let same_file = global.is_some_and(|global| paths_refer_to_same_file(global, path));
         if !same_file {
-            config.merge(read_config(path)?);
+            let mut project = read_config(path)?;
+            project.llm.keyring_id = None;
+            config.merge(project);
         }
     }
     if let Some(path) = global.filter(|path| path.is_file()) {
@@ -502,6 +504,11 @@ impl LlmOptions {
             provider: higher.provider.or(self.provider),
             model: higher.model.or(self.model),
             endpoint: higher.endpoint.or(self.endpoint),
+            keyring_id: if higher.api_key_env.is_some() {
+                None
+            } else {
+                higher.keyring_id.or(self.keyring_id)
+            },
             api_key_env: higher.api_key_env.or(self.api_key_env),
             timeout_secs: higher.timeout_secs.or(self.timeout_secs),
             limit: higher.limit.or(self.limit),

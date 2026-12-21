@@ -43,6 +43,15 @@ tree-sitter-typescript = "0.23.2"
 ureq = { version = "2.12", default-features = false, features = ["json", "tls"] }
 url = "2.5"
 
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6", features = ["linux-native"] }
+
 [[bin]]
 name = "ccp"
 path = "src/main.rs"

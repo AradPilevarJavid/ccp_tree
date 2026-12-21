@@ -96,23 +96,23 @@ each step and simulate a failed write. The original file must remain intact.
 **Outcome** · Users can verify a model before indexing a repository. A
 provider without a listing endpoint remains usable.
 
-- [ ] Share endpoint validation and request construction with
+- [x] Share endpoint validation and request construction with
       [src/explain_cli.rs](src/explain_cli.rs) and the LLM clients. Preserve
       HTTPS for remote providers, literal loopback for Ollama, disabled
       redirects and disabled environment proxies. Preserve base paths such
       as `/v1` when appending API routes.
-- [ ] Before sending credentials, display the destination and request
+- [x] Before sending credentials, display the destination and request
       purpose. Require explicit permission. Never take a setup destination
       from project configuration. Send no source, file paths or user queries.
-- [ ] Offer model discovery via `GET {base}/models` or Ollama's
+- [x] Offer model discovery via `GET {base}/models` or Ollama's
       `GET /api/tags`. Bound response size and time, escape control
       characters and allow manual entry on empty or unsupported listings.
-- [ ] Test the selected model through the same chat protocol used by
+- [x] Test the selected model through the same chat protocol used by
       explanations. Distinguish skipped, listed, verified and failed states.
       On failure offer retry, edit or explicit save as unverified. Give
       actionable messages for authentication, missing model, rate limits,
       timeout and incompatible responses. Keep raw error bodies out of logs.
-- [ ] Keep environment variables as the portable default. Offer masked
+- [x] Keep environment variables as the portable default. Offer masked
       entry backed by the OS keyring where available. Bind stored keys to
       the approved endpoint and resolve them consistently during explain.
       Never store a key in TOML, command arguments, history or diagnostics.
