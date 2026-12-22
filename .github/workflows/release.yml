@@ -31,7 +31,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
           persist-credentials: false
       - name: Check tag against Cargo version
         id: version
@@ -43,12 +42,15 @@ jobs:
           import re
           import subprocess
           import tomllib
-          with open("Cargo.toml", "rb") as cargo:
-              version = tomllib.load(cargo)["package"]["version"]
           tag = os.environ["RELEASE_TAG"]
-          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) or tag != "v" + version:
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+              raise SystemExit(f"Expected a release tag of the form vX.Y.Z; got {tag!r}")
+          subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/tags/{tag}"], check=True)
+          commit = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD^{commit}"], text=True).strip()
+          cargo = subprocess.check_output(["git", "show", f"{commit}:Cargo.toml"], text=True)
+          version = tomllib.loads(cargo)["package"]["version"]
+          if tag != "v" + version:
               raise SystemExit(f"Release tag {tag!r} does not match Cargo version {version!r}")
-          commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"tag={tag}\nversion={version}\ncommit={commit}", file=output)
           PY
@@ -87,12 +89,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check out exact release source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.commit }}
-          path: source
-          persist-credentials: false
+      - name: Extract exact release source
+        shell: bash
+        env:
+          RELEASE_COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          git fetch --no-tags origin "$RELEASE_COMMIT"
+          mkdir source
+          git archive "$RELEASE_COMMIT" | tar -xf - -C source
       - name: Supply packaging metadata for older tags
         shell: bash
         run: |

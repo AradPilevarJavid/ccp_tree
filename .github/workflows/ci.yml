@@ -48,12 +48,25 @@ jobs:
     name: Rust checks
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ${{ inputs.source_ref && 'source' || '.' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ inputs.source_ref || github.sha }}
+
+      - name: Extract tagged source
+        if: inputs.source_ref != ''
+        working-directory: .
+        shell: bash
+        env:
+          RELEASE_COMMIT: ${{ inputs.source_ref }}
+        run: |
+          git fetch --no-tags origin "$RELEASE_COMMIT"
+          mkdir source
+          git archive "$RELEASE_COMMIT" | tar -xf - -C source
 
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
@@ -68,6 +81,7 @@ jobs:
       - name: Cache Rust dependencies and build artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          workspaces: ${{ inputs.source_ref && 'source -> target' || '. -> target' }}
           key: linux-full-and-lexical
           save-if: ${{ !inputs.source_ref && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
 
@@ -83,7 +97,7 @@ jobs:
         run: cargo build --locked --no-default-features --bin ccp
 
       - name: Exercise interactive setup in a pseudo-terminal
-        if: ${{ hashFiles('scripts/test-setup-pty.py') != '' }}
+        if: ${{ !inputs.source_ref || hashFiles('source/scripts/test-setup-pty.py') != '' }}
         run: python3 scripts/test-setup-pty.py target/debug/ccp
 
       - name: Run Clippy
@@ -102,12 +116,25 @@ jobs:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.source_ref && 'source' || '.' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ inputs.source_ref || github.sha }}
+
+      - name: Extract tagged source
+        if: inputs.source_ref != ''
+        working-directory: .
+        shell: bash
+        env:
+          RELEASE_COMMIT: ${{ inputs.source_ref }}
+        run: |
+          git fetch --no-tags origin "$RELEASE_COMMIT"
+          mkdir source
+          git archive "$RELEASE_COMMIT" | tar -xf - -C source
 
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
@@ -115,6 +142,7 @@ jobs:
       - name: Cache Rust dependencies and build artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          workspaces: ${{ inputs.source_ref && 'source -> target' || '. -> target' }}
           key: ${{ matrix.os }}-lexical
           save-if: ${{ !inputs.source_ref && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
 

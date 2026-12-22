@@ -55,7 +55,7 @@ Ubuntu 22.04 and Debian 12 container tests for each Debian architecture before p
 
 For tags created before the packaging workflow existed, open **Actions →
 Release packages → Run workflow** on `master` and enter the existing tag.
-The workflow checks out the tag's exact commit and supplies packaging metadata
+The workflow extracts the source from the tag's exact commit and supplies packaging metadata
 when it is absent from that tag. It preserves the existing tag and release.
 For a GitHub-only release, clear the PyPI publishing checkbox.
 
