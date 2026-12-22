@@ -22,6 +22,9 @@ ccp search authentication --root "$work/sample" --lexical-only --json | grep -F 
 test -f /usr/share/man/man1/ccp.1.gz
 test ! -e "$XDG_CACHE_HOME/ccp/models"
 apt-get remove -y ccp-tree
+# Bash caches executable paths until its command hash is reset.
+hash -r
+test ! -e /usr/bin/ccp
 if command -v ccp; then
     echo "CCP executable remains after removal" >&2
     exit 1
