@@ -151,7 +151,7 @@ pub struct SetupCommand {
 
 #[derive(Subcommand)]
 pub enum SetupAction {
-    /// Configure an Ollama or OpenAI-compatible provider
+    /// Configure a local or hosted LLM provider
     Llm,
 }
 
@@ -292,11 +292,11 @@ pub struct LlmOptions {
     #[arg(long = "llm-model")]
     pub model: Option<String>,
 
-    /// LLM base URL (include /v1 for OpenAI-compatible endpoints that use it)
+    /// LLM base URL (defaults to the selected provider’s official endpoint, except custom)
     #[arg(long)]
     pub endpoint: Option<String>,
 
-    /// Name of the environment variable holding the remote API key
+    /// Name of the environment variable holding the remote API key (provider-specific default)
     #[arg(long)]
     pub api_key_env: Option<String>,
 

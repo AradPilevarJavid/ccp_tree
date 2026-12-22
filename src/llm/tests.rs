@@ -184,3 +184,129 @@ fn provider_errors_are_actionable_without_echoing_bodies_or_transport_details() 
         assert!(!error.contains(SECRET));
     }
 }
+
+#[test]
+fn native_providers_use_their_own_authentication_and_message_formats() {
+    for kind in [ProviderKind::Anthropic, ProviderKind::Gemini] {
+        let base = kind.default_endpoint().unwrap();
+        assert!(
+            NativeProvider::new(kind, base, "fixture".into(), SECRET.into(), TIMEOUT, false)
+                .is_err()
+        );
+        assert!(NativeProvider::new(
+            kind,
+            base,
+            "fixture".into(),
+            "bad\nkey".into(),
+            TIMEOUT,
+            true
+        )
+        .is_err());
+        let mut remote =
+            NativeProvider::new(kind, base, "fixture".into(), SECRET.into(), TIMEOUT, true)
+                .unwrap();
+        remote.http.mock = Some(Box::new(move |request, body| {
+            assert_eq!(request.header("Authorization"), None);
+            assert!(!request.url().contains(SECRET));
+            let body: Value = serde_json::from_str(body).unwrap();
+            match kind {
+                ProviderKind::Anthropic => {
+                    assert_eq!(request.url(), "https://api.anthropic.com/v1/messages");
+                    assert_eq!(request.header("x-api-key"), Some(SECRET));
+                    assert_eq!(request.header("anthropic-version"), Some("2023-06-01"));
+                    assert_eq!(body["model"], "fixture");
+                    assert_eq!(body["system"], "instructions");
+                    assert_eq!(body["messages"][0]["content"], SOURCE);
+                    assert_eq!(body["max_tokens"], MAX_OUTPUT_TOKENS);
+                    reply(
+                        200,
+                        "OK",
+                        r#"{"content":[{"type":"thinking","thinking":"ignore"},{"type":"text","text":"an"},{"type":"text","text":"swer"}]}"#,
+                    )
+                }
+                ProviderKind::Gemini => {
+                    assert_eq!(request.url(), "https://generativelanguage.googleapis.com/v1beta/models/fixture:generateContent");
+                    assert_eq!(request.header("x-goog-api-key"), Some(SECRET));
+                    assert_eq!(
+                        body["systemInstruction"]["parts"][0]["text"],
+                        "instructions"
+                    );
+                    assert_eq!(body["contents"][0]["parts"][0]["text"], SOURCE);
+                    assert_eq!(
+                        body["generationConfig"]["responseMimeType"],
+                        "application/json"
+                    );
+                    assert_eq!(
+                        body["generationConfig"]["maxOutputTokens"],
+                        MAX_OUTPUT_TOKENS
+                    );
+                    reply(
+                        200,
+                        "OK",
+                        r#"{"candidates":[{"content":{"parts":[{"thought":true,"text":"ignore"},{"text":"an"},{"text":"swer"}]}}]}"#,
+                    )
+                }
+                _ => unreachable!(),
+            }
+        }));
+        assert_eq!(remote.complete("instructions", SOURCE).unwrap(), "answer");
+        remote.http.mock = Some(Box::new(|_, _| reply(200, "OK", "{}")));
+        assert!(remote.complete("instructions", SOURCE).is_err());
+    }
+}
+
+#[test]
+fn hosted_chat_providers_use_their_documented_token_parameter() {
+    for (kind, url, field) in [
+        (
+            ProviderKind::Openai,
+            "https://api.openai.com/v1/chat/completions",
+            "max_completion_tokens",
+        ),
+        (
+            ProviderKind::Groq,
+            "https://api.groq.com/openai/v1/chat/completions",
+            "max_completion_tokens",
+        ),
+        (
+            ProviderKind::Deepseek,
+            "https://api.deepseek.com/chat/completions",
+            "max_tokens",
+        ),
+        (
+            ProviderKind::Openrouter,
+            "https://openrouter.ai/api/v1/chat/completions",
+            "max_tokens",
+        ),
+    ] {
+        let mut remote = OpenAiCompatible::for_provider(
+            kind,
+            kind.default_endpoint().unwrap(),
+            "fixture".into(),
+            SECRET.into(),
+            TIMEOUT,
+            true,
+        )
+        .unwrap();
+        remote.http.mock = Some(Box::new(move |request, body| {
+            assert_eq!(request.url(), url);
+            assert_eq!(
+                request.header("Authorization"),
+                Some("Bearer fixture-token")
+            );
+            let body: Value = serde_json::from_str(body).unwrap();
+            assert_eq!(body[field], MAX_OUTPUT_TOKENS);
+            assert_eq!(body["messages"][1]["content"], SOURCE);
+            assert_eq!(body["response_format"]["type"], "json_object");
+            if kind == ProviderKind::Deepseek {
+                assert_eq!(body["thinking"]["type"], "disabled");
+            }
+            reply(
+                200,
+                "OK",
+                r#"{"choices":[{"message":{"content":"answer"}}]}"#,
+            )
+        }));
+        assert_eq!(remote.complete("instructions", SOURCE).unwrap(), "answer");
+    }
+}

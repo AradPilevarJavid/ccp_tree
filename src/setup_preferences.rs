@@ -76,7 +76,7 @@ impl UserPreferences {
         if let Some(name) = &selection.api_key_env {
             ccp_tree::config::validate_api_key_env(name)?;
         }
-        if selection.provider == ProviderKind::OpenaiCompatible && selection.api_key_env.is_none() {
+        if selection.provider != ProviderKind::Ollama && selection.api_key_env.is_none() {
             bail!("Remote providers require an API key environment variable name");
         }
 
@@ -84,10 +84,7 @@ impl UserPreferences {
         if document.as_table().get("llm").is_none() {
             document["llm"] = Item::Table(Table::new());
         }
-        document["llm"]["provider"] = value(match selection.provider {
-            ProviderKind::Ollama => "ollama",
-            ProviderKind::OpenaiCompatible => "openai-compatible",
-        });
+        document["llm"]["provider"] = value(selection.provider.identifier());
         document["llm"]["endpoint"] = value(&selection.endpoint);
         document["llm"]["model"] = value(&selection.model);
         if let Some(name) = &selection.api_key_env {
@@ -189,6 +186,39 @@ mod tests {
         assert!(saved.contains("timeout_secs = 30"));
         let config = ccp_tree::config::load_config_files(Some(&path), None).unwrap();
         assert_eq!(config.llm.model.as_deref(), Some("example-model"));
+    }
+
+    #[test]
+    fn persists_each_hosted_provider_with_its_own_credentials() {
+        use clap::ValueEnum;
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(".ccprc");
+        for &provider in ProviderKind::value_variants() {
+            let Some(key) = provider.default_key_env() else {
+                continue;
+            };
+            let selection = Selection {
+                provider,
+                endpoint: provider
+                    .default_endpoint()
+                    .unwrap_or("https://custom.example/v1")
+                    .into(),
+                api_key_env: Some(key.into()),
+                model: "fixture".into(),
+            };
+            UserPreferences::load_at(&path)
+                .unwrap()
+                .save(&selection)
+                .unwrap();
+            let loaded = UserPreferences::load_at(&path).unwrap();
+            assert_eq!(loaded.llm().provider, Some(provider));
+            assert_eq!(
+                loaded.llm().endpoint.as_deref(),
+                Some(selection.endpoint.as_str())
+            );
+            assert_eq!(loaded.llm().api_key_env.as_deref(), Some(key));
+            assert_eq!(loaded.llm().model.as_deref(), Some("fixture"));
+        }
     }
 
     #[test]

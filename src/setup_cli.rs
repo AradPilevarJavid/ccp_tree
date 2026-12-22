@@ -2,8 +2,9 @@ use anyhow::{bail, Result};
 use ccp_tree::{
     cli::{LlmOptions, SetupAction, SetupCommand},
     config::validate_api_key_env,
-    llm::{validate_endpoint, validate_model, Ollama, ProviderKind},
+    llm::{validate_endpoint, validate_model, ProviderKind},
 };
+use clap::ValueEnum;
 use inquire::{Confirm, InquireError, Select, Text};
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
@@ -31,8 +32,9 @@ impl From<&LlmOptions> for Draft {
         Self {
             provider: llm.provider,
             endpoint: endpoint.cloned().or_else(|| {
-                (llm.provider == Some(ProviderKind::Ollama))
-                    .then(|| Ollama::DEFAULT_ENDPOINT.to_owned())
+                llm.provider
+                    .and_then(ProviderKind::default_endpoint)
+                    .map(str::to_owned)
             }),
             api_key_env: llm.api_key_env.clone(),
             model: model.cloned(),
@@ -94,22 +96,21 @@ impl SetupUi for TerminalUi {
 
     fn provider(&mut self, current: Option<ProviderKind>) -> Result<Prompt<Option<ProviderKind>>> {
         println!("Current provider: {}", provider_label(current));
-        let result = map_prompt(
-            Select::new(
-                "Choose a provider",
-                vec!["OpenAI-compatible HTTPS", "Local Ollama", "Skip"],
-            )
-            .prompt(),
-        )?;
+        let providers = ProviderKind::value_variants();
+        let mut choices: Vec<_> = providers.iter().map(|provider| provider.label()).collect();
+        choices.push("Skip");
+        let result = map_prompt(Select::new("Choose a provider", choices).prompt())?;
         Ok(match result {
-            Prompt::Value("OpenAI-compatible HTTPS") => {
-                Prompt::Value(Some(ProviderKind::OpenaiCompatible))
+            Prompt::Value(choice) => {
+                let provider = providers
+                    .iter()
+                    .copied()
+                    .find(|provider| provider.label() == choice);
+                if provider == Some(ProviderKind::Ollama) {
+                    println!("For local inference, start Ollama with OLLAMA_NO_CLOUD=1.");
+                }
+                Prompt::Value(provider)
             }
-            Prompt::Value("Local Ollama") => {
-                println!("For local inference, start Ollama with OLLAMA_NO_CLOUD=1.");
-                Prompt::Value(Some(ProviderKind::Ollama))
-            }
-            Prompt::Value(_) => Prompt::Value(None),
             Prompt::Back => Prompt::Back,
             Prompt::Cancel => Prompt::Cancel,
         })
@@ -151,11 +152,9 @@ impl SetupUi for TerminalUi {
 }
 
 fn provider_label(provider: Option<ProviderKind>) -> &'static str {
-    match provider {
-        Some(ProviderKind::OpenaiCompatible) => "OpenAI-compatible HTTPS",
-        Some(ProviderKind::Ollama) => "Local Ollama",
-        None => "not configured",
-    }
+    provider
+        .map(ProviderKind::label)
+        .unwrap_or("not configured")
 }
 
 #[derive(Clone, Copy)]
@@ -175,16 +174,14 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                 Prompt::Value(Some(provider)) => {
                     if draft.provider != Some(provider) {
                         draft.provider = Some(provider);
-                        draft.endpoint = (provider == ProviderKind::Ollama)
-                            .then(|| Ollama::DEFAULT_ENDPOINT.to_owned());
-                        draft.api_key_env = (provider == ProviderKind::OpenaiCompatible)
-                            .then(|| "OPENAI_API_KEY".to_owned());
+                        draft.endpoint = provider.default_endpoint().map(str::to_owned);
+                        draft.api_key_env = provider.default_key_env().map(str::to_owned);
                         draft.model = None;
                     }
                     if provider == ProviderKind::Ollama {
                         draft.api_key_env = None;
                     } else if draft.api_key_env.is_none() {
-                        draft.api_key_env = Some("OPENAI_API_KEY".to_owned());
+                        draft.api_key_env = provider.default_key_env().map(str::to_owned);
                     }
                     Step::Endpoint
                 }
@@ -215,7 +212,7 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                 }
             }
             Step::Credential => {
-                let initial = draft.api_key_env.as_deref().unwrap_or("OPENAI_API_KEY");
+                let initial = draft.api_key_env.as_deref().unwrap_or("");
                 match ui.text("API key environment variable name", initial)? {
                     Prompt::Value(value) => {
                         draft.api_key_env = Some(value.clone());
@@ -334,6 +331,7 @@ fn print_saved(preferences: &UserPreferences, selection: &Selection) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ccp_tree::llm::Ollama;
     use std::collections::VecDeque;
 
     enum Answer {
@@ -347,6 +345,7 @@ mod tests {
     struct FakeUi {
         answers: VecDeque<Answer>,
         errors: Vec<String>,
+        initial_values: Vec<String>,
     }
 
     impl FakeUi {
@@ -354,6 +353,7 @@ mod tests {
             Self {
                 answers: answers.into_iter().collect(),
                 errors: Vec::new(),
+                initial_values: Vec::new(),
             }
         }
 
@@ -381,7 +381,8 @@ mod tests {
             })
         }
 
-        fn text(&mut self, _label: &str, _initial: &str) -> Result<Prompt<String>> {
+        fn text(&mut self, _label: &str, initial: &str) -> Result<Prompt<String>> {
+            self.initial_values.push(initial.to_owned());
             Ok(match self.next() {
                 Answer::Text(value) => Prompt::Value(value.to_owned()),
                 Answer::Back => Prompt::Back,
@@ -445,6 +446,43 @@ mod tests {
         assert_eq!(selection.endpoint, Ollama::DEFAULT_ENDPOINT);
         assert_eq!(selection.api_key_env, None);
         assert_eq!(selection.model, "local-model");
+    }
+
+    #[test]
+    fn switching_hosted_providers_prefills_only_the_new_defaults() {
+        for &provider in ProviderKind::value_variants() {
+            if provider == ProviderKind::Ollama || provider == ProviderKind::Openai {
+                continue;
+            }
+            let mut ui = FakeUi::new([
+                Answer::Provider(Some(provider)),
+                Answer::Text("https://edited.example/v1"),
+                Answer::Text("EDITED_KEY"),
+                Answer::Text("new-model"),
+                Answer::Confirm(true),
+            ]);
+            let draft = Draft {
+                provider: Some(ProviderKind::Openai),
+                endpoint: Some("https://old.example/v1".into()),
+                api_key_env: Some("OLD_KEY".into()),
+                model: Some("old-model".into()),
+            };
+            let FlowExit::Ready(selection) = run_flow(&mut ui, draft).unwrap() else {
+                panic!("expected a completed selection");
+            };
+            assert_eq!(
+                ui.initial_values,
+                [
+                    provider.default_endpoint().unwrap_or(""),
+                    provider.default_key_env().unwrap(),
+                    "",
+                ]
+            );
+            assert_eq!(selection.provider, provider);
+            assert_eq!(selection.endpoint, "https://edited.example/v1");
+            assert_eq!(selection.api_key_env.as_deref(), Some("EDITED_KEY"));
+            assert_eq!(selection.model, "new-model");
+        }
     }
 
     #[test]

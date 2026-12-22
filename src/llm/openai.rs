@@ -1,4 +1,7 @@
-use super::{endpoint, model_name, post, Http, LlmProvider, Message, MAX_OUTPUT_TOKENS};
+use super::{
+    endpoint, model_name, post, validate_remote, Http, LlmProvider, Message, ProviderKind,
+    MAX_OUTPUT_TOKENS,
+};
 use anyhow::{ensure, Result};
 use serde::Deserialize;
 use serde_json::json;
@@ -10,6 +13,7 @@ pub struct OpenAiCompatible {
     chat: Url,
     model: String,
     key: String,
+    kind: ProviderKind,
 }
 
 impl OpenAiCompatible {
@@ -20,16 +24,42 @@ impl OpenAiCompatible {
         timeout: Duration,
         allow_remote: bool,
     ) -> Result<Self> {
-        ensure!(allow_remote, "Remote explanation requires --allow-remote");
+        Self::for_provider(
+            ProviderKind::OpenaiCompatible,
+            base,
+            model,
+            key,
+            timeout,
+            allow_remote,
+        )
+    }
+
+    pub fn for_provider(
+        kind: ProviderKind,
+        base: &str,
+        model: String,
+        key: String,
+        timeout: Duration,
+        allow_remote: bool,
+    ) -> Result<Self> {
         ensure!(
-            !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_graphic()),
-            "The configured LLM API key is empty or invalid; check the credential environment variable"
+            matches!(
+                kind,
+                ProviderKind::Openai
+                    | ProviderKind::OpenaiCompatible
+                    | ProviderKind::Groq
+                    | ProviderKind::Deepseek
+                    | ProviderKind::Openrouter
+            ),
+            "Provider does not use chat completions"
         );
+        validate_remote(&key, allow_remote)?;
         Ok(Self {
             http: Http::new(timeout),
             chat: endpoint(base, "chat/completions", false)?,
             model: model_name(model)?,
             key,
+            kind,
         })
     }
 
@@ -50,20 +80,28 @@ struct Choice {
 
 impl LlmProvider for OpenAiCompatible {
     fn complete(&self, system: &str, user: &str) -> Result<String> {
+        let mut body = json!({
+            "model": self.model,
+            "stream": false,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user}
+            ]
+        });
+        let token_field = match self.kind {
+            ProviderKind::Deepseek | ProviderKind::Openrouter => "max_tokens",
+            _ => "max_completion_tokens",
+        };
+        body[token_field] = json!(MAX_OUTPUT_TOKENS);
+        if self.kind == ProviderKind::Deepseek {
+            body["thinking"] = json!({"type": "disabled"});
+        }
         let response: Completion = post(
             &self.http,
             &self.chat,
-            &json!({
-                "model": self.model,
-                "stream": false,
-                "max_completion_tokens": MAX_OUTPUT_TOKENS,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user}
-                ]
-            }),
-            Some(&self.key),
+            &body,
+            &[("Authorization", &format!("Bearer {}", self.key))],
         )?;
         response
             .choices
