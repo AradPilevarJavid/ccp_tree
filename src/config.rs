@@ -520,7 +520,14 @@ impl Config {
 }
 
 impl LlmOptions {
-    fn with_overrides(self, higher: Self) -> Self {
+    fn with_overrides(mut self, higher: Self) -> Self {
+        if higher.provider.is_some() && higher.provider != self.provider && self.provider.is_some()
+        {
+            self.model = None;
+            self.endpoint = None;
+            self.api_key_env = None;
+            self.keyring_id = None;
+        }
         Self {
             provider: higher.provider.or(self.provider),
             model: higher.model.or(self.model),
@@ -889,6 +896,31 @@ mod tests {
         assert_eq!(command.llm.context_tokens, Some(1000));
         assert!(!command.allow_remote);
         assert!(toml::from_str::<Config>("[llm]\nallow_remote = true\n").is_err());
+    }
+
+    #[test]
+    fn provider_switches_clear_connection_fields_at_each_precedence_layer() {
+        use crate::llm::ProviderKind;
+        let mut local: Config = toml::from_str(
+            "[llm]\nprovider = 'openai'\nmodel = 'old'\nendpoint = 'https://old.example/v1'\napi_key_env = 'OLD_KEY'\ntimeout_secs = 40",
+        ).unwrap();
+        let global: Config =
+            toml::from_str("[llm]\nprovider = 'gemini'\nmodel = 'gemini-model'\nkeyring_id = '0123456789abcdef0123456789abcdef'").unwrap();
+        local.merge(global);
+        assert_eq!(local.llm.endpoint, None);
+        assert_eq!(local.llm.api_key_env, None);
+        assert_eq!(local.llm.model.as_deref(), Some("gemini-model"));
+        let (mut cli, matches) = parse(&["ccp", "explain", "question", "--provider", "anthropic"]);
+        apply_config(&mut cli, &matches, &local).unwrap();
+        let Some(Command::Explain(command)) = cli.command else {
+            panic!("expected explain");
+        };
+        assert_eq!(command.llm.provider, Some(ProviderKind::Anthropic));
+        assert_eq!(command.llm.model, None);
+        assert_eq!(command.llm.keyring_id, None);
+        assert_eq!(command.llm.endpoint, None);
+        assert_eq!(command.llm.api_key_env, None);
+        assert_eq!(command.llm.timeout_secs, Some(40));
     }
 
     #[test]

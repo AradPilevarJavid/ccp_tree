@@ -30,10 +30,10 @@
 
 # Optional ccp explain settings. Remote requests also require --allow-remote.
 # [llm]
-# provider = "ollama"  # or "openai-compatible"
+# provider = "ollama"  # or openai, anthropic, gemini, groq, deepseek, openrouter, openai-compatible
 # model = "your-installed-model"
 # endpoint = "http://127.0.0.1:11434"  # use an HTTPS base URL for a remote provider
-# api_key_env = "OPENAI_API_KEY"  # name only; set the value in your environment
+# api_key_env = "OPENAI_API_KEY"  # optional provider-specific override; name only
 # timeout_secs = 60
 # limit = 6
 # context_tokens = 4096

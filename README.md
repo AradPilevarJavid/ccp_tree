@@ -73,7 +73,7 @@ model, and never send source code to a remote service.
   results, enabled by default.
 - **Versioned JSON search output** – `ccp search --json` for scripts and tools.
 - **Optional LLM explanations** – `ccp explain` with a local Ollama daemon or an
-  explicitly authorized OpenAI-compatible HTTPS endpoint. `ccp setup llm` saves
+  explicitly authorized hosted LLM provider. `ccp setup llm` saves
   provider preferences offline or optionally discovers and verifies a model with your permission.
 
 ---
@@ -315,11 +315,10 @@ copied to your home directory and customized.
 
 Run `ccp setup` in an interactive terminal and choose **Connect a model**, or
 run `ccp setup llm` to open the provider wizard directly. It accepts a manually
-entered Ollama model on a literal loopback URL or an OpenAI-compatible model on
-an HTTPS base URL. Esc goes back one step; Ctrl-C cancels. Selecting **Skip**
+entered model for any of the providers below. Hosted providers have editable HTTPS endpoint and credential variable defaults. Ollama requires a literal loopback URL. Esc goes back one step; Ctrl-C cancels. Selecting **Skip**
 leaves the current settings intact. Redirected input or output is refused.
 
-The wizard edits only the reviewed provider, endpoint, model, and credential
+The wizard edits only the reviewed provider, endpoint, model, and
 credential reference in `~/.ccprc`. It preserves comments and unrelated
 settings, checks for intervening edits, and saves through a private temporary
 file after confirmation. Model discovery and a fixed chat verification request are optional and require confirmation. Verification may incur provider charges. Choose an environment variable or a masked key stored in the OS keyring. Keys are never written to TOML. For an environment credential, set the named variable; for local Ollama, start its daemon with
@@ -1055,10 +1054,33 @@ ccp explain "How is authentication enforced?" --runtime "$runtime" \
 Set `provider`, `model`, `endpoint`, `api_key_env`, `timeout_secs`, `limit`, and
 `context_tokens` in the optional `[llm]` section of `.ccprc`. CLI options
 override the global file, which overrides the repository file. Keep remote
-settings in a trusted configuration and put only the **name** of a credential
-environment variable in the config (`OPENAI_API_KEY` by default). The Ollama
+settings in a trusted configuration. Save the **name** of a credential
+environment variable or an OS keyring reference in the config (see provider defaults below). The Ollama
 endpoint defaults to `http://127.0.0.1:11434` and must be a literal loopback
 address. Use a trusted daemon with its cloud features disabled.
+
+| Provider | CLI identifier | Default base URL | Default key variable |
+| --- | --- | --- | --- |
+| Ollama | `ollama` | `http://127.0.0.1:11434` | None |
+| OpenAI | `openai` | `https://api.openai.com/v1` | `OPENAI_API_KEY` |
+| Claude | `anthropic` | `https://api.anthropic.com/v1` | `ANTHROPIC_API_KEY` |
+| Gemini | `gemini` | `https://generativelanguage.googleapis.com/v1beta` | `GEMINI_API_KEY` |
+| Groq | `groq` | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` |
+| DeepSeek | `deepseek` | `https://api.deepseek.com` | `DEEPSEEK_API_KEY` |
+| OpenRouter | `openrouter` | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
+| Custom | `openai-compatible` | Required | `OPENAI_API_KEY` |
+
+Choose a model that supports text output and JSON explanations. Models can be entered manually or discovered with your permission. Changing providers in a higher-priority configuration or
+CLI invocation resets inherited endpoint, model and credential
+settings. Supply a model for the new provider.
+
+For example, with `GEMINI_API_KEY` set:
+
+```bash
+ccp explain "How does authentication work?" \
+  --provider gemini --llm-model "$gemini_model" --allow-remote
+```
+
 
 Remote explanations require an explicitly configured remote provider, an HTTPS
 endpoint, and `--allow-remote` on each invocation. Before sending the question
@@ -1081,9 +1103,9 @@ cited code before relying on an explanation.
 | `--root DIR`, `--index-dir DIR` | Repository root (defaults to current directory) and index parent. |
 | `--path PATH` | Restrict retrieved evidence to a repository-relative file or directory. |
 | `--model-dir DIR`, `--runtime FILE` | Local embedding model directory and ONNX Runtime library; separate from the LLM. |
-| `--provider PROVIDER` | Select `ollama` or `openai-compatible`; no default provider. |
+| `--provider PROVIDER` | Select any identifier in the provider table; no default provider. |
 | `--llm-model MODEL`, `--endpoint URL` | Provider model and base URL; include a path like `/v1` if required by the remote API. |
-| `--api-key-env NAME` | Remote credential environment variable name, default `OPENAI_API_KEY`. |
+| `--api-key-env NAME` | Remote credential environment variable name (provider-specific default). |
 | `--timeout-secs N`, `--limit N`, `--context-tokens N` | Request timeout (1–600 seconds), chunk limit (1–20), and estimated input budget (1–16,384 tokens). |
 | `--allow-remote` | Permit this command to share the question and selected chunks; CLI only. |
 
@@ -1097,7 +1119,7 @@ cited code before relying on an explanation.
 | Changed source or stale vectors | Rerun `ccp index`; include `--embeddings` to resynchronize changed chunks. Use `--rebuild` after changing scan settings, and `--reembed` to regenerate all vectors. |
 | Database busy or locked | Let the other indexing process finish and retry. SQLite serializes writers; a writer may wait up to two seconds for a lock. Search reads committed data and can also return a lock error during a conflicting write. If a process is interrupted, let SQLite recover on the next index run; do not delete its rollback journal. |
 | Runtime or embedding model missing or incompatible | Use `--lexical-only` until the pinned files and the CPU library for your OS and architecture are installed. Supply `--model-dir` and `--runtime`; check the model revision and use `--reembed` for mismatched stored vectors. Without `semantic-fastembed`, rebuild with the default features or enable it explicitly. |
-| Explanation provider missing or unavailable | Check `--provider`, model, endpoint, and credential variable name. For Ollama, verify the local daemon and installed model. For remote providers, check HTTPS, per-call consent, and chat-completions JSON support. Retry a rate limit later; increase `--timeout-secs` if appropriate. Use ordinary search while the provider is unavailable. |
+| Explanation provider missing or unavailable | Check `--provider`, model, endpoint, and credential variable name. For Ollama, verify the local daemon and installed model. For remote providers, check HTTPS, per-call consent, and model JSON output support. Retry a rate limit later; increase `--timeout-secs` if appropriate. Use ordinary search while the provider is unavailable. |
 
 No model download occurs during indexing, searching, or explaining. With the
 files available, lexical and hybrid searches run offline.

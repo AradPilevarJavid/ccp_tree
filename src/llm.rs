@@ -2,9 +2,11 @@
 
 mod credentials;
 pub use credentials::{delete_key, new_keyring_id, resolve_key, store_key};
+mod native;
 mod ollama;
 mod openai;
 
+pub use native::NativeProvider;
 pub use ollama::Ollama;
 pub use openai::OpenAiCompatible;
 
@@ -24,7 +26,75 @@ const MAX_OUTPUT_TOKENS: u32 = 1024;
 #[serde(rename_all = "kebab-case")]
 pub enum ProviderKind {
     Ollama,
+    Openai,
+    Anthropic,
+    Gemini,
+    Groq,
+    Deepseek,
+    Openrouter,
     OpenaiCompatible,
+}
+
+impl ProviderKind {
+    pub fn identifier(self) -> &'static str {
+        match self {
+            Self::Ollama => "ollama",
+            Self::Openai => "openai",
+            Self::Anthropic => "anthropic",
+            Self::Gemini => "gemini",
+            Self::Groq => "groq",
+            Self::Deepseek => "deepseek",
+            Self::Openrouter => "openrouter",
+            Self::OpenaiCompatible => "openai-compatible",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Ollama => "Local Ollama",
+            Self::Openai => "OpenAI",
+            Self::Anthropic => "Claude",
+            Self::Gemini => "Gemini",
+            Self::Groq => "Groq",
+            Self::Deepseek => "DeepSeek",
+            Self::Openrouter => "OpenRouter",
+            Self::OpenaiCompatible => "Custom OpenAI-compatible HTTPS",
+        }
+    }
+
+    pub fn default_endpoint(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Ollama => Ollama::DEFAULT_ENDPOINT,
+            Self::Openai => "https://api.openai.com/v1",
+            Self::Anthropic => "https://api.anthropic.com/v1",
+            Self::Gemini => "https://generativelanguage.googleapis.com/v1beta",
+            Self::Groq => "https://api.groq.com/openai/v1",
+            Self::Deepseek => "https://api.deepseek.com",
+            Self::Openrouter => "https://openrouter.ai/api/v1",
+            Self::OpenaiCompatible => return None,
+        })
+    }
+
+    pub fn default_key_env(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Ollama => return None,
+            Self::Openai | Self::OpenaiCompatible => "OPENAI_API_KEY",
+            Self::Anthropic => "ANTHROPIC_API_KEY",
+            Self::Gemini => "GEMINI_API_KEY",
+            Self::Groq => "GROQ_API_KEY",
+            Self::Deepseek => "DEEPSEEK_API_KEY",
+            Self::Openrouter => "OPENROUTER_API_KEY",
+        })
+    }
+}
+
+fn validate_remote(key: &str, allow_remote: bool) -> Result<()> {
+    ensure!(allow_remote, "Remote explanation requires --allow-remote");
+    ensure!(
+        !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_graphic()),
+        "The configured LLM API key is empty or invalid; check the credential environment variable"
+    );
+    Ok(())
 }
 
 pub trait LlmProvider {
@@ -92,7 +162,9 @@ pub fn validate_endpoint(kind: ProviderKind, base: &str) -> Result<()> {
         base,
         match kind {
             ProviderKind::Ollama => "api/chat",
-            ProviderKind::OpenaiCompatible => "chat/completions",
+            ProviderKind::Anthropic => "messages",
+            ProviderKind::Gemini => "models",
+            _ => "chat/completions",
         },
         kind == ProviderKind::Ollama,
     )?;
@@ -104,6 +176,17 @@ pub fn validate_model(kind: ProviderKind, model: &str) -> Result<()> {
     model_name(model.to_owned())?;
     if kind == ProviderKind::Ollama {
         validate_ollama_model(model)?;
+    }
+    if kind == ProviderKind::Gemini {
+        let id = model.strip_prefix("models/").unwrap_or(model);
+        ensure!(
+            !id.is_empty()
+                && id.bytes().all(|byte| byte.is_ascii_alphanumeric()
+                    || byte == b'-'
+                    || byte == b'_'
+                    || byte == b'.'),
+            "Set a valid Gemini model identifier"
+        );
     }
     Ok(())
 }
@@ -146,7 +229,12 @@ impl Http {
     }
 }
 
-fn post<T: DeserializeOwned>(http: &Http, url: &Url, body: &Value, key: Option<&str>) -> Result<T> {
+fn post<T: DeserializeOwned>(
+    http: &Http,
+    url: &Url,
+    body: &Value,
+    headers: &[(&str, &str)],
+) -> Result<T> {
     let body = body.to_string();
     ensure!(
         body.len() <= MAX_REQUEST_BYTES,
@@ -156,8 +244,8 @@ fn post<T: DeserializeOwned>(http: &Http, url: &Url, body: &Value, key: Option<&
         .agent
         .request_url("POST", url)
         .set("Content-Type", "application/json");
-    if let Some(key) = key {
-        request = request.set("Authorization", &format!("Bearer {key}"));
+    for (name, value) in headers {
+        request = request.set(name, value);
     }
     read_response(http.send(request, &body))
 }
@@ -233,15 +321,28 @@ fn discover_with(
         let key = key
             .filter(|key| !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_graphic()))
             .ok_or_else(|| anyhow!("Set a valid API key before discovering models"))?;
-        request = request.set("Authorization", &format!("Bearer {key}"));
+        request = match kind {
+            ProviderKind::Anthropic => request
+                .set("x-api-key", key)
+                .set("anthropic-version", "2023-06-01"),
+            ProviderKind::Gemini => request.set("x-goog-api-key", key),
+            _ => request.set("Authorization", &format!("Bearer {key}")),
+        };
     }
     let response: Value = read_response(http.send(request, ""))?;
-    let models = response[if local { "models" } else { "data" }]
+    let named_models = local || kind == ProviderKind::Gemini;
+    let models = response[if named_models { "models" } else { "data" }]
         .as_array()
         .ok_or_else(|| anyhow!("The provider did not return a model list"))?;
     let mut names: Vec<String> = models
         .iter()
-        .filter_map(|model| model[if local { "name" } else { "id" }].as_str())
+        .filter(|model| {
+            kind != ProviderKind::Gemini
+                || model["supportedGenerationMethods"]
+                    .as_array()
+                    .is_some_and(|methods| methods.iter().any(|method| method == "generateContent"))
+        })
+        .filter_map(|model| model[if named_models { "name" } else { "id" }].as_str())
         .filter(|name| validate_model(kind, name).is_ok())
         .map(str::to_owned)
         .collect();

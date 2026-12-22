@@ -44,7 +44,7 @@ struct Chat {
 
 impl LlmProvider for Ollama {
     fn complete(&self, system: &str, user: &str) -> Result<String> {
-        let info: ModelInfo = post(&self.http, &self.show, &json!({"model": self.model}), None)?;
+        let info: ModelInfo = post(&self.http, &self.show, &json!({"model": self.model}), &[])?;
         ensure!(
             info.remote_host.as_deref().is_none_or(str::is_empty)
                 && info.remote_model.as_deref().is_none_or(str::is_empty)
@@ -65,7 +65,7 @@ impl LlmProvider for Ollama {
                     {"role": "user", "content": user}
                 ]
             }),
-            None,
+            &[],
         )?;
         response.message.into_text()
     }

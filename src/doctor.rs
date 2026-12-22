@@ -1,7 +1,7 @@
 use anyhow::{ensure, Context, Result};
 use ccp_tree::{
     config::{load_config_for_directory, Config},
-    llm::{resolve_key, validate_endpoint, validate_model, Ollama, ProviderKind},
+    llm::{resolve_key, validate_endpoint, validate_model, ProviderKind},
     search::index::IndexLocation,
 };
 use std::path::Path;
@@ -26,18 +26,20 @@ fn provider_status(config: &Config) -> Result<()> {
         .model
         .as_deref()
         .context("Set a model with ccp setup llm")?;
-    let endpoint = match kind {
-        ProviderKind::Ollama => llm.endpoint.as_deref().unwrap_or(Ollama::DEFAULT_ENDPOINT),
-        ProviderKind::OpenaiCompatible => llm
-            .endpoint
-            .as_deref()
-            .context("Set an HTTPS endpoint with ccp setup llm")?,
-    };
+    let endpoint = llm
+        .endpoint
+        .as_deref()
+        .or(kind.default_endpoint())
+        .context("Set an endpoint with ccp setup llm")?;
     validate_endpoint(kind, endpoint)?;
     validate_model(kind, model)?;
-    if kind == ProviderKind::OpenaiCompatible {
+    if kind != ProviderKind::Ollama {
         if llm.keyring_id.is_none() {
-            let variable = llm.api_key_env.as_deref().unwrap_or("OPENAI_API_KEY");
+            let variable = llm
+                .api_key_env
+                .as_deref()
+                .or(kind.default_key_env())
+                .expect("hosted provider key default");
             ensure!(
                 std::env::var_os(variable).is_some_and(|key| !key.is_empty()),
                 "Set {variable} or run ccp setup llm"
@@ -45,7 +47,7 @@ fn provider_status(config: &Config) -> Result<()> {
         }
         let key = resolve_key(
             endpoint,
-            llm.api_key_env.as_deref(),
+            llm.api_key_env.as_deref().or(kind.default_key_env()),
             llm.keyring_id.as_deref(),
         )?;
         ensure!(
@@ -163,12 +165,12 @@ pub(super) fn report(root: &Path, config: &Config) -> bool {
                 println!("Next: ccp index --embeddings");
             } else if provider_ready.is_ok() {
                 match config.llm.provider {
-                    Some(ProviderKind::OpenaiCompatible) => println!(
-                        "Example: ccp explain \"Where is configuration loaded?\" --allow-remote"
-                    ),
                     Some(ProviderKind::Ollama) => {
                         println!("Example: ccp explain \"Where is configuration loaded?\"")
                     }
+                    Some(_) => println!(
+                        "Example: ccp explain \"Where is configuration loaded?\" --allow-remote"
+                    ),
                     None => println!("Example: ccp search \"configuration\""),
                 }
             }
