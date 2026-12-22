@@ -132,6 +132,67 @@ and test checks; hybrid checks were not run on macOS or Windows. Model and
 runtime assets are provisioned separately as described in
 [Local semantic retrieval](#local-semantic-retrieval).
 
+### Install from PyPI
+
+Install the precompiled Rust CLI in an isolated Python tool environment. The
+distribution is named `ccp-tree` and installs the `ccp` and `ccp-mangen`
+executables. Choose either [pipx](https://pipx.pypa.io/) or
+[uv](https://docs.astral.sh/uv/).
+
+```bash
+pipx install ccp-tree
+# or:
+uv tool install ccp-tree
+
+ccp --version
+```
+
+Wheels target Linux x86-64 and ARM64 (glibc 2.28 or newer), macOS Intel and
+Apple Silicon, and Windows x86-64, with Python 3.9 or newer. They include the
+default Rust features. Rust and a C compiler are unnecessary on those
+platforms. Semantic search still requires separately provisioned embedding
+and ONNX Runtime assets.
+
+Upgrade or uninstall with the tool manager you selected.
+
+```bash
+pipx upgrade ccp-tree
+pipx uninstall ccp-tree
+
+uv tool upgrade ccp-tree
+uv tool uninstall ccp-tree
+```
+
+If a previously tagged release has no wheel on PyPI, use a supported
+distribution method below until its packages are published.
+
+### Install on Debian or Ubuntu
+
+Download the `ccp-tree_<version>_amd64.deb` or
+`ccp-tree_<version>_arm64.deb` file matching your system from
+[GitHub Releases](https://github.com/AradPilevarJavid/ccp_tree/releases).
+Use `dpkg --print-architecture` to determine the architecture and compare
+the download with the release's `SHA256SUMS` file.
+
+Install the downloaded package from its directory (keep only the selected
+package for the command's wildcard).
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+sudo apt install ./ccp-tree_*.deb
+ccp --version
+man ccp
+```
+
+The package includes the CLI, man pages and licensing information. It targets
+Ubuntu 22.04 and newer and Debian 12 and newer on amd64 and arm64. To update,
+download the newer release package and install it with APT again. A PPA or
+signed APT repository for automatic updates is not yet configured.
+
+```bash
+sudo apt remove ccp-tree
+```
+
 ### Install from the Arch User Repository
 
 ```bash
@@ -190,7 +251,7 @@ compatible ONNX Runtime shared library separately.
 `ccp-index`, `ccp-search`, `ccp-explain`, `ccp-generate`, `ccp-create`,
 `ccp-reverse`, `ccp-templates`, `ccp-launcher`, `ccp-setup`, `ccp-doctor`, and `ccp-update`.
 
-### Installed via AUR (Arch Linux)
+### Installed via AUR (Arch Linux) or Debian package
 
 Man pages are installed automatically:
 

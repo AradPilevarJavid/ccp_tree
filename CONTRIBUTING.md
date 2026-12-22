@@ -43,6 +43,51 @@ If branch protection later requires CI status checks for merging, replace
 workflow-level filters with an always-reporting gate and conditional test
 jobs; otherwise skipped workflows can block documentation-only pull requests.
 
+## Package releases
+
+`Cargo.toml` is the version source for the Rust crate, Maturin wheels and
+Debian packages. Commit the version and matching lockfile, then push a
+`vX.Y.Z` tag. [release.yml](.github/workflows/release.yml) validates the tag,
+reuses the CI checks, and builds the five native wheels with Cargo defaults.
+Both Linux Debian packages reuse the tested manylinux wheel binaries. The
+release jobs run isolated pipx and uv tool installation/removal tests and
+Ubuntu 22.04 and Debian 12 container tests for each Debian architecture before publishing.
+
+For tags created before the packaging workflow existed, open **Actions →
+Release packages → Run workflow** on `master` and enter the existing tag.
+The workflow checks out the tag's exact commit and supplies packaging metadata
+when it is absent from that tag. It preserves the existing tag and release.
+For a GitHub-only release, clear the PyPI publishing checkbox.
+
+The PyPI project `ccp-tree` uses [GitHub Actions Trusted Publishing](https://docs.pypi.org/trusted-publishers/). For the
+first release, register a pending publisher in the PyPI account with owner
+`AradPilevarJavid`, repository `ccp_tree`, workflow `release.yml`, and
+environment `pypi` (project name `ccp-tree`). Subsequent uploads use OIDC
+short-lived credentials. The GitHub Release job uses the scoped workflow token.
+Neither package build requires publication credentials.
+
+Existing crates.io, AUR and Nix packaging continue to use their current
+release procedures.
+
+### APT repository evaluation
+
+GitHub Release assets can be installed with APT directly. For automatic
+updates, a signed Debian repository is the preferred extension. It can host
+the same amd64 and arm64 packages and publish `Packages` indexes and signed
+`InRelease` metadata over HTTPS (for example, on GitHub Pages). Clients should
+use a repository-specific public key with APT's `Signed-By` setting.
+Maintainers need to provision and rotate a dedicated offline-backed signing
+key, authorize its CI use, configure hosting, and verify upgrades on supported
+Debian and Ubuntu releases.
+
+An [Ubuntu PPA](https://documentation.ubuntu.com/launchpad/user/reference/packaging/ppas/) provides managed signed metadata but Launchpad builds from
+uploaded source packages. CCP's Cargo dependencies would need vendoring and
+an offline Debian source build for each supported Ubuntu series. This is
+additional packaging work and a PPA would primarily serve Ubuntu users.
+A signed APT repository can reuse the release artifacts for both Debian and
+Ubuntu. Until its signing and hosting configuration is established, direct
+GitHub Release installation is the supported APT distribution method.
+
 ## Submitting changes
 
 1. Create a focused branch from `master`.

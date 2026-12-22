@@ -1,0 +1,195 @@
+name: Release packages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to package (vX.Y.Z)
+        required: true
+        type: string
+      publish_pypi:
+        description: Publish the tested wheels to PyPI
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+      - name: Check tag against Cargo version
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import tomllib
+          with open("Cargo.toml", "rb") as cargo:
+              version = tomllib.load(cargo)["package"]["version"]
+          tag = os.environ["RELEASE_TAG"]
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) or tag != "v" + version:
+              raise SystemExit(f"Release tag {tag!r} does not match Cargo version {version!r}")
+          commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"tag={tag}\nversion={version}\ncommit={commit}", file=output)
+          PY
+
+  checks:
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    with:
+      source_ref: ${{ needs.prepare.outputs.commit }}
+
+  packages:
+    needs: prepare
+    name: Packages (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            manylinux: '2_28'
+            container: quay.io/pypa/manylinux_2_28_x86_64:latest
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            manylinux: '2_28'
+            container: quay.io/pypa/manylinux_2_28_aarch64:latest
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out release automation
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out exact release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: source
+          persist-credentials: false
+      - name: Supply packaging metadata for older tags
+        shell: bash
+        run: |
+          if [ ! -f source/pyproject.toml ]; then
+            cp pyproject.toml source/pyproject.toml
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build portable wheel
+        uses: PyO3/maturin-action@86b9d133d34bc1b40018696f782949dac11bd380 # v1.49.4
+        with:
+          maturin-version: v1.11.5
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          container: ${{ matrix.container }}
+          working-directory: source
+          args: --release --locked --strip --auditwheel check --compatibility pypi --out dist
+      - name: Install package test tools
+        run: python -m pip install pipx==1.8.0 uv==0.9.18
+      - name: Install, run and uninstall the wheel
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          wheels=(source/dist/*.whl)
+          test "${#wheels[@]}" -eq 1
+          python scripts/smoke-wheel.py "${wheels[0]}" "$VERSION"
+      - name: Build Debian package from the tested wheel
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          wheels=(source/dist/*.whl)
+          python scripts/build-deb.py --source source --wheel "${wheels[0]}" --out deb
+      - name: Install, run and uninstall the Debian package
+        if: runner.os == 'Linux'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          for image in ubuntu:22.04 debian:12-slim; do
+            docker run --rm -v "$PWD/deb:/packages:ro" -v "$PWD/scripts/smoke-deb.sh:/smoke.sh:ro" \
+              "$image" bash -c 'bash /smoke.sh /packages/*.deb "$1"' -- "$VERSION"
+          done
+      - name: Upload wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.target }}
+          path: source/dist/*.whl
+          if-no-files-found: error
+      - name: Upload Debian package
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.target }}
+          path: deb/*.deb
+          if-no-files-found: error
+
+  github-release:
+    needs: [prepare, checks, packages]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: deb-*
+          path: packages
+          merge-multiple: true
+      - name: Attach Debian packages to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          test "$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)" = "$RELEASE_COMMIT"
+          cd packages
+          sha256sum "ccp-tree_${VERSION}_amd64.deb" "ccp-tree_${VERSION}_arm64.deb" > SHA256SUMS
+          if ! gh release view "$RELEASE_TAG" >/dev/null; then
+            gh release create "$RELEASE_TAG" --verify-tag --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" ./*.deb SHA256SUMS
+
+  pypi:
+    if: github.event_name == 'push' || inputs.publish_pypi
+    needs: [github-release, packages]
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
+        with:
+          packages-dir: dist/

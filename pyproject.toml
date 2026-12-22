@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.11.5,<2"]
+build-backend = "maturin"
+
+[project]
+name = "ccp-tree"
+dynamic = ["version", "description", "readme", "urls", "authors", "license", "keywords"]
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
+requires-python = ">=3.9"
+
+[tool.maturin]
+bindings = "bin"
+locked = true
