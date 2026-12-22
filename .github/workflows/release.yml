@@ -13,6 +13,10 @@ on:
         description: Publish the tested wheels to PyPI
         type: boolean
         default: true
+      include_windows:
+        description: Include Windows (disable only for older releases without Windows support)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -28,6 +32,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       commit: ${{ steps.version.outputs.commit }}
+      matrix: ${{ steps.version.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,8 +41,10 @@ jobs:
         id: version
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          INCLUDE_WINDOWS: ${{ github.event_name == 'push' || inputs.include_windows }}
         run: |
           python3 - <<'PY'
+          import json
           import os
           import re
           import subprocess
@@ -51,8 +58,19 @@ jobs:
           version = tomllib.loads(cargo)["package"]["version"]
           if tag != "v" + version:
               raise SystemExit(f"Release tag {tag!r} does not match Cargo version {version!r}")
+          platforms = [
+              {"os": "ubuntu-24.04", "target": "x86_64-unknown-linux-gnu", "manylinux": "2_28",
+               "container": "quay.io/pypa/manylinux_2_28_x86_64:latest"},
+              {"os": "ubuntu-24.04-arm", "target": "aarch64-unknown-linux-gnu", "manylinux": "2_28",
+               "container": "quay.io/pypa/manylinux_2_28_aarch64:latest"},
+              {"os": "macos-15-intel", "target": "x86_64-apple-darwin"},
+              {"os": "macos-15", "target": "aarch64-apple-darwin"},
+          ]
+          if os.environ["INCLUDE_WINDOWS"] == "true":
+              platforms.append({"os": "windows-latest", "target": "x86_64-pc-windows-msvc"})
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"tag={tag}\nversion={version}\ncommit={commit}", file=output)
+              print("matrix=" + json.dumps({"include": platforms}), file=output)
           PY
 
   checks:
@@ -60,28 +78,14 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       source_ref: ${{ needs.prepare.outputs.commit }}
+      include_windows: ${{ github.event_name == 'push' || inputs.include_windows }}
 
   packages:
     needs: prepare
     name: Packages (${{ matrix.target }})
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            manylinux: '2_28'
-            container: quay.io/pypa/manylinux_2_28_x86_64:latest
-          - os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
-            manylinux: '2_28'
-            container: quay.io/pypa/manylinux_2_28_aarch64:latest
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-          - os: macos-15
-            target: aarch64-apple-darwin
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:

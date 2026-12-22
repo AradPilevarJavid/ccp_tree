@@ -148,7 +148,9 @@ ccp --version
 ```
 
 Wheels target Linux x86-64 and ARM64 (glibc 2.28 or newer), macOS Intel and
-Apple Silicon, and Windows x86-64, with Python 3.9 or newer. They include the
+Apple Silicon, and Windows x86-64, with Python 3.9 or newer. The historical
+2.0.0 release targets Linux and macOS only; Windows wheels are built for
+subsequent tagged releases. They include the
 default Rust features. Rust and a C compiler are unnecessary on those
 platforms. Semantic search still requires separately provisioned embedding
 and ONNX Runtime assets.

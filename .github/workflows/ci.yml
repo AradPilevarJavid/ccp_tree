@@ -28,6 +28,10 @@ on:
         description: Exact release commit to validate
         required: true
         type: string
+      include_windows:
+        description: Include Windows checks for the selected release
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -113,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: ${{ inputs.source_ref && !inputs.include_windows && fromJSON('[ "macos-latest" ]') || fromJSON('[ "macos-latest", "windows-latest" ]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:

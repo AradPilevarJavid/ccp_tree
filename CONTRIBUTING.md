@@ -57,7 +57,10 @@ For tags created before the packaging workflow existed, open **Actions →
 Release packages → Run workflow** on `master` and enter the existing tag.
 The workflow extracts the source from the tag's exact commit and supplies packaging metadata
 when it is absent from that tag. It preserves the existing tag and release.
-For a GitHub-only release, clear the PyPI publishing checkbox.
+For a GitHub-only release, clear the PyPI publishing checkbox. The historical
+`v2.0.0` tag predates Windows support and fails Windows-specific cache-location
+tests. Clear **Include Windows** when backfilling that tag. Standard tag
+pushes always build and validate all five platforms.
 
 The PyPI project `ccp-tree` uses [GitHub Actions Trusted Publishing](https://docs.pypi.org/trusted-publishers/). For the
 first release, register a pending publisher in the PyPI account with owner

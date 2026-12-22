@@ -47,6 +47,7 @@ def build_deb(source, wheel, output):
         for name in ("README.md", "THIRD-PARTY-NOTICES.md"):
             if (source / name).is_file():
                 shutil.copyfile(source / name, doc_dir / name)
+        installed_size = sum((path.stat().st_size + 1023) // 1024 for path in root.rglob("*") if path.is_file())
         (control_dir / "control").write_text(
             f"Package: ccp-tree\n"
             f"Version: {version}\n"
@@ -54,6 +55,7 @@ def build_deb(source, wheel, output):
             "Maintainer: Arad Pilevar Javid <AradPilevarJavid@users.noreply.github.com>\n"
             "Section: utils\n"
             "Priority: optional\n"
+            f"Installed-Size: {installed_size}\n"
             "Depends: libc6 (>= 2.28), libgcc-s1\n"
             f"Homepage: {package['repository']}\n"
             "Description: Local-first project context and hybrid code search CLI\n"

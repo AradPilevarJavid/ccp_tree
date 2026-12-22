@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Run in a disposable Debian/Ubuntu container as root.
-set -euo pipefail
+set -euxo pipefail
 
 package="$1"
 version="$2"
 apt-get update
-apt-get install -y --no-install-recommends "$package"
+# Minimal container images often exclude manual pages in dpkg configuration.
+# Enable their extraction so the test covers the complete package.
+apt-get -o 'Dpkg::Options::=--path-include=/usr/share/man/man1/*' \
+    install -y --no-install-recommends "$package"
 work="$(mktemp -d)"
 export HOME="$work/home" XDG_CACHE_HOME="$work/cache"
 mkdir -p "$HOME" "$XDG_CACHE_HOME" "$work/sample"
