@@ -1,3 +1,4 @@
+use crate::clean::CleanConfig;
 use crate::cli::{Cli, Command, LlmOptions, LocalModelArgs};
 use crate::tree::normalize_file_type;
 use anyhow::{Context, Result};
@@ -14,6 +15,8 @@ pub const CONFIG_FILE_NAME: &str = ".ccprc";
 pub struct Config {
     pub templates_dir: Option<PathBuf>,
     pub index_dir: Option<PathBuf>,
+    #[serde(default)]
+    pub clean: CleanConfig,
     #[serde(default)]
     pub llm: LlmOptions,
     #[serde(default)]
@@ -259,6 +262,13 @@ pub fn apply_config(cli: &mut Cli, matches: &ArgMatches, config: &Config) -> Res
             );
             Ok(())
         }
+        Some(Command::Clean(command)) => {
+            let matches = matches
+                .subcommand_matches("clean")
+                .expect("clean matches should exist");
+            set_if_not_cli(matches, "dry_run", &mut command.dry_run, config.dry_run);
+            Ok(())
+        }
         Some(Command::Launcher(_)) => Ok(()),
         Some(Command::Setup(_) | Command::Doctor(_)) => Ok(()),
         Some(Command::Update) => Ok(()),
@@ -436,6 +446,10 @@ fn read_config(path: &Path) -> Result<Config> {
             );
         }
     }
+    config
+        .clean
+        .normalize_and_validate()
+        .with_context(|| format!("Invalid cleanup configuration in {}", path.display()))?;
     Ok(config)
 }
 
@@ -457,6 +471,7 @@ impl Config {
     fn merge(&mut self, higher_priority: Config) {
         self.llm = std::mem::take(&mut self.llm).with_overrides(higher_priority.llm);
         apply_model_config(&mut self.search, &higher_priority.search);
+        self.clean.merge(higher_priority.clean);
         if higher_priority.head.is_some() || higher_priority.tail.is_some() {
             self.head = None;
             self.tail = None;
@@ -510,6 +525,7 @@ impl Config {
     }
 
     pub fn validate(&self) -> Result<()> {
+        self.clean.validate()?;
         validate_content_options(
             self.head,
             self.tail,

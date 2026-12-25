@@ -143,6 +143,8 @@ pub enum Command {
     Reverse(ReverseCommand),
     /// List built-in and custom .tree templates
     Templates(TemplatesCommand),
+    /// Remove generated build artifacts with ecosystem-aware safety checks
+    Clean(CleanCommand),
 }
 
 #[derive(Parser)]
@@ -373,6 +375,37 @@ pub struct TemplatesCommand {
     /// Directory containing custom .tree templates
     #[arg(long, default_value = "templates")]
     pub templates_dir: PathBuf,
+}
+
+#[derive(Parser)]
+pub struct CleanCommand {
+    /// Project directory to clean
+    #[arg(default_value = ".")]
+    pub root: PathBuf,
+
+    /// Built-in or custom ecosystem to clean (repeatable; e.g. js, rust, python)
+    #[arg(long = "lang", value_name = "ECOSYSTEM", conflicts_with = "auto")]
+    pub languages: Vec<String>,
+
+    /// Detect ecosystems automatically (the default when --lang is omitted)
+    #[arg(long)]
+    pub auto: bool,
+
+    /// Preview cleanup without deleting files or asking for confirmation
+    #[arg(long)]
+    pub dry_run: bool,
+
+    /// Also remove ecosystem dependency directories
+    #[arg(long)]
+    pub deps: bool,
+
+    /// Discover and plan nested projects under the root
+    #[arg(long)]
+    pub recursive: bool,
+
+    /// Delete without asking for confirmation
+    #[arg(long, short = 'y')]
+    pub yes: bool,
 }
 
 #[derive(Parser)]

@@ -35,6 +35,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command as ProcessCommand;
 
+mod clean_cli;
 mod doctor;
 #[cfg(feature = "semantic-fastembed")]
 mod explain_cli;
@@ -72,12 +73,21 @@ fn main() -> Result<()> {
         Some(Command::Explain(command)) => {
             ccp_tree::config::load_config_for_directory(&command.root)?
         }
+        Some(Command::Clean(command)) => {
+            ccp_tree::config::load_config_for_directory(&command.root)?
+        }
         _ => ccp_tree::load_default_config()?,
     };
     apply_config(&mut cli, &matches, &config)?;
     if !matches!(
         cli.command,
-        Some(Command::Update | Command::Index(_) | Command::Search(_) | Command::Explain(_))
+        Some(
+            Command::Update
+                | Command::Index(_)
+                | Command::Search(_)
+                | Command::Explain(_)
+                | Command::Clean(_),
+        )
     ) {
         update::notify_if_available();
     }
@@ -98,6 +108,7 @@ fn main() -> Result<()> {
         Some(Command::Generate(command)) | Some(Command::Create(command)) => run_generate(command),
         Some(Command::Reverse(command)) => run_reverse(command),
         Some(Command::Templates(command)) => run_templates(command),
+        Some(Command::Clean(command)) => clean_cli::run(command, &config.clean),
         None => run_copy(cli),
     }
 }

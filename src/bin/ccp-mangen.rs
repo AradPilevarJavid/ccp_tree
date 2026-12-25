@@ -40,6 +40,12 @@ EXAMPLES:
   ccp doctor
       Diagnose provider and search readiness offline.
 
+  ccp clean ./my-project --dry-run
+      Preview auto-detected generated-artifact cleanup without changing files.
+
+  ccp clean ./my-project --lang js --yes
+      Remove JavaScript/TypeScript build outputs without a prompt.
+
 TREE FORMAT:
   Directories end with '/'. File content follows ':'; multiline content uses ':|'
   and is indented by two additional spaces.
@@ -55,8 +61,9 @@ CONFIGURATION:
   local settings, and explicit command-line arguments take priority over both.
 
 SEE ALSO:
-  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-doctor(1), ccp-generate(1),
-  ccp-create(1), ccp-reverse(1), ccp-templates(1), ccp-launcher(1), ccp-update(1)"#;
+  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-doctor(1), ccp-clean(1),
+  ccp-generate(1), ccp-create(1), ccp-reverse(1), ccp-templates(1), ccp-launcher(1),
+  ccp-update(1)"#;
 
 fn command_notes(name: &str) -> Option<&'static str> {
     match name {
@@ -74,6 +81,9 @@ fn command_notes(name: &str) -> Option<&'static str> {
         ),
         "explain" => Some(
             "This command requires a provisioned local embedding model and an index built with index --embeddings. It retrieves bounded evidence through hybrid search. Ollama uses a trusted loopback daemon with an installed model and cloud features disabled. Hosted providers (openai, anthropic, gemini, groq, deepseek, openrouter, openai-compatible) require HTTPS, an API key from the selected environment variable or OS keyring, and --allow-remote on each invocation. Named providers use their official base URLs and provider-specific key variables by default. The custom openai-compatible provider requires an explicit base URL. It lists the destination, ranges, and estimated size before sending the question and selected code. Never put a key in .ccprc.\n\nLocal .ccprc is read from --root. Set reusable provider options under [llm]; explicit command options override global configuration, which overrides local configuration. Changing providers clears inherited model, endpoint and credential settings. Citations refer to indexed ranges. Check the cited code before relying on model prose.",
+        ),
+        "clean" => Some(
+            "Scans ROOT and removes generated artifacts for selected ecosystems. Without --lang, ecosystems are detected from marker files; --auto states this behavior explicitly and conflicts with --lang. Repeat --lang for multiple built-in aliases or custom ecosystems. --recursive discovers nested projects under ROOT. Dependency directories such as node_modules and virtual environments are removed only with --deps.\n\nDestructive cleanup requires interactive confirmation. Redirected or piped input is refused unless --yes (-y) is explicit. --dry-run never changes files; dry_run = true in .ccprc also enables preview mode. Paths must remain inside the project root: absolute paths, parent traversal, and overly broad patterns are rejected, and symlinks are never followed. Source files/directories targeted directly, lockfiles, VCS metadata, essential project configuration, ecosystem detection markers, and configured exclusions are kept. Remaining excluded or protected entries produce partial results. Scan and deletion errors are reported and cause a nonzero exit status.\n\nConfigure [clean.languages.NAME] with enabled, additional_targets, and exclude, and [clean.custom.NAME] with enabled, detect, targets, and exclude. Local .ccprc is read from ROOT; global configuration overrides it per field, and higher-priority arrays replace lower-priority arrays. Decision flags such as --yes and --deps are command-line only.",
         ),
         _ => None,
     }
@@ -195,7 +205,9 @@ mod tests {
         assert!(output.contains(".SH EXTRA"));
         assert!(output.contains("EXAMPLES:"));
         assert!(output.contains(".SH SUBCOMMAND MANUAL: ccp-generate"));
-        for name in ["index", "search", "explain", "setup", "doctor", "update"] {
+        for name in [
+            "index", "search", "explain", "setup", "doctor", "update", "clean",
+        ] {
             assert!(output.contains(&format!(".SH SUBCOMMAND MANUAL: ccp-{name}")));
         }
         assert!(output.contains("Create files and directories from an indented .tree definition"));
@@ -237,6 +249,7 @@ mod tests {
             "ccp-reverse",
             "ccp-templates",
             "ccp-launcher",
+            "ccp-clean",
         ] {
             let path = output_dir.join(format!("{name}.1"));
             assert!(path.is_file(), "missing {}", path.display());
@@ -261,9 +274,15 @@ mod tests {
         assert!(explain
             .contains("Explain code using hybrid retrieval and an explicitly configured LLM"));
         assert!(explain.contains("\\-\\-allow\\-remote"));
+        let clean = read("ccp-clean");
+        assert!(clean.contains(".TH ccp-clean 1"));
+        assert!(clean.contains("Remove generated build artifacts"));
+        assert!(clean.contains("\\-\\-lang"));
+        assert!(clean.contains("\\-\\-dry\\-run"));
         let combined = read("ccp");
         assert!(combined.contains(".TH ccp 1"));
         assert!(combined.contains(".SH SUBCOMMAND MANUAL: ccp-search"));
+        assert!(combined.contains(".SH SUBCOMMAND MANUAL: ccp-clean"));
         assert!(combined.contains("Search the local code index (hybrid by default)"));
 
         fs::remove_dir_all(&output_dir).expect("temporary output should be removed");

@@ -1,9 +1,30 @@
 # Changelog
 
-## [Unreleased]
+## [2.1.0] - 2026-12-25
 
 ### Added
 
+- **Language-aware `ccp clean` command** for removing generated artifacts from
+  JavaScript/TypeScript, Rust, Python, Java, C/C++, and .NET projects with
+  automatic marker detection or explicit `--lang` selection, aliases, and
+  repeatable selection.
+- **Extensible typed `[clean]` configuration** in `.ccprc` for additional
+  targets, exclusions, enabling/disabling built-in ecosystems, custom
+  detection markers, and custom ecosystems, with alias normalization, validation
+  with file-path context, and per-field local/global merge precedence.
+- **Cleanup controls and safety** including dry-run previews, dependency
+  removal only with `--deps`, recursive nested-project discovery, explicit
+  interactive confirmation or `--yes` authorization, non-interactive refusal,
+  symlink and traversal prevention, boundary revalidation before deletion,
+  protection for source files/directories, lockfiles, VCS metadata, essential
+  configuration, and ecosystem detection markers, and partial/error reporting
+  with nonzero exit on failures.
+- **Cleanup documentation and manual page** with built-in ecosystem behavior,
+  configuration schema, safety guarantees, examples, updated README, `.ccprc`
+  sample, and CI-packaged `ccp-clean(1)` manual page.
+- Coverage of cleanup patterns, rule resolution, config merging, planning,
+  deletion safety, CLI prompts, dry-run behavior, recursion, dependencies,
+  custom ecosystems, symlinks, and protected paths.
 - Offline `ccp setup` and `ccp setup llm` wizard for manually saving Ollama or
   OpenAI-compatible provider settings to the user config while preserving
   comments and unrelated preferences.

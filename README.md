@@ -59,6 +59,18 @@ model, and never send source code to a remote service.
   Node.js, React, TypeScript, and Web.
 - **Custom templates** – override or add templates in a local directory.
 
+### Safe artifact cleanup
+
+- **Language-aware cleanup** – `ccp clean` detects JavaScript/TypeScript, Rust,
+  Python, Java, C/C++, and .NET projects, or accepts explicit ecosystem names.
+- **Extensible `.ccprc` rules** – add targets, exclusions, disable built-ins, or
+  define custom ecosystems with typed TOML configuration.
+- **Safety-first deletion** – dry-run previews, explicit confirmation, symlink
+  and traversal protection, source/lockfile/config preservation, and optional
+  recursion across nested projects.
+- **Optional dependencies** – dependency directories such as `node_modules/` and
+  virtual environments are removed only with `--deps`.
+
 ### Local code search
 
 - **Incremental indexing** – ignore-aware repository scanning, content hashes,
@@ -251,7 +263,8 @@ compatible ONNX Runtime shared library separately.
 
 `ccp(1)` includes every subcommand. Standalone pages are available for
 `ccp-index`, `ccp-search`, `ccp-explain`, `ccp-generate`, `ccp-create`,
-`ccp-reverse`, `ccp-templates`, `ccp-launcher`, `ccp-setup`, `ccp-doctor`, and `ccp-update`.
+`ccp-reverse`, `ccp-templates`, `ccp-launcher`, `ccp-clean`, `ccp-setup`,
+`ccp-doctor`, and `ccp-update`.
 
 ### Installed via AUR (Arch Linux) or Debian package
 
@@ -374,6 +387,34 @@ print or write normally instead.
 The repository includes a commented [`.ccprc`](.ccprc) example that can be
 copied to your home directory and customized.
 
+Cleanup configuration lives under `[clean]`. Built-in ecosystems use canonical
+names (`js`, `rust`, `python`, `java`, `c`, `dotnet`) or their aliases. Each
+language rule accepts `enabled`, `additional_targets`, and `exclude`; custom
+ecosystems accept `enabled`, `detect`, `targets`, and `exclude`. Unknown fields
+and unsafe or overly broad patterns are rejected with the file path. Aliases
+are normalized before merging, local and global maps merge by ecosystem, and a
+higher-priority array replaces the lower-priority array for that field.
+
+```toml
+[clean.languages.js]
+enabled = true
+additional_targets = ["coverage/", ".turbo/"]
+exclude = ["dist/keep/"]
+
+[clean.languages.python]
+enabled = false
+
+[clean.custom.godot]
+detect = ["project.godot"]
+targets = [".godot/"]
+exclude = [".godot/keep/"]
+```
+
+A custom ecosystem may omit `detect` and `targets` only when it is disabled.
+Cleanup configuration cannot enable `--yes` or `--deps`; those remain explicit
+command-line choices. `dry_run = true` in `.ccprc` enables preview mode for
+`ccp clean`.
+
 ### Guided provider setup
 
 Run `ccp setup` in an interactive terminal and choose **Connect a model**, or
@@ -408,6 +449,7 @@ ccp --json             # structured JSON snapshot → stdout
 ccp -s                 # only the folder tree, no contents
 ccp -l                 # only the number of lines of code
 ccp reverse            # output a .tree definition
+ccp clean --dry-run    # preview generated-artifact cleanup
 
 # Local code search
 ccp index              # create or incrementally update the local index
@@ -834,6 +876,90 @@ by default. The full list is embedded in the source; it includes:
 Use **`-a` / `--all`** to include everything (except patterns added with `-e`).
 You can also create a `.mktreeignore` file in your project root to add custom
 ignore patterns (one per line, same syntax as `.gitignore`).
+
+---
+
+## Cleanup
+
+`ccp clean` removes generated artifacts for recognized ecosystems while keeping
+source files and project metadata intact.
+
+```text
+ccp clean [ROOT] [--lang ECOSYSTEM]... [--auto] [--dry-run]
+          [--deps] [--recursive] [--yes]
+```
+
+Without `--lang`, ecosystems are detected from the project root (the default
+`--auto` behavior). `--lang` selects one or more built-in or custom ecosystems
+and may be repeated; aliases such as `ts`, `rs`, or `py` resolve to their
+canonical ecosystem. Explicitly selected ecosystems are cleaned even if their
+detection marker is absent, but disabled ecosystems are rejected. Unknown or
+conflicting names fail before any file is touched.
+
+### Built-in ecosystems
+
+| Ecosystem | Aliases | Detection markers | Default targets | `--deps` targets |
+| --- | --- | --- | --- | --- |
+| `js` | `javascript`, `typescript`, `ts`, `node`, `nodejs` | `package.json`, `tsconfig.json`, `jsconfig.json`, `deno.json`, `deno.jsonc`, lockfiles, common bundler/framework configs | `dist/`, `build/`, `.next/`, `.vite/` | `node_modules/` |
+| `rust` | `rs`, `cargo` | `Cargo.toml` | `target/` | — |
+| `python` | `py`, `python3` | `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `Pipfile`, lockfiles, `tox.ini`, `manage.py` | `**/__pycache__/`, `**/.pytest_cache/`, `**/.mypy_cache/`, `**/.ruff_cache/`, `**/*.pyc`, `build/`, `dist/`, `**/*.egg-info/` | `.venv/`, `venv/`, `.tox/` |
+| `java` | `jvm`, `maven`, `gradle` | `pom.xml`, `build.gradle`, `build.gradle.kts`, `settings.gradle`, `settings.gradle.kts` | `target/`, `build/` | `.gradle/` |
+| `c` | `cpp`, `cxx`, `c++`, `cc`, `c-cpp` | `CMakeLists.txt`, Makefiles, `meson.build`, `configure.ac`, `configure.in`, `conanfile.*`, `vcpkg.json` | `build/`, `cmake-build-*/`, `CMakeFiles/`, `*.o`, `*.obj`, `*.a`, `*.so`, `*.dylib`, `*.exe` | — |
+| `dotnet` | `cs`, `csharp`, `c_sharp`, `c#` | `*.csproj`, `*.fsproj`, `*.vbproj`, `*.sln`, `global.json`, `Directory.Build.props`, `Directory.Build.targets` | `bin/`, `obj/` | — |
+
+Only `*` wildcards and a leading `**/` recursive prefix are supported. Absolute
+paths, `..`, broad catch-all patterns, and unsupported glob syntax are
+rejected. Recursive matching skips VCS, dependency, and generated directories
+rather than descending into them.
+
+### Options and interaction
+
+- `--dry-run` prints the plan without prompting or changing files. If
+  `dry_run = true` is set in `.ccprc`, `--yes` cannot bypass preview mode.
+- `--deps` adds dependency directories for the selected ecosystems. Dependency
+  directories are never removed otherwise.
+- `--recursive` discovers nested projects under the root and plans each one. A
+  target already covered by an ancestor target is removed from the plan.
+- Destructive cleanup prompts `[y/N]` and requires an interactive terminal.
+  Redirected or piped input is refused unless `--yes` (`-y`) explicitly
+  authorizes deletion.
+- `--auto` is the default when `--lang` is omitted and conflicts with `--lang`.
+
+### Safety guarantees
+
+- Target paths are project-relative and validated against the project boundary;
+  symlink ancestors and containment are checked again immediately before
+  deletion.
+- Symbolic links are never followed. Symlinks inside a removable directory are
+  unlinked without touching their destinations, and a symlinked target is
+  skipped.
+- Lockfiles, version-control metadata, essential project configuration, and
+  selected ecosystem detection markers are protected everywhere they are found.
+  Source files and source directories are protected when a target would remove
+  them directly.
+- Configured `exclude` patterns are honored inside removable targets and are
+  never deleted. A target containing excluded or protected entries is reported
+  as partially removed and its surviving directory is kept.
+- Scan and deletion failures are reported with paths and cause a nonzero exit
+  status; targets with any failed deletion are never reported as fully removed.
+- `--recursive` and target scanning do not follow symlinks or descend into
+  repository metadata and generated/dependency directories.
+
+### Cleanup examples
+
+```bash
+# Preview auto-detected cleanup
+ccp clean ./my-project --dry-run
+
+# Remove generated outputs for JavaScript/TypeScript only
+ccp clean ./my-project --lang js --yes
+
+# Also remove dependency directories
+ccp clean ./my-project --lang python --deps --yes
+
+# Clean every detected nested project in a monorepo
+ccp clean ./monorepo --recursive --dry-run
+```
 
 ---
 

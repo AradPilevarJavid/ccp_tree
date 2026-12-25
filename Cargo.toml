@@ -1,6 +1,6 @@
 [package]
 name = "ccp_tree"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 description = "ccp: Local-first project context, snapshots, scaffolding, and hybrid code search CLI."
 license = "GPL-3.0-or-later"

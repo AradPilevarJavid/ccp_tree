@@ -42,3 +42,18 @@
 # [search]
 # model_dir = "/path/to/pinned/model"
 # runtime = "/path/to/onnxruntime/library"
+
+# Artifact cleanup rules for `ccp clean` (local and global files merge per field).
+# [clean.languages.js]
+# enabled = true
+# additional_targets = ["coverage/", ".turbo/"]
+# exclude = ["dist/keep/"]
+#
+# [clean.languages.python]
+# enabled = false
+#
+# [clean.custom.godot]
+# detect = ["project.godot"]
+# targets = [".godot/"]
+# exclude = [".godot/keep/"]
+# enabled = true
