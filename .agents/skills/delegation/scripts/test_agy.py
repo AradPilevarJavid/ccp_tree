@@ -349,9 +349,9 @@ class IntegrationTests(unittest.TestCase):
     def configure(self, **kwargs):
         self.config.write_text(json.dumps(kwargs))
 
-    def invoke(self, *args, stdin=None):
-        return subprocess.run([sys.executable, str(Path(agy.__file__).absolute()), "--cwd", str(self.cwd), *args],
-                              input=stdin, text=True, capture_output=True, env=self.env, timeout=20)
+    def invoke(self, *args, stdin=None, deck=("--deck", "none")):
+        return subprocess.run([sys.executable, str(Path(agy.__file__).absolute()), "--cwd", str(self.cwd), *deck, *args],
+                              input=stdin, text=True, capture_output=True, env=self.env, timeout=180)
 
     def invoke_probe(self, *args):
         stdout, stderr = io.StringIO(), io.StringIO()
@@ -386,6 +386,12 @@ class IntegrationTests(unittest.TestCase):
         saved.write_text("\n".join(json.dumps(x) for x in [read(), {"event": "result", "result": {"status":"SUCCESS","response":"Replay"}}]))
         self.assertEqual(self.invoke("--replay", str(saved), "--mode", "consult").returncode, 0)
         self.assertEqual(self.invoke("--status").returncode, 0)
+        self.assertEqual(self.records(models=True), [])
+
+    def test_a_new_builder_waits_for_its_flight_deck(self):
+        result = self.invoke("--mode", "build", "Do work", deck=())
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("needs --deck", result.stderr)
         self.assertEqual(self.records(models=True), [])
 
     def test_missing_execution_flag_fails_before_model(self):
@@ -423,6 +429,18 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.records(models=True)[-1]["brief_contents"], "stdin message")
 
+    def test_effort_stops_at_xhigh_on_new_and_saved_sessions(self):
+        result = self.invoke("--effort", "max", "Hello")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid choice: 'max'", result.stderr)
+        self.assertEqual(self.invoke("--mode", "build", "--effort", "xhigh", "Build").returncode, 0)
+        state = json.loads(self.state.read_text())
+        state["effort"] = "max"
+        self.state.write_text(json.dumps(state))
+        self.assertEqual(self.invoke("Continue").returncode, 0)
+        argv = self.records(models=True)[-1]["argv"]
+        self.assertEqual(argv[argv.index("--effort") + 1], "xhigh")
+
     def test_mode_flags_and_resume_settings(self):
         extra = self.root / "extra files"
         extra.mkdir()
@@ -452,6 +470,18 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("user's own rights", result.stderr)
         result = self.invoke("--no-sandbox", "Continue unsafe")
         self.assertIn("user's own rights", result.stderr)
+
+    def test_only_an_unsandboxed_linux_build_gets_allow_rules(self):
+        # On Linux agy refuses headless writes and commands it was not allowed (1.6.0 and 1.6.4, 2026-12-25).
+        allowed = ["command(*)", "write_file(*)"]
+        for linux, mode, no_sandbox, expected in ((True, "build", True, allowed), (True, "build", False, None),
+                                                  (True, "consult", False, None), (False, "build", True, None)):
+            with self.subTest(linux=linux, mode=mode, no_sandbox=no_sandbox), mock.patch.object(agy, "LINUX", linux):
+                args = mock.Mock(mcp=False, no_sandbox=no_sandbox, timeout=60)
+                command = agy.make_command("agy", mode, None, None, None, [], args, "brief.md")
+                rules = json.loads(command[command.index("--settings") + 1])["permissions"]
+                self.assertEqual(rules.get("allow"), expected)
+                self.assertIn("read_url(*)", rules["deny"])
 
     def test_consult_exact_deny_and_unknown_state_warns(self):
         self.state.write_text("corrupt")

@@ -108,11 +108,11 @@ python3 <skill dir>/scripts/agy.py --cwd <repo> --reset
 **Give the builder its own clone or worktree and exclude operational changes.** Keep deploys, applied migrations, pushes, provider settings, secrets and production credentials with the session agent, including development operational changes. Permit development suites within the boundaries in `SKILL.md`. Read the diff and check its test evidence (`SKILL.md` § When it comes back).
 
 ```bash
-python3 <skill dir>/scripts/agy.py --new --mode build --no-sandbox --cwd <clone> --read <stage-brief> --out <scratch>/build.md
+python3 <skill dir>/scripts/agy.py --new --mode build --no-sandbox --cwd <clone> --deck <STATUS.md> --read <stage-brief> --out <scratch>/build.md
 python3 <skill dir>/scripts/agy.py --no-sandbox --cwd <clone> --read <follow-up>
 ```
 
-These are a test-running build's commands. `--no-sandbox` applies to one turn, so a follow-up without it runs sandboxed; a file-only build drops it from both.
+These are a test-running build's commands. A new build stops without `--deck`: its initiative's `STATUS.md`, or `none` for a single handoff. `--no-sandbox` applies to one turn, so a follow-up without it runs sandboxed; a file-only build drops it from both. On Linux, keep it on every build (below).
 
 **The sandbox permits workspace, temporary, cache and added-folder writes.** These results were observed `2026-11-14`, CLI 1.5.8, macOS:
 
@@ -138,7 +138,9 @@ The wrapper warns that commands outside the sandbox run with the user's rights a
 
 **A test-running build runs without the sandbox, bounded by its brief.** Pass `--no-sandbox` on every turn of a build whose tests need development network access, as Codex builds use `danger-full-access`. This is the author's chosen default; the product owner can choose another boundary and record any resulting test handback. `--no-sandbox` removes the shell's restrictions, so commands and writes run with the user's own rights; the wrapper prints that fact every turn. The brief supplies the boundary: no deploys, applied migrations, pushes, provider-setting or secret changes, or production-credential reads. Nor any machine-level change outside the worktree: global config or installs, PATH or drive mappings. Nor a link or junction pointing outside the worktree, even one made inside it; a test needing either stops and names it. Only one agent runs suites on shared development data at a time. The wrapper's deny rules still refuse the agent's own URL actions (`read_url`, `execute_url`) in every build. (`2026-12-04`: the owner chose this over offline Gemini builds, after a sandboxed build's suites ran through the session agent.) A user's `--add-dir` remains available in consult and build; each build turn says the shell can write in those added folders. `--mcp` permits configured MCP in build mode; its enforcement has not been established (§ Not established).
 
-Keep file-only builds sandboxed; the sandbox refuses shell network (above). When the owner keeps a test-running build sandboxed, the session agent runs every network-dependent suite, returns failures to the builder and rechecks the fixes. Budget that loop.
+**On Linux, every build needs `--no-sandbox`.** There a headless `-p` run is refused every write and command, with `--sandbox` or with no flags, and the turn ends empty (observed `2026-12-25`, 1.6.0 and 1.6.4, Ubuntu 26.04). Under `--no-sandbox` the wrapper allows commands and file writes there, and a build left both its files on 1.6.4. Allowing them does not make the sandbox usable: with both, the shell wrote outside the folder.
+
+Elsewhere, keep file-only builds sandboxed; the sandbox refuses shell network (above). When the owner keeps a test-running build sandboxed, the session agent runs every network-dependent suite, returns failures to the builder and rechecks the fixes. Budget that loop.
 
 ## Reviewer
 
@@ -181,7 +183,8 @@ Known workspace hook and plugin entries are refused unless `--allow-hooks` is pa
 - Plugin hooks, a plugin's MCP server starting under `mcp(*)`, and `plugins.json` registration paths; these routes are documentation-only.
 - How far the CLI walks for customization roots outside a repository.
 - Whether a subagent inherits deny rules, or anything carries between separate conversations.
-- Linux, and on Windows a connection by IP address: there the probe proves only that the sandbox refuses DNS lookups.
+- On Windows, a connection by IP address: the probe proves only that the sandbox refuses DNS lookups.
+- This wrapper's `--probe` and review mode on Linux; its peer and its `--no-sandbox` build ran there (§ Builder).
 - Sandbox-bypass behavior on Linux and macOS with CLI 1.5.32.
 - The API-key and Cloud routes.
 
@@ -193,4 +196,4 @@ Workspace command customizations were absent or explicitly allowed, any user-lev
 
 ## Related guidance
 
-**Open the sibling references for their CLIs and `SKILL.md` for shared discipline.** Open `references/claude.md`, `references/codex.md` or `references/grok.md` for those partners. Use `SKILL.md` to brief and verify them. Apply `independent-review` for the release review loop; Gemini supplies an optional second opinion.
+**Open the sibling references for their CLIs and `SKILL.md` for shared discipline.** Open `references/claude-code.md`, `references/codex.md` or `references/grok.md` for those partners. Use `SKILL.md` to brief and verify them. Apply `independent-review` for the release review loop; Gemini supplies an optional second opinion.

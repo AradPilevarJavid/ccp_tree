@@ -60,6 +60,10 @@ Each heading is a rule from `SKILL.md`, with the case that taught it.
 - `2026-09-08`: two such rounds were read as clean before a third, run properly, found a real defect in the commit both had "cleared".
 - `2026-11-18`, A hung round for a live Q&A product returned 123 characters with zero commands. Four other short reports had evidence of subject reads and probes. The coordinator accepted those after reading the events.
 
+## A round whose reviewer couldn't read is failed however long it is.
+
+- `2026-12-26`: an agent product's session noticed that a round which opened other files but never the subject met the old wording, "without any successful reads". In 34 saved Codex rounds of this collection every reviewer had read the subject at least twice, so the wording changed and the wrapper did not.
+
 ## A round can fail by running out of room, leaving the same short output.
 
 - `2026-09-17`, a round exhausted context across 77 files and stopped after one real finding.
@@ -145,6 +149,12 @@ Each heading is a rule from `SKILL.md`, with the case that taught it.
 
 - `2026-11-13`, owner: "We review till nothing > Low. Low is acceptable."
 - `2026-11-19`, an agent product's stage: two of round 7's findings were created by the fix for a Low found in round 6.
+
+## A second finding in one mechanism changes its rule, not the case.
+
+- `2026-12-26`, an agent product's release took 20 rounds. From the sixth on, most findings were narrower cases of the same two rules. The agent had "stop patching it" in context and never connected it, because each finding looked like a one-line fix with its own test, and "severe is never Low" told it to fix every case. An approval took the keyboard "except while the person types in the message box", then except in another field. It ended as "only from an empty, idle message box, or when nothing has the focus".
+- `2026-12-26`, the same release: a polled list "not redrawn while a menu is open" let an old row's Reset reach a newer machine. It became "always redrawn on a change, then the same row gets its menu and focus back".
+- `2026-12-26`, this collection's own release, the same day: a script looked for a state word anywhere in a line, and four rounds added exceptions for names, dashes and brackets.
 
 ## When one mechanism draws findings two rounds running, stop patching it.
 

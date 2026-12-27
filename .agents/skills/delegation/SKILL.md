@@ -1,6 +1,6 @@
 ---
 name: delegation
-description: "'Spawn a subagent', 'delegate this build, review or research', 'can I trust its report?', 'ask Codex, Claude, Grok or Gemini', 'check with Codex', 'have Codex build or review this', or stuck between two framings: choose and brief the delegate, drive its CLI, and verify the handoff."
+description: "'Spawn a subagent', 'delegate this build, review or research', 'can I trust its report?', 'ask Codex, Claude, Grok, Gemini, Vibe, Muse or DeepSeek', 'have Codex build this', or stuck between two framings: choose and brief the delegate, drive its CLI, and verify the handoff."
 ---
 
 # Delegation — a delegate is a partner
@@ -11,9 +11,11 @@ description: "'Spawn a subagent', 'delegate this build, review or research', 'ca
 
 **Manage a delegate the way a good owner manages you.** Give it the goal and context, then trust its judgement on the means instead of prescribing steps. Push back where you disagree; its view doesn't bind you.
 
-**Read the selected CLI's reference before writing the brief or making the first call.** Its rules shape the brief as well as the command. Use it every time you drive the CLI as a peer, builder or reviewer; never drive one from memory. The table under Choosing the delegate lists the references. Apply the `independent-review` skill for unsteered review in fresh Codex by default, then headless Claude Code, then Grok. Gemini adds a second opinion beside that round.
+**Start the agent with the first tool that can: your harness's, then your platform's, then its CLI.** Your harness's own tool starts its own kind, such as Claude Code's Agent tool for another Claude. Next comes a tool that the app or platform you run in gives you for starting agents, because it already handles sign-in, permissions and stopping. Use the CLI when neither can start the agent you need, in the mode you need. The rest of this skill applies whichever you use. A review keeps its own bar: your harness's subagent never reviews your work, and a platform's tool does only where it meets `independent-review` § Reviewer selection and isolation.
 
-**A coordinator starts the flight deck before a build's first builder.** Apply `flight-deck` where it is installed: `STATUS.md`, `LOG.md` and, where the Artifact tool exists, the owner's page. Without it, keep `STATUS.md` and `LOG.md` in the repository. Review rounds alone fill a coordinator's context, so even a one-phase build needs them.
+**Read the selected CLI's reference before writing the brief or making the first call.** Its rules shape the brief as well as the command. Use it every time you drive the CLI as a peer, builder or reviewer; never drive one from memory. The table under Choosing the delegate lists the references. Any agent can start any other: `references/starting-an-agent.md` holds what every pair shares, and how to test a CLI that has no reference here. Apply the `independent-review` skill for unsteered review in fresh Codex by default, then headless Claude Code, then Grok. Gemini adds a second opinion beside that round.
+
+**Send the owner a fresh flight deck's link before an initiative's first builder starts.** The page behind that link is the only status they see, even when nothing waits on them, so `STATUS.md` and `LOG.md` alone are not a flight deck. Load the `flight-deck` skill at the go, even if you read it earlier: a compaction can drop it. Files left from an initiative that has shipped are not a start: archive them, then begin a new pair and a new page. Even a one-phase build needs all of it, because review rounds alone fill a coordinator's context; a single handoff, such as one question or one small fix, needs none. The launchers check this: a new session that writes takes `--deck <STATUS.md>`, or `--deck none` for a single handoff. Without that skill, keep `STATUS.md` and `LOG.md` in the repository, give the status in chat and pass `none`. Where the app you run in lists its helpers, leave that list to it and keep only decisions and what you checked.
 
 ## What never delegates
 
@@ -75,7 +77,7 @@ For a contract shared by sessions in separate repositories, apply the `release-g
 
 **Keep iterating while a critique, disputed choice or option remains untested.** If the draft misses the owner's stated goal, or you want to present two reasonable versions, argue through the trade-off first. You have converged when you would defend the result against your own critique, neither peer finds a new angle and the remaining differences concern taste.
 
-**Converge before surfacing.** Bring the owner one result. If a real deadlock remains after iteration, state the disagreement plainly. Ask when intent would change the work or when only the owner knows a fact or constraint that would reshape it. The owner decides intent and taste.
+**Converge before surfacing.** Bring the owner one result. If a real deadlock remains after iteration, state the disagreement plainly. Ask when intent would change the work or when only the owner knows a fact or constraint that would reshape it. The owner decides intent and taste. Models agreeing on a look or a wording is not evidence for it, so show a cheap draft early.
 
 ## Choosing the delegate
 
@@ -84,8 +86,11 @@ For a contract shared by sessions in separate repositories, apply the `release-g
 | **A Claude subagent** (the Agent tool) | Work that needs this repository's context: it loads the project instructions automatically | Fresh context: none of your conversation or tool results. It loads project instructions and your settings and inherits your framing, so it never reviews your work. A review starts from the repository and brief alone (`independent-review`). A subagent may have no Agent tool of its own. |
 | **The Codex CLI** (`references/codex.md`) | Build a stage to a brief, debate decisions across turns, or review by default (`independent-review`) | A new session is read-only unless told otherwise. A build that changed nothing can sound successful; check the disk. |
 | **The Grok CLI** (`references/grok.md`) | A peer, builder or reviewer from a different model family | A round that could not read exits 0 after a sentence; length is the tell. |
-| **Headless Claude Code** (`references/claude.md`) | A session with none of your conversation: a builder or peer for a non-Claude agent, or a reviewer | Plain `-p` loads project and user instructions and auto-memory; only a restricted review starts from the repository alone. Resume keeps the model but drops effort, permission mode and tools unless re-sent. |
+| **Headless Claude Code** (`references/claude-code.md`) | A session with none of your conversation: a builder or peer for a non-Claude agent, or a reviewer | Plain `-p` loads project and user instructions and auto-memory; only a restricted review starts from the repository alone. Resume keeps the model but drops effort, permission mode and tools unless re-sent. |
 | **The Antigravity CLI** (`references/gemini.md`) | A peer, builder or second opinion from another model family | Its review shell can still write, so a release never rests on its round. Headless commands and writes ran unasked, and a refused permission ended the turn with exit 0. |
+| **Mistral Vibe** (`references/vibe.md`) | A peer, builder or stand-in reviewer from another model family | Without the peer flags it edits files. `--trust` runs the repository's hooks. |
+| **Muse Code** (`references/muse.md`) | A peer, builder or second opinion from another model family | Its memory can't be switched off, so a release never rests on its round. On a subscription Meta may train on what you send, unless the run turns that off. |
+| **DeepSeek Harness** (`references/deepseek.md`) | A peer, builder or stand-in reviewer from another model family | A developer preview, on an API key that bills per token. |
 
 Before selecting a phase builder, use `references/brief-template.md` to check development test access and remaining quota.
 
@@ -98,6 +103,8 @@ Before selecting a phase builder, use `references/brief-template.md` to check de
 - **Use the top tier adversarially.** For example, ask "refute this audit" to test your own conclusions against the reviewer's reasoning.
 - **Consult up.** A cheaper parent running a plan spawns one top-tier child for the judgement-heavy step. Pack its brief with the full context, the why and the specific decision, then treat its answer as the ruling on that step.
 - **Pull down, decide up.** For data work, the child pulls and reduces to a table; the parent decides what it means.
+- **Stop at `xhigh`: no agent runs on `max`.** On the author's bug-fixing benchmark, `max` cost Claude models two to six times as much as `xhigh` and fixed 11 to 18% more bugs. The wrappers refuse `max`; a spawned agent inherits your effort, so set its level when yours is higher.
+- **Before raising a cheaper model's effort, price the stronger model at low.** On that benchmark Opus at `low` cost about as much as Sonnet at `xhigh` and fixed more bugs.
 - **Check the effort each spawn actually used.** Each subagent transcript records it: `grep -o '"effort":"[a-z]*"' <transcript> | sort | uniq -c`. Agent-tool spawns inherit parent effort at every tier. Claude Code 2.1.310 adds an Agent-tool `effort` field. Workflow agent options and agent-definition frontmatter can also set it.
 - **A child that finds the task needs more reasoning than its tier gives returns to the parent.** The parent reruns that step a tier up, rather than letting the child burn tokens.
 
@@ -108,7 +115,7 @@ Before selecting a phase builder, use `references/brief-template.md` to check de
 - **Worktrees carry their own dependencies.** Never remove a worktree whose `node_modules` links to another checkout; removal deletes through the link on Git for Windows before 2.54.0. Apply `independent-review` for the recipe.
 - **Parallel stages merge through an integration branch.** Give each stage its own branch and worktree. The coordinator reads each diff and runs touched and new tests after merging. The phase series reviews the integrated result before its deploying push; no clean round per stage is required. Two passing branches can fail together when one changes a fixture's required fields. Resolve shared-ledger conflicts by keeping both sides' entries: backlog, decision log, test doc, architecture doc and plan. Concurrent briefs reserve shared sequence numbers, including each migration number and timestamp floor. They state which migrations are applied and which are only written.
 - **Every merge checks the new migrations' timestamps against the ledger.** Run `migration list` on the database that will receive them, since a reserved floor cannot prevent collisions with migrations applied meanwhile.
-- **Parallel sessions share more than a tree.** Give concurrent sessions separate accounts or run them sequentially. They share test accounts, the development database and workers against it, so scope background workers to named accounts.
+- **Parallel sessions share more than a tree.** Give concurrent sessions separate accounts or run them sequentially. They share test accounts, the development database and workers against it, so scope background workers to named accounts. On one machine they also share its CPU, its ports and any test lock: each lane runs the tests it touched, and one full gate runs after the merge.
 - **The binding constraint is usually review, not build.** Keep review rounds sequential within a branch. Each round needs a stable account of changes since the last. Findings arrive only when a round runs, and fix commits produce the worst defects. Parallel building cannot shorten that chain.
 
 ## While it runs
@@ -116,12 +123,12 @@ Before selecting a phase builder, use `references/brief-template.md` to check de
 - **Don't edit a tree a delegate is building in.** Wait or use another worktree.
 - **Never `git checkout -- <file>` (or `git restore`) on a tree carrying uncommitted work.** Either destroys everything uncommitted in the file, a delegate's whole build included. Undo a probe by re-editing the exact change back, or use `git stash push -- <file>` around it. Commit a build before deliberately breaking it to verify a test.
 - **Long runs go detached, with a completion marker.** Watch the marker for completion. Shell-tool timeouts kill their process trees. Keep state in files that survive your context window; apply `flight-deck`.
-- **When a build runs late, measure where the time went before changing the model.** Split elapsed time into model time, gate runs, review rounds and waiting on a person. Read logs and timestamps rather than trusting an impression.
+- **When a build runs late, measure where the time went before changing the model.** Split elapsed time into model time, gate runs, review rounds and waiting on a person. Read logs and timestamps rather than trusting an impression. Judge whether a run is stuck by its latest tool calls, not by the clock.
 
 ## When it comes back
 
 - **A delegated diff is unreviewed code.** Read it before believing it. Its independent review comes before anything ships or deploys; in staged work it is the phase's series (`independent-review` § When).
-- **Check the disk before believing a round happened.** Inspect `git status` and file times, since a run without write access can return a convincing report with no changes.
+- **Check the disk before believing a round happened.** Inspect `git status` and file times, since a run without write access can return a convincing report with no changes. Every CLI tested exits 0 when it could not use its tools, so the brief asks a builder for a file and a command's output, or a peer for a fact it can only get by reading.
 - **Check its test evidence, and rerun what that evidence does not cover.** A builder's passing report remains a claim; the runner's own log is evidence. Rerunning suites it just ran costs minutes a round and catches nothing a checked log misses. Per suite, the handoff gives the command, the runner's counts and the path of its full log. The builder opens that log at launch with the time, checkout and command as typed, never with a secret expanded. The runner's output and exit code follow, and the log stays outside the checkout. Check the run started in the diff's checkout after its last edit, and its log ends with those counts and a passing exit. Rerun the tests the change added or changed, any it touches that the command left out or the run skipped, and every suite whose log is missing, stale, mismatched or from another environment. A run that reports skips without naming them counts as skipping every test the change touches. Full gates stay your own runs (`release-gate` § Stage and phase close). Read every line it adds to a coverage map or status file; take stage-completion evidence from runs you checked, never invented counts.
 - **Compare the test inventory before and after each delegated turn.** Check specs, cases and captured states. Send back cuts the brief did not ask for.
 - **Before passing a delegate's "commands for the owner" up, do every one you can.** Use an API, CLI or key you hold and reread the result. Escalate only what needs a person: a dashboard-only click, money or taste.
@@ -141,4 +148,5 @@ You can verify the delegate's report without asking it anything, and you repeat 
 
 | File | Holds | Read when |
 |---|---|---|
+| `references/starting-an-agent.md` | what your own shell must reach, whose key pays, how to pass the brief, what a failed run looks like, and five checks for an unlisted CLI | starting any agent's CLI |
 | `references/brief-template.md` | a brief's skeleton, with what each part is for, and the handoff the delegate writes back | writing any brief longer than a paragraph; reading a handoff |

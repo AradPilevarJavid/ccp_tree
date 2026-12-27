@@ -16,7 +16,8 @@
 6. **Read the flow against the product's own doc** where a journey teaches or claims what it defines, such as a method, domain rules, pricing or legal claims. Give the screens and the doc to a separate session. Have it quote every departure in order or wording, missing required step and claim the doc does not make.
 7. **Score in a separate session that joins the answers with the key.** Flag wrong predictions and those below about 70 confidence. Press the low-confidence controls on development to check them. Flag screens that did not match expectations, reasons the reader inferred where the key's reason matters, terms explained wrongly and words the reader could not decode. Flag ledger findings and any ambiguity about whose work it is. Flag each screen where the reader's chosen press differs from the journey's next action, a wrong turn the scripted path hides. Flag each screen whose page text omits the purpose or reason the key gives.
 8. **Triage by consequence**, as `independent-review` § Triage does. Fix findings above Low before the review series and list the Lows.
-9. **The pass never replaces the owner's look.** No blind reader caught a flow that taught the method in the wrong order or omitted why a step mattered. The read against the doc caught one such problem and the owner's click-through caught the rest. Apply `release-gate` § The owner's preview.
+9. **The pass tests understanding, not whether the text reads well.** Before publishing a public tutorial or guide, make a wording pass (the `work-humanizer` skill) and have one real person read it. (`2026-12-22`, an evals product's public tutorial passed four blind readers; an outside expert said it read as AI-written, and 74 edits followed.)
+10. **The pass never replaces the owner's look.** No blind reader caught a flow that taught the method in the wrong order or omitted why a step mattered. The read against the doc caught one such problem and the owner's click-through caught the rest. Apply `release-gate` § The owner's preview.
 
 (`2026-11-04`, an evals product: a fresh `claude -p` session found no screen said how often each failure happened, a gap three review rounds missed.)
 
@@ -34,6 +35,8 @@ When the owner judges what is built — "okay but not stunning", a product they 
   - **the owner's call:** taste, or a change to a written rule. These wait for the owner.
 
 That split is what let an owner answer seven questions in one message rather than in a conversation per adjective (`2026-10-22`).
+
+**Put more than a few changed screens on one page, each before beside its after.** Let the owner switch between phone and desktop, and between light and dark where the product has both. Build it from the pictures the checks took, capture the ones it still lacks from the last version and from this build, and offer it as soon as the changes are on development, before the owner has to ask. (`2026-12-26`, an agent product: 22 fixes reached the owner as contact sheets too tall to judge, then as three pictures of 13 of them at phone size. The page took about 15 minutes once the owner asked for it. The same day an e-signature product's owner approved a set of fixes from such a page.)
 
 ## First: does every builder load the method?
 
@@ -58,7 +61,7 @@ A monitoring product's design README said the method "applies unchanged" and poi
    - the accent on the current nav item;
    - alarm icons at zero;
    - borderless Cancels;
-   - a left bar drawn as an inset shadow;
+   - a coloured bar down the side of a card;
    - flag emoji;
    - mono URLs;
    - twelve boxes in three styles;

@@ -8,7 +8,7 @@ The default stages carry a product to its first release. From there, **the agent
 - **A prerequisite can fire during the first stages.** Legal pages do not wait for release.
 - **A row is not a claim of implementation.** Nothing is connected until a product builds it, and each product records what is actually connected as it builds — the error tracker stays named and unwired until its trigger fires.
 - **The owner's part is named up front**, because most rows need an account, a dashboard setting or a decision only the owner can make. A proposal that hides it stalls halfway.
-- **Record now, automate later.** What is cheap to store and impossible to recover goes in the first version: people's verdicts, what they did. The machinery that consumes it waits for its trigger.
+- **Record now, automate later.** What is cheap to store and impossible to recover goes in the first version: people's verdicts, what they did, where a new account came from (stated on the privacy page). The machinery that consumes it waits for its trigger.
 - **When the how below is not enough**, read a product that already shipped the row, and fold what it learned back into the skill that holds the how.
 
 ## What a proposal looks like
@@ -37,6 +37,7 @@ Default stages reach the first release. The rest is proposed, not pasted. Prereq
 | Error tracking | the first real users, or the first 500 nobody saw |
 | Production branch + release procedure | the first release to a real audience |
 | Hosted CI gate | at go-live, or when a second person pushes to the product branch — as its own change |
+| A store app (Google Play, the App Store) | people use the product on their phones and need what a browser can't give |
 | Transactional email | a flow must reach someone outside the session |
 | Deletion webhooks + personal data | before the first paying customer, or the first deletion request |
 | Retention / purge job | the first promise about retention on a legal page |
@@ -44,7 +45,6 @@ Default stages reach the first release. The rest is proposed, not pasted. Prereq
 | Remote MCP server with OAuth | an outside agent should act as a member and a pasted token is the friction, or a directory requires OAuth |
 | Public companion repository | the first public page that needs a place to report a bug, or the MCP package |
 | Realtime | when polling's delay is the complaint, not before |
-| Validated evaluators | enough human labels on real outputs to measure agreement, and a decision rests on the judge |
 | Embedded agent deployed | the first agent that must leave localhost |
 | Proxy WAF + origin seal | blocked until a host that accepts a proxy is chosen |
 
@@ -99,6 +99,12 @@ User help inside the product, one guide per job a member does, named by the task
   - Both footers reach the guides (`stages.md` § 8).
 
   (`2026-09-22`, a live Q&A product wrote its first guide because a meeting app's directory listing had to point at one. By `2026-12-08` it had eleven, each pinned to the code this way. An audit that day found guide tests reading the migration each guide was written against, so a later migration redefining the function had gone unnoticed.)
+
+### A store app
+The web product in Google Play or the App Store, as a native shell that loads it.
+- **When:** people use the product on their phones and need what a browser can't give: background work, push, or being found in a store.
+- **Owner:** the developer account and its type, identity documents, payments, terms, sending for review and publishing.
+- **How:** the `release-gate` skill (`references/store-app.md`). Read it before opening the account: an organization's number can take up to 30 days.
 
 ### Transactional email
 App-owned delivery with durable receipts and idempotent retries.
@@ -165,9 +171,3 @@ A proxy-side web application firewall and a secret-header origin check: a transf
 - **When:** blocked until a host that accepts a proxy in front of it is chosen; on Netlify the DNS stays DNS-only.
 - **Owner:** choose that host; configure the proxy, the WAF and the transform rule; supply account access. The agent generates the seal secret.
 - **How:** the `saas-authorization` skill (origin bypass).
-
-### Validated evaluators
-An automated judge of the product's outputs, checked against people's verdicts. Its day-one part costs almost nothing: store each human verdict on a real output from the first one, because it cannot be recovered later, and the judge's verdict beside it once a judge exists.
-- **When:** enough human labels on real outputs to measure agreement, and a decision rests on the judge; track agreement over time from the judge's second version. Before real use there are few labels, and validating on sample data measures the sample (owner, `2026-11-19`, on a new product that validated every judge first: "did we really need validated evaluators at this point?").
-- **Owner:** label real outputs, or name who does.
-- **How:** read real failures first, write a judge for a failure that keeps occurring, and validate it when something rests on it.

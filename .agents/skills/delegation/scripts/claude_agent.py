@@ -9,7 +9,7 @@ Usage:
     python claude_agent.py --new "<message>"      # force a new session
     python claude_agent.py --session ID "<msg>"   # resume that session; no fallback
     python claude_agent.py --read FILE            # message from FILE ("-" for stdin)
-    python claude_agent.py --mode build --read brief.md
+    python claude_agent.py --new --mode build --deck STATUS.md --read brief.md
     python claude_agent.py --status               # this directory's session
     python claude_agent.py --reset                # forget it (next call starts fresh)
     python claude_agent.py --check                # binary, version, state file; runs nothing
@@ -17,9 +17,9 @@ Usage:
 
 Modes (what the delegate may do; applied on EVERY turn, because `claude -p --resume`
 restores none of it — checked 2026-10-24, Claude Code 2.1.310):
-    consult  (default for a new session) read-only peer. Tools Read, Grep, Glob, Bash;
-             permission mode dontAsk, so only reads and the read-only command set
-             run and every write is denied. No MCP servers.
+    consult  (default for a new session) read-only peer. Tools Read, Grep, Glob, and no
+             shell: dontAsk runs whatever the user's settings allow, so with Bash allowed
+             there a peer wrote files (2026-12-25, Claude Code 2.1.357). No MCP servers.
     build    a builder handed a stage. Default tools; permission mode auto, so a
              classifier reviews each action and nothing waits on a prompt. No MCP
              servers unless --mcp.
@@ -33,9 +33,12 @@ Flags:
     --mode MODE      consult / build / review (above)
     --model MODEL    alias (opus, sonnet, haiku, fable, best) or full id. Default: the
                      CLI's. Remembered for the session and re-sent on every resume.
-    --effort LEVEL   low / medium / high / xhigh / max. Default xhigh (review: max).
+    --effort LEVEL   low / medium / high / xhigh. Default xhigh, which is the ceiling.
                      Remembered and re-sent on every resume: a resume does NOT keep the
                      effort (2026-10-24: a session started at low resumed at medium).
+    --deck FILE      STATUS.md of the initiative the build belongs to, or `none` for a
+                     single handoff. Required to start a build (deck_check.py says what
+                     it reads).
     --cwd DIR        directory the session works in (default: current). Sessions are
                      scoped to it.
     --add-dir DIR    extra directory the tools may reach (repeatable; re-sent on resume)
@@ -89,6 +92,8 @@ import threading
 import time
 from pathlib import Path
 
+import deck_check
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -102,7 +107,7 @@ MIN_VERSION = (2, 1, 259)
 MODES = {
     "consult": {
         "permission": "dontAsk",
-        "tools": "Read,Grep,Glob,Bash",
+        "tools": "Read,Grep,Glob",  # no Bash: the user's allow rules would let it write
         "restricted": False,
         "persist": True,
         "effort": "xhigh",
@@ -119,10 +124,15 @@ MODES = {
         "tools": "Read,Grep,Glob",
         "restricted": True,
         "persist": False,
-        "effort": "max",
+        "effort": "xhigh",
     },
 }
-EFFORTS = ["low", "medium", "high", "xhigh", "max"]
+# No max: several times the cost of xhigh for a small gain (SKILL.md, Model and effort).
+EFFORTS = ["low", "medium", "high", "xhigh"]
+
+
+def env_effort_is_max() -> bool:
+    return os.environ.get("CLAUDE_CODE_EFFORT_LEVEL", "").strip().lower() == "max"
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -434,10 +444,11 @@ def main() -> None:
     p.add_argument("--read", metavar="FILE", help="Read the message from FILE (- for stdin)")
     p.add_argument("--mode", choices=list(MODES), help="consult (default) / build / review")
     p.add_argument("--model", metavar="MODEL", help="Model alias or id (default: the CLI's)")
-    p.add_argument("--effort", choices=EFFORTS, help="Effort (default xhigh; review: max)")
+    p.add_argument("--effort", choices=EFFORTS, help="Effort (default and ceiling: xhigh)")
     p.add_argument("--cwd", metavar="DIR", help="Working directory (default: current)")
     p.add_argument("--add-dir", metavar="DIR", action="append", default=None,
                    help="Extra directory the tools may reach (repeatable)")
+    p.add_argument("--deck", metavar="FILE", help=deck_check.HELP)
     p.add_argument("--budget", type=float, metavar="USD", help="Stop at this estimated spend")
     p.add_argument("--max-turns", type=int, metavar="N", help="Stop after N agentic turns")
     p.add_argument("--schema", metavar="FILE", help="JSON Schema file for structured output")
@@ -491,7 +502,8 @@ def main() -> None:
                  f"  (too old: needs {'.'.join(map(str, MIN_VERSION))}+)"))
         print(f"state:   {state_file(work_dir)}")
         if os.environ.get("CLAUDE_CODE_EFFORT_LEVEL"):
-            print(f"note:    CLAUDE_CODE_EFFORT_LEVEL={os.environ['CLAUDE_CODE_EFFORT_LEVEL']} overrides --effort")
+            print(f"note:    CLAUDE_CODE_EFFORT_LEVEL={os.environ['CLAUDE_CODE_EFFORT_LEVEL']} "
+                  + ("is dropped: xhigh is the ceiling" if env_effort_is_max() else "overrides --effort"))
         return
     if version and version < MIN_VERSION:
         die(f"Claude Code {'.'.join(map(str, version))} is too old: the wrapper needs "
@@ -539,18 +551,31 @@ def main() -> None:
     same = bool(resume_id) and state.get("session") == resume_id
     mode = args.mode or (state.get("mode") if same else None) or "consult"
     model = args.model or (state.get("model") if same else None)
-    effort = args.effort or (state.get("effort") if same else None) or MODES[mode]["effort"]
+    saved = state.get("effort") if same else None
+    effort = args.effort or (saved if saved in EFFORTS else None) or MODES[mode]["effort"]
     dirs = add_dirs if add_dirs is not None else ((state.get("add_dirs") or []) if same else [])
     if same and args.mode and state.get("mode") and args.mode != state.get("mode"):
         sys.stderr.write(f"{TAG} note: the session last ran as {state['mode']}; this turn runs as {mode}\n")
 
+    if mode == "build" and not resume_id and not args.dry_run:
+        waiting = deck_check.problem(args.deck)
+        if waiting:
+            die(waiting)
+
     env = dict(os.environ)
     if mode == "review":
         env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
-        env.pop("CLAUDE_CODE_EFFORT_LEVEL", None)  # it overrides --effort and would lower the round
+    if mode != "review" and env_effort_is_max():
+        sys.stderr.write(f"{TAG} note: CLAUDE_CODE_EFFORT_LEVEL=max is dropped: xhigh is the ceiling\n")
+    if mode == "review" or env_effort_is_max():
+        env.pop("CLAUDE_CODE_EFFORT_LEVEL", None)  # it overrides --effort: a lower round, or one at max
     if env.get("CLAUDE_CODE_EFFORT_LEVEL"):
         sys.stderr.write(f"{TAG} warning: CLAUDE_CODE_EFFORT_LEVEL="
                          f"{os.environ['CLAUDE_CODE_EFFORT_LEVEL']} overrides --effort {effort}\n")
+
+    if env.get("ANTHROPIC_API_KEY"):
+        sys.stderr.write(f"{TAG} note: ANTHROPIC_API_KEY is set, so this run bills that key per token, "
+                         "not a Claude subscription; unset it for this call to use the subscription\n")
 
     cmd = build_command(binary, mode, model, effort, resume_id, dirs, args)
     if args.dry_run:
@@ -563,6 +588,9 @@ def main() -> None:
     if resume_id and from_state and could_not_open(run):
         sys.stderr.write(f"{TAG} session {resume_id} could not be opened (no transcript for it); "
                          "starting a new session\n")
+        waiting = deck_check.problem(args.deck) if mode == "build" else None
+        if waiting:
+            die(waiting)
         cmd = build_command(binary, mode, model, effort, None, dirs, args)
         run = run_claude(cmd, msg, work_dir, env, args.timeout, args.log)
         started_new, prev_total = True, None

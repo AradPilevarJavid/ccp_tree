@@ -1,6 +1,6 @@
 # Claude Code headless troubleshooting
 
-Use these checks when running the raw CLI, diagnosing a wrapper turn or testing what the installed version does. The mode and permission boundary in the Claude Code reference (`claude.md`) applies on every turn.
+Use these checks when running the raw CLI, diagnosing a wrapper turn or testing what the installed version does. The mode and permission boundary in the Claude Code reference (`claude-code.md`) applies on every turn.
 
 ## Session continuity
 
@@ -34,9 +34,9 @@ Measured 2026-10-24, a plain `claude -p` in a scratch folder loaded 145 tools an
 
 ## Permission modes, and why nothing may wait on a prompt
 
-**Pass the permission mode explicitly and disable permission prompts.** Since 2.1.302, a `-p` run without a mode starts in Manual unless settings specify `defaultMode` (permission-modes docs, read 2026-10-24). Manual denies every call needing approval. The wrapper always passes a mode and `--permission-prompts none` (2.1.259+). Calls that would prompt are denied immediately, Claude learns nobody can approve them, and the run continues. `dontAsk` still runs calls allowed by the user's settings; review's `--restricted` ignores those settings.
+**Pass the permission mode explicitly and disable permission prompts.** Since 2.1.302, a `-p` run without a mode starts in Manual unless settings specify `defaultMode` (permission-modes docs, read 2026-10-24). Manual denies every call needing approval. The wrapper always passes a mode and `--permission-prompts none` (2.1.259+). Calls that would prompt are denied immediately, Claude learns nobody can approve them, and the run continues. `dontAsk` still runs calls allowed by the user's settings; review's `--restricted` ignores those settings. So a peer gets no `Bash`: with it in `--tools` and allowed in the user's settings, a `dontAsk` run wrote files inside and outside the folder; without it, none (observed twice, 2026-12-25, Claude Code 2.1.357).
 
-Observed 2026-10-24: consult had no Write tool; `echo x > f` and a `python -c` file write were denied (two `permission_denials`). `git status` ran, and the disk was unchanged. Review had only Read, Grep and Glob and attempted no write. Build, in auto mode on Haiku 5.5, edited a file, ran it and ran `git status`.
+Observed 2026-10-24: review had only Read, Grep and Glob and attempted no write. Build, in auto mode on Haiku 5.5, edited a file, ran it and ran `git status`.
 
 **Keep operational changes and production credentials out of auto-mode builds.** Auto mode is a safety net, not a boundary. It needs a supported model and an organization that hasn't disabled it; otherwise the session starts in Manual (permission-modes docs, read 2026-10-24). Supported Anthropic API models are Opus 4.6+, Sonnet 4.6+, Haiku 5.5 and Fable; cloud providers support fewer. The wrapper's stderr line shows the mode that actually ran. Permit development suite runs only within the brief's boundaries in `SKILL.md`; production access and operational changes stay out.
 
@@ -69,7 +69,7 @@ Observed 2026-10-24: consult had no Write tool; `echo x > f` and a `python -c` f
 
 ## Gotchas captured
 
-- **Effort is visible only in the transcript.** JSON names the model through `modelUsage` and the init event's `model`, but not effort. The transcript records effort on every reply. The wrapper reads it best-effort because that format is internal (observed 2026-10-24). Environment variable `CLAUDE_CODE_EFFORT_LEVEL` overrides `--effort` (env-vars docs). The wrapper warns when it is set and removes it in review mode, so reviews run at the requested effort.
+- **Effort is visible only in the transcript.** JSON names the model through `modelUsage` and the init event's `model`, but not effort. The transcript records effort on every reply. The wrapper reads it best-effort because that format is internal (observed 2026-10-24). Environment variable `CLAUDE_CODE_EFFORT_LEVEL` overrides `--effort` (env-vars docs). The wrapper warns when it is set. It removes the variable in review mode, so reviews run at the requested effort, and in every mode when it says `max`. The same variable under `env` in a settings file still wins in consult and build (observed 2026-12-23); the wrapper then warns after the run that the effort differed.
 - **An unknown model is not caught up front.** The session opens; its first request fails with `There's an issue with the selected model` (API 404), exit 1 (observed 2026-10-24). State keeps that session, so pass `--model` again or `--new`.
 - **A failed run's `result` is the error text.** The wrapper prints it on stderr, never as the answer. When calling `claude -p` directly, check `is_error` rather than exit code alone.
 - **Nested under Claude Code it still works.** The child inherits `CLAUDECODE=1` and `CLAUDE_CODE_CHILD_SESSION=1`. Its `-p` sessions remain saved and resumable (observed 2026-10-24; env-vars docs agree).

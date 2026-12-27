@@ -21,7 +21,8 @@
 **Keep resumable briefs in a persistent file and use `--read`.** Use the repository or a working folder outside session scratchpads and system temp. Apply `flight-deck` when the work must survive a restart.
 
 ```bash
-python <skill dir>/scripts/codex.py --new --read <brief_file>
+python <skill dir>/scripts/codex.py --new --read <brief_file>                  # a peer: read-only
+python <skill dir>/scripts/codex.py --new --sandbox danger-full-access --cwd <repo> --deck <STATUS.md> --read <brief_file>   # a builder
 ```
 
 **Explicitly open required instruction sections beyond the entry-file context budget.** Codex can truncate long `AGENTS.md` files. Name needed sections in the brief and require opening them from disk; apply `agent-instructions` for the budget. On Windows, Codex CLI 0.169.0 reported a 32,768-byte budget; a 104,297-byte file lost its role table (observed `2026-11-16`).
@@ -89,8 +90,9 @@ Codex argued at least one point you then changed or defended, and the run's head
 | `--session ID` | — | Resume that session in `--cwd`, with no fallback to a new one. The model and sandbox come from `--model` and `--sandbox`, or from the marker when it names this session; otherwise both are the config's. |
 | `--read FILE` | — | Read message body from FILE (`-` for stdin). Use for long context-rich openings. |
 | `--model MODEL` | codex's configured default | Pass the confirmed model when it differs from the config default. The wrapper re-sends that model only for this session's resumes. |
-| `--effort LEVEL` | `xhigh`, on every turn | `low` / `medium` / `high` / `xhigh`, sent as `-c model_reasoning_effort=…`. |
+| `--effort LEVEL` | `xhigh`, on every turn | `low` / `medium` / `high` / `xhigh`, sent as `-c model_reasoning_effort=…`. Codex 0.180.0 calls that key deprecated in favour of its own `--effort`, which 0.177.3 does not have; the key works on both (observed `2026-12-25`). |
 | `--sandbox MODE` | `read-only` for a new session | `read-only` / `workspace-write` / `danger-full-access`. Remembered for the session and re-sent on every resume as `-c sandbox_mode=…`; passing it on a resume changes it. |
+| `--deck FILE` | — | The initiative's `STATUS.md`, or `none` for a single handoff. A new session with a sandbox that writes stops without it. So does a resume that finds its old session gone, since it would start a new one. `scripts/deck_check.py` reads the file: its `Initiative:` line says `running`, it names the owner's page (`Owner's page: <link>`, or an `OWNER.md` beside it), and its `LOG.md` exists and isn't more than an hour newer. It can't see the page itself. |
 | `--cwd DIR` | current directory | Directory the codex run happens in. Required to drive a repo other than the one the caller is sitting in, and it also scopes session continuity (below). Fails loudly if `DIR` is not a directory. |
 | `--raw` | off | Pass through raw codex output (default strips the codex header block) |
 
@@ -124,4 +126,4 @@ The installed CLI comes first because you install and update it; the extension s
 
 - **Read the piped run's metadata from stderr and answer from stdout.** The header contains workdir, model, sandbox and session id (codex 0.159, observed 2026-10-22; the sandbox line on 0.169.0, `2026-11-17`). The wrapper reads model, sandbox and id, records the id for resume and prints the model and sandbox after each run. It strips a stdout header only when the block between two `----` lines is a header. An answer with two horizontal rules is never cut.
 - **Pass `-s SANDBOX` only to new sessions, not `exec resume`.** It is an exec-level flag; a resume takes the sandbox as `-c sandbox_mode=…` instead. The wrapper separates new-session and resume paths accordingly. Outside a git repository, resume also needs `--skip-git-repo-check` (observed in a live scratch-folder wrapper test, 2026-10-21). Without it, Codex refuses with "Not inside a trusted directory" and the wrapper falls back to a new session. The conversation is lost, and only stderr says so. The wrapper adds this flag there and only there.
-- **Close stdin so Codex does not wait for interactive input.** Use subprocess `input=""`.
+- **Close stdin so Codex does not wait for interactive input.** Use subprocess `input=""`. Left open, it waited until it was stopped, with the prompt as an argument too (observed `2026-12-25`, Codex CLI 0.177.3).

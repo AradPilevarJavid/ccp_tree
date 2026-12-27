@@ -2,7 +2,7 @@
 
 **Run headless Grok as a peer, builder or fresh reviewer.** Any agent can get a full Grok session: tools, repository instructions where Grok reads them, and a conversation that can continue. It is a partner from another model family, with the same standing as its caller. A peer argues a decision through, a builder takes a stage, and a reviewer has never seen the build. This reference covers briefs, modes and commands.
 
-Everything here was read from `grok --help` and run on Grok CLI 1.0.70, 2026-11-02, unless stated otherwise. The CLI changes often; check `grok --help` before relying on a flag.
+Everything here was read from `grok --help` and run on Grok CLI 1.0.70, 2026-11-02, unless stated otherwise. The peer and builder commands were run again on 1.0.116, Windows 11, 2026-12-25. The CLI changes often; check `grok --help` before relying on a flag.
 
 ## The partner discipline (compact)
 
@@ -28,7 +28,7 @@ Every mode shares four rules, each from a run that went wrong:
 - **Put the prompt in a file through `--prompt-file <brief>`.** Never use inline `-p "…"`. A long inline prompt trips the calling agent's permission classifier and the call is refused.
 - **Pass `--cwd <repo>` and close stdin on every call.** This selects the repository you mean. Use `< /dev/null`, because open stdin waits for input forever. Bare `grok` without a prompt flag opens the interactive screen and hangs without output.
 - **Read the output format you asked for.** `--output-format json` returns one object with `text`, `stopReason`, `sessionId`, `num_turns` and `usage`, which suits a calling agent. `plain` returns text alone.
-- **Effort and model are stated.** Use `--reasoning-effort xhigh` for anything needing judgement; the CLI's default is lower. `grok models` lists models and the default, `grok-4.7` on 2026-11-02; `-m <id>` pins one.
+- **Effort and model are stated.** Use `--reasoning-effort xhigh` for anything needing judgement; the CLI's default is lower. `grok models` lists models and the default, `grok-4.7` on 2026-11-02; `-m <id>` pins one. A subscription ran `grok-4.7-build` on 2026-12-25.
 
 ## Peer
 
@@ -49,6 +49,7 @@ grok --resume "$SID" --prompt-file "$S/turn-2.md" --cwd <repo> \
 
 - **Name the session with `--session-id <uuid>` and continue with `--resume <uuid>`.** Resume keeps its context: a word given in the first turn came back from the second (observed 2026-11-02). Save the id in a file beside the brief. Don't rely on `-c`: it continues whichever session ran most recently in the directory.
 - **`--always-approve` is what lets it read at all.** Without it, Grok can't approve its own reads and exits 0 after a sentence of preamble that reads like an answer. With the read-only allowlist above, approving everything approves only reading.
+- **A read-only peer's tools can't write, but hooks still run.** Hooks from the user's own settings and installed Claude Code plugins ran in such a run, and so did a trusted repository's (1.0.116, Windows 11, 2026-12-26). A hook runs any command with the user's rights, so use the reviewer's setup for a repository you don't control.
 - **Let a peer load the trusted folder's instructions and compatible skills.** In a folder Grok trusts, it reads the project's instruction files and skills found through Claude compatibility. `grok inspect` lists them. This suits a peer and is why the reviewer turns it off.
 
 ## Builder
@@ -64,13 +65,16 @@ grok --prompt-file "$S/stage-brief.md" --cwd <worktree> --session-id "$SID" \
 - **`--always-approve` approves every tool call, the shell included.** Use a git worktree of its own, never the tree you edit. The brief excludes operational changes: no pushes, deploys, applied migrations, provider-setting or secret changes, or production-credential reads (§ The partner discipline, 6). Development suites run within the brief's boundaries. `--deny MCPTool` blocks the machine's connected MCP servers, including a database's.
 - **Check the disk before believing a run happened.** Read `git status` and the named files. A run unable to write returns a reasoned report that reads exactly like one that did.
 - **Do not treat `--sandbox <profile>` as a write boundary.** It enforces only on supporting platforms; on Windows a sandboxed run still created a file (observed 2026-10-10).
-- **Run a small build first and read the disk.** This mode's command comes from `grok --help` 1.0.70. It had not been run end to end when written on 2026-11-02, because the calling agent's classifier refused a fully approved Grok session.
+- **Run a small build first and read the disk.** The calling agent's classifier can refuse a fully approved Grok session. This mode's command wrote its file, ran git and was resumed on 1.0.116, 2026-12-25; it also wrote outside its folder.
+- **Tell a builder to read `AGENTS.md`.** In a new folder that Grok didn't trust yet, neither `AGENTS.md` nor `CLAUDE.md` loaded (observed 2026-12-25).
 
 ## Reviewer
 
 **Apply `independent-review` for scope, brief, triage and the stopping rule.** Its wrapper uses this mode with `--reviewer grok`. The bare call below explains the flags. The wrapper also sets the turn cap and writes the subject, range's log and diffs to a file. The reviewer has no shell and reads that file.
 
 ```bash
+EMPTY="$(mktemp -d)"                                    # an empty home, so no installed Claude Code plugin loads
+GROK_HOME="${GROK_HOME:-$HOME/.grok}" HOME="$EMPTY" USERPROFILE="$EMPTY" \
 GROK_MEMORY=0 GROK_MANAGED_MCPS_ENABLED=false GROK_MANAGED_MCP_GATEWAY_TOOLS_ENABLED=false \
 GROK_CODEX_SESSIONS_ENABLED=false <and GROK_{CLAUDE,CURSOR}_{AGENTS,RULES,SKILLS,HOOKS,MCPS,SESSIONS}_ENABLED=false> \
 grok --prompt-file "$S/review-NNN-brief.md" --cwd <repo> \
@@ -83,8 +87,9 @@ grok --prompt-file "$S/review-NNN-brief.md" --cwd <repo> \
 
 Every part is load-bearing:
 
-- **Disable memory and compatibility sources for this review process.** The environment variables disable Grok memory, managed MCP servers and gateway tools, and reading of Codex sessions. They also disable every Claude and Cursor compatibility cell: instructions, rules, skills, hooks, MCP servers and sessions. Environment wins over Grok's config (measured with `grok inspect --json`, 1.0.70, 2026-10-30: all 13 cells off).
-- **Name any instruction files that still load in the report.** Run `grok inspect --json` with the same variables to list them. If it lists a hook or plugin that is not disabled, or fails, do not start the review: a reviewed repository's hooks would run on the user's machine, and the `independent-review` wrapper refuses then. In a trusted folder, this includes the project's instruction files and even a gitignored `CLAUDE.local.md`.
+- **Disable memory and compatibility sources for this review process.** The environment variables disable Grok memory, managed MCP servers and gateway tools, and reading of Codex sessions. They also disable every Claude and Cursor compatibility cell: instructions, rules, skills, hooks, MCP servers and sessions. Environment wins over Grok's config (measured with `grok inspect --json`, 1.0.70, 2026-10-30, and 1.0.116, 2026-12-26: all 13 cells off).
+- **Give the reviewer an empty home folder, and keep `GROK_HOME` for the sign-in.** Without it, the hooks of Claude Code plugins installed for the user ran in the round, with every cell off (1.0.116, Windows 11, 2026-12-26).
+- **Name any instruction files that still load in the report.** Run `grok inspect --json` with the same variables to list them. If it fails, or lists a plugin with `enabled: true` or a hook from a `.grok` folder or a plugin, do not start the review: a reviewed repository's hooks would run on the user's machine, and the `independent-review` wrapper refuses then. Hooks from `.claude` and `.cursor` settings are listed too, without a mark, but did not run with their cells off (1.0.116). In a trusted folder, this includes the project's instruction files and even a gitignored `CLAUDE.local.md`.
 - **Approve reads with `--always-approve` and reject rounds with short output.** Without approval, the round exits 0 after a sentence of preamble that reads as "found nothing". Length is the only tell; a genuinely empty round still argues its way there over paragraphs.
 - **Use `--tools read_file,grep,list_dir` as the review's write boundary.** This allowlist prevents editing the tree being scored. Not `--sandbox read-only`, and not a denylist such as `--disallowed-tools edit,write`, which leaves shell and edit access. Observed on Windows, 2026-10-10: those two flags together still allowed file creation; the allowlist did not. Without a shell the reviewer cannot run git, so write the subject to disk first.
 - **Block the access that the built-in tool allowlist leaves open.** Use `--disallowed-tools search_tool,use_tool`, the `--deny` rules and `--disable-web-search`. `--tools` covers built-ins only; MCP meta-tools and every connected server otherwise remain available. `--disallowed-tools` wins over `--tools`; a deny rule wins over `--always-approve`. Asked to write, call MCP tools and run a shell, a round with these flags did none of them (observed 2026-10-10).
@@ -105,4 +110,4 @@ The session started with only your brief and used its mode's flags; you read its
 
 ## Related guidance
 
-**Apply `independent-review` for the review loop and its wrapper.** Open `references/claude.md` and `references/codex.md` to drive those CLIs the same way. Use `SKILL.md` to brief and verify any delegate.
+**Apply `independent-review` for the review loop and its wrapper.** Open `references/claude-code.md` and `references/codex.md` to drive those CLIs the same way. Use `SKILL.md` to brief and verify any delegate.

@@ -76,7 +76,8 @@ Exit codes:
     1  usage / environment problem (no binary, bad path, missing flag)
     2  FAILED ROUND: short report; Codex had no successful command, ran an
        outside MCP tool, searched the web, changed a file, or returned missing
-       events, no agent_message, or a failed turn despite exit 0
+       events, no agent_message, or a failed turn despite exit 0; Claude Code
+       refused the request, ended with an error or sent no result
     3  the reviewer answered that its account is out of usage: the round did
        not run; the message gives the next installed reviewer or --subject-only
     N  the reviewer's own non-zero exit, passed through
@@ -96,6 +97,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -121,7 +123,7 @@ DEFAULT_MIN_CHARS = 800
 OUT_OF_USAGE = re.compile(
     r"usage balance (?:is )?exhausted|insufficient (?:credits?|balance|funds)|credit balance is too low"
     r"|exceeded your (?:current )?quota|\b402\b[^\n]{0,40}(?:payment required|balance|credits?|quota)"
-    r"|you['’]ve hit your (?:usage )?limit\b",
+    r"|you['’]ve hit your (?:(?:usage|session|weekly|opus|sonnet|fable) )?limit\b",
     re.IGNORECASE,
 )
 
@@ -172,7 +174,7 @@ REVIEW_FLAGS = [
 CLAUDE_READ_ONLY_TOOLS = "Read,Grep,Glob"
 CLAUDE_REVIEW_FLAGS = [
     "-p", "--restricted", "--tools", CLAUDE_READ_ONLY_TOOLS, "--strict-mcp-config",
-    "--no-session-persistence", "--output-format", "text",
+    "--no-session-persistence", "--output-format", "stream-json", "--verbose",
 ]
 
 # The Reviewer section of references/codex.md in the delegation skill gives
@@ -657,11 +659,60 @@ def compose_prompt(cwd: Path, brief: Path, subject: Path | None, lines: int = 0)
 def build_claude_command(claude_bin: str, args: argparse.Namespace, brief: Path) -> list[str]:
     # The prompt goes on stdin (never inline, as for Grok). The subject file sits
     # in the git directory, which for a worktree is outside the checkout: --add-dir
-    # lets the read-only tools reach it. Highest effort, as for Grok.
-    cmd = [claude_bin, *CLAUDE_REVIEW_FLAGS, "--add-dir", str(brief.parent), "--effort", "max"]
+    # lets the read-only tools reach it.
+    cmd = [claude_bin, *CLAUDE_REVIEW_FLAGS, "--add-dir", str(brief.parent), "--effort", args.effort]
     if args.model:
         cmd += ["--model", args.model]
     return cmd
+
+
+def read_claude_events(raw: str) -> tuple[str, list[str], str]:
+    """The report, the notes to print and the reason the round failed, from Claude Code's events.
+
+    A request its safeguards flag is refused, or retried on another model that then finishes the
+    session (Claude Code's model configuration docs, read 2026-12-22). Plain text output shows neither.
+    """
+    result, models, notes, refused, error_text = None, [], [], False, ""
+    for line in raw.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        kind, subtype = event.get("type"), event.get("subtype")
+        if kind == "assistant":
+            model = (event.get("message") or {}).get("model")
+            if model and model != "<synthetic>" and model not in models:
+                models.append(model)
+            if event.get("error"):  # Claude Code's own message about a failed request, such as a limit
+                content = (event.get("message") or {}).get("content")
+                text = " ".join(str(part.get("text") or "") for part in content
+                                if isinstance(part, dict)) if isinstance(content, list) else str(content or "")
+                if text and text not in error_text:  # a later generic failure must not hide a limit
+                    error_text = f"{error_text}\n{text}".strip()
+        elif kind == "system" and subtype == "model_refusal_fallback":
+            notes.append(f"Claude Code's safeguards blocked a request on {event.get('original_model') or 'the first model'} "
+                         f"and moved the round to {event.get('fallback_model') or 'another model'}: "
+                         "name that reviewer in the round's report")
+        elif kind == "system" and subtype == "model_refusal_no_fallback":
+            refused = True
+        elif kind == "result":
+            result = event
+    if models:
+        notes.insert(0, "answered by " + ", then ".join(models))
+    if result is None:
+        # Never hand back the events: they hold every file the reviewer read.
+        return error_text, notes, "Claude Code sent no result, so there is no report"
+    report = result.get("result") or "; ".join(str(e) for e in result.get("errors") or [])
+    subtype = result.get("subtype")
+    if refused or result.get("stop_reason") == "refusal":
+        return report, notes, "Claude Code refused the request, so the round did not finish"
+    if result.get("is_error") or subtype != "success":
+        if error_text and error_text not in report:  # a limit can come first, then a generic failure
+            report = f"{error_text}\n{report}"
+        return report, notes, f"Claude Code ended with an error ({subtype or 'no subtype'}), so the text is no report"
+    return report, notes, ""
 
 
 def windows_sandbox_mode(override: str | None = None) -> str:
@@ -798,6 +849,8 @@ class CodexEvents:
             return "no JSON events parsed; there is no record that a Codex review ran."
         if not self.has_report:
             return "no agent_message event; Codex returned no review report."
+        if not self.report.strip():
+            return "the last agent_message is empty; Codex returned no review report."
         if self.outside_calls:
             return ("outside MCP tool completed: " + ", ".join(self.outside_calls)
                     + "; the review used a server the isolation flags did not exclude.")
@@ -888,19 +941,29 @@ def finish_codex_round(raw: str, stderr: str, args: argparse.Namespace, elapsed:
 # Grok's own isolation, per process: its memory, its managed MCP configs and gateway tools, every Claude and
 # Cursor compatibility cell (their instructions, rules, skills, hooks, MCP servers and session reading) and
 # Codex's session reading. The environment wins over config.toml; measured with `grok inspect --json` on
-# Grok 1.0.70, 2026-10-30: all 13 compatibility cells off, and the 19 entries they gated disabled.
+# Grok 1.0.70, 2026-10-30, and 1.0.116, 2026-12-26: all 13 compatibility cells off.
 GROK_ISOLATION = {"GROK_MEMORY": "0", "GROK_MANAGED_MCPS_ENABLED": "false",
                   "GROK_MANAGED_MCP_GATEWAY_TOOLS_ENABLED": "false", "GROK_CODEX_SESSIONS_ENABLED": "false",
                   **{f"GROK_{tool}_{cell}_ENABLED": "false" for tool in ("CLAUDE", "CURSOR")
                      for cell in ("AGENTS", "RULES", "SKILLS", "HOOKS", "MCPS", "SESSIONS")}}
 
 
-def grok_still_on(grok_bin: str, cwd: str) -> str:
-    """What a Grok run in `cwd` still loads with GROK_ISOLATION set, read from `grok inspect --json`:
+def grok_env() -> dict[str, str]:
+    """GROK_ISOLATION and an empty home folder, with GROK_HOME kept for the sign-in. The isolation leaves the
+    user's installed Claude Code plugins on, and their hooks ran in the round; Grok finds them through the home
+    folder (observed on Grok 1.0.116, Windows 11, 2026-12-26)."""
+    home = tempfile.mkdtemp(prefix="review-home-")
+    atexit.register(shutil.rmtree, home, ignore_errors=True)
+    return {**os.environ, **GROK_ISOLATION, "HOME": home, "USERPROFILE": home,
+            "GROK_HOME": os.environ.get("GROK_HOME") or str(Path.home() / ".grok")}
+
+
+def grok_still_on(grok_bin: str, cwd: str, env: dict[str, str]) -> str:
+    """What a Grok run in `cwd` still loads with grok_env() set, read from `grok inspect --json`:
     in a folder Grok trusts that includes the project's own instruction files, CLAUDE.local.md among them."""
     try:
-        p = subprocess.run([grok_bin, "inspect", "--json"], cwd=cwd, env={**os.environ, **GROK_ISOLATION},
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        p = subprocess.run([grok_bin, "inspect", "--json"], cwd=cwd, env=env, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=120)
         if p.returncode:
             sys.exit(f"[review.py] refusing to start Grok: `grok inspect` exited {p.returncode}")
         d = json.loads(p.stdout)
@@ -913,18 +976,34 @@ def grok_still_on(grok_bin: str, cwd: str) -> str:
     ):
         sys.exit("[review.py] refusing to start Grok: `grok inspect` did not confirm hook and plugin status")
 
-    def on(key):
-        return [x for x in d.get(key) or [] if isinstance(x, dict) and x.get("compatibilityStatus") != "disabled"]
+    # Grok 1.0.116 lists the hooks in Claude's and Cursor's settings with no "disabled" mark while their cell is
+    # off, and does not run them; it does run hooks from .grok folders and from plugins (observed 2026-12-26).
+    compat = d.get("externalCompat") if isinstance(d.get("externalCompat"), dict) else {}
+    hooks_off = {f".{c.get('vendor')}" for c in compat.get("cells") or []
+                 if isinstance(c, dict) and c.get("surface") == "hooks" and c.get("enabled") is False}
 
-    active = [key for key in guarded if on(key)]
-    if active:
-        sys.exit("[review.py] refusing to start Grok: `grok inspect` reports enabled " + " and ".join(active))
+    def source(x):
+        return x.get("source") if isinstance(x.get("source"), dict) else {}
+
+    def is_on(key, x):
+        if x.get("compatibilityStatus") == "disabled" or (key == "plugins" and x.get("enabled") is False):
+            return False
+        folder = re.split(r"[\\/]+", str(source(x).get("path") or "").rstrip("\\/"))[-1]
+        return not (key == "hooks" and source(x).get("type") in ("user", "project") and folder in hooks_off)
+
+    def on(key):
+        return [x for x in d.get(key) or [] if isinstance(x, dict) and is_on(key, x)]
 
     def label(x):
-        src = x.get("source") if isinstance(x.get("source"), dict) else {}
-        if "target" in x:  # a hook: its event and source only; its command or URL can carry a token
-            return f"{x.get('event') or 'hook'} ({src.get('plugin_name') or src.get('type') or '?'})"
+        src = source(x)
+        if "event" in x:  # a hook: its event and source only; its command or URL can carry a token
+            return f"{x['event']} from {src.get('plugin_name') or src.get('path') or src.get('type') or '?'}"
         return str(x.get("path") or x.get("name") or src.get("path") or src.get("plugin_name") or "?")
+
+    active = [f"{key} ({', '.join(label(x) for x in on(key))})" for key in guarded if on(key)]
+    if active:
+        sys.exit("[review.py] refusing to start Grok: `grok inspect` reports enabled " + " and ".join(active)
+                 + ". They would run during the review: turn them off, or choose another --reviewer")
 
     skills = on("skills")
     bundled = sum(1 for s in skills if (s.get("source") or {}).get("type") == "bundled")
@@ -1014,7 +1093,7 @@ def main() -> None:
         metavar="LEVEL",
         choices=["low", "medium", "high", "xhigh"],
         default="xhigh",
-        help="Grok/Codex reasoning effort (default: xhigh); Claude Code always uses max",
+        help="Reasoning effort, for every reviewer (default and ceiling: xhigh)",
     )
     parser.add_argument("--max-turns", type=int, default=60, metavar="N",
                         help="Grok turn cap (default: 60); Codex has no turn cap, so this does not apply")
@@ -1117,7 +1196,7 @@ def main() -> None:
             print("  command: " + shlex.join(build_codex_command(binary, args)))
         if reviewer == "grok":
             print("  memory, managed MCP servers, and Claude, Cursor and Codex compatibility off for the run; "
-                  + grok_still_on(binary, args.cwd or os.getcwd()))
+                  + grok_still_on(binary, args.cwd or os.getcwd(), grok_env()))
         wanted = (grok_flags + ["--reasoning-effort", "--sandbox", "--model"] if reviewer == "grok"
                   else claude_flags + ["--model"] if reviewer == "claude" else codex_flags)
         for flag in wanted:
@@ -1186,7 +1265,7 @@ def main() -> None:
             args.max_turns = needed
     if reviewer == "grok":
         cmd = build_command(binary, args, prompt)
-        stdin, env = "", {**os.environ, **GROK_ISOLATION}
+        stdin, env = "", grok_env()
     elif reviewer == "codex":
         cmd = build_codex_command(binary, args)
         stdin, env = prompt.read_text(encoding="utf-8"), os.environ.copy()
@@ -1195,6 +1274,9 @@ def main() -> None:
         stdin = prompt.read_text(encoding="utf-8")
         env = {**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
         env.pop("CLAUDE_CODE_EFFORT_LEVEL", None)  # it overrides --effort and would lower the round
+        if env.get("ANTHROPIC_API_KEY"):
+            sys.stderr.write("[review.py] note: ANTHROPIC_API_KEY is set, so this round bills that key per token, "
+                             "not a Claude subscription; unset it for this call to use the subscription\n")
 
     if args.dry_run:
         print(" ".join(cmd) + ("" if reviewer == "grok" else f" < {prompt}"))
@@ -1205,7 +1287,7 @@ def main() -> None:
             atexit.register(f.unlink, missing_ok=True)
     sys.stderr.write(f"[review.py] {brief.name} -> {args.cwd_resolved} ({reviewer})\n")
     if reviewer == "grok":
-        sys.stderr.write(f"[review.py] {grok_still_on(binary, str(args.cwd_resolved))}\n")
+        sys.stderr.write(f"[review.py] {grok_still_on(binary, str(args.cwd_resolved), env)}\n")
     elif reviewer == "codex":
         sys.stderr.write(f"[review.py] {CODEX_ISOLATION}\n")
     started = time.time()
@@ -1234,7 +1316,11 @@ def main() -> None:
     if reviewer == "codex":
         finish_codex_round(proc.stdout or "", proc.stderr or "", args, elapsed, proc.returncode)
         return
-    out = proc.stdout or ""
+    out, problem = proc.stdout or "", ""
+    if reviewer == "claude":
+        out, notes, problem = read_claude_events(out)
+        for note in notes:
+            sys.stderr.write(f"[review.py] {note}\n")
     body = out.strip()
 
     if args.out:
@@ -1247,6 +1333,8 @@ def main() -> None:
         sys.stderr.write(f"[review.py] {reviewer} exited {proc.returncode} after {elapsed:.0f}s\n")
         if stderr:
             sys.stderr.write(stderr)
+        if problem:
+            sys.stderr.write(f"[review.py] {problem}\n")
         sys.stdout.write(out)
         out_of_usage(reviewer, out, usage_text)
         sys.exit(proc.returncode)
@@ -1259,7 +1347,14 @@ def main() -> None:
     if args.out:
         summary += f", written to {args.out}"
 
-    if len(body) < args.min_chars:
+    if not body and not problem:
+        problem = f"{reviewer} sent an empty report"
+    if problem:
+        out_of_usage(reviewer, out, usage_text)
+        sys.stderr.write(f"{summary}\n[review.py] FAILED ROUND: {problem}.\n")
+        sys.exit(2)
+
+    if len(body) < args.min_chars and reviewer != "claude":  # Claude Code marks a limit as an error result
         out_of_usage(reviewer, out, usage_text)
 
     if len(body) < args.min_chars and not args.allow_short:

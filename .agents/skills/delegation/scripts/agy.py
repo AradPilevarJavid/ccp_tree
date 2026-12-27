@@ -29,12 +29,15 @@ import time
 import uuid
 from pathlib import Path
 
+import deck_check
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 TAG = "[agy.py]"
 WINDOWS = platform.system() == "Windows"
+LINUX = platform.system() == "Linux"
 TIMEOUT_GRACE = 5
 ALL_FLAGS = {"-p", "--output-format", "--print-timeout", "--settings", "--sandbox",
              "--conversation", "--model", "--effort", "--add-dir"}
@@ -854,7 +857,11 @@ def make_command(binary, mode, model, effort, session, dirs, args, brief, settin
     denies = [x for x in DENY[mode] if not (x == "mcp(*)" and mode == "build" and args.mcp)]
     if mode == "build" and not args.no_sandbox:
         denies.append("unsandboxed(*)")
-    settings = json.dumps({"permissions": {"deny": denies}}, separators=(",", ":"))
+    permissions = {"deny": denies}
+    if LINUX and mode == "build" and args.no_sandbox:
+        # There agy refuses every headless write and command it was not allowed (1.6.0 and 1.6.4, 2026-12-25).
+        permissions["allow"] = ["command(*)", "write_file(*)"]
+    settings = json.dumps({"permissions": permissions}, separators=(",", ":"))
     if settings_path:
         Path(settings_path).write_text(settings, encoding="utf-8")
         settings = str(settings_path)
@@ -990,10 +997,11 @@ def parser():
     p.add_argument("--read", metavar="FILE", help="Prompt file, or - for stdin")
     p.add_argument("--mode", choices=("consult", "build", "review"))
     p.add_argument("--model")
-    p.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"))
+    p.add_argument("--effort", choices=("low", "medium", "high", "xhigh"))
     p.add_argument("--cwd", default=".")
     p.add_argument("--add-dir", action="append", default=None)
     p.add_argument("--attach", action="append", default=[], metavar="FILE", help="Copy a named input into the prepared handoff folder (repeatable)")
+    p.add_argument("--deck", metavar="FILE", help=deck_check.HELP)
     p.add_argument("--timeout", type=float, default=3600)
     p.add_argument("--log", help="Append raw events, flushing each line")
     p.add_argument("--out", help="Answer file; raw events go to FILE.events.jsonl")
@@ -1306,6 +1314,10 @@ def run_main(args):
         raise Failure("review forbids user --add-dir; copy each required input with --attach FILE")
     if mode == "review" and args.session:
         raise Failure("review always starts fresh; --session is invalid")
+    if mode == "build" and not session and not args.dry_run:
+        waiting = deck_check.problem(args.deck)
+        if waiting:
+            raise Failure(waiting)
     if args.mcp and mode != "build":
         raise Failure("--mcp is available only in build")
     if args.no_sandbox and mode != "build":
@@ -1316,6 +1328,7 @@ def run_main(args):
         raise Failure("--rev is available only in review")
     model = args.model or (state.get("model") if same else None)
     effort = args.effort or (state.get("effort") if same else None)
+    effort = "xhigh" if effort == "max" else effort  # saved before the ceiling was xhigh
     dirs = resolved_dirs(args.add_dir if args.add_dir is not None else (state.get("add_dirs", []) if same else []))
     if same and args.mode and state.get("mode") != args.mode:
         warning("resumed conversation changes mode from " + state["mode"] + " to " + mode + "; previous context remains")

@@ -16,7 +16,7 @@
 
 | Role | Mode | What it can do | Session |
 |---|---|---|---|
-| Peer — argue a framing, pressure-test a claim, a second opinion on a plan | `consult` (default) | Read, Grep, Glob and the read-only shell (`git log`, `git diff`, `git status`); every write is denied | continued turn after turn |
+| Peer — argue a framing, pressure-test a claim, a second opinion on a plan | `consult` (default) | Read, Grep and Glob, with no shell, so nothing it can call writes; put any `git log` or `git diff` it needs in a file the brief names | continued turn after turn |
 | Builder — a stage with a goal, its binding decisions and how to prove it | `build` | Edits, shell, tests; a classifier reviews each action (auto mode) | continued within the stage |
 | Reviewer — fresh eyes on an artifact, a plan, a change | `review` | Read, Grep, Glob only; no settings, hooks, plugins, MCP, project instructions or memory | always new, never saved |
 
@@ -35,11 +35,11 @@
 
 ```bash
 python <skill dir>/scripts/claude_agent.py --new --cwd <repo> --read <brief file>
-python <skill dir>/scripts/claude_agent.py --new --mode build --cwd <worktree> --read <stage brief>
+python <skill dir>/scripts/claude_agent.py --new --mode build --cwd <worktree> --deck <STATUS.md> --read <stage brief>
 python <skill dir>/scripts/claude_agent.py --mode review --cwd <repo> --read <review brief>
 ```
 
-**Run a partner on the strongest model the account offers.** `--model opus` tracks the newest Opus; `best` picks Fable where the account has it. The wrapper sends `xhigh` effort by default and `max` for a review. Without an explicit level, Opus, Sonnet and Haiku 5.5 run at `medium` (model configuration docs, read 2026-10-24).
+**Run a partner on the strongest model the account offers.** `--model opus` tracks the newest Opus; `best` picks Fable where the account has it. The wrapper sends `xhigh` effort by default, in every mode, and refuses `max` (`SKILL.md` § Model and effort). Without an explicit level, Opus, Sonnet and Haiku 5.5 run at `medium` (model configuration docs, read 2026-10-24).
 
 ## Follow-up turns
 
@@ -81,8 +81,9 @@ The answer came from a session that started with only your brief. You read its e
 |---|---|---|
 | `--mode` | `consult`; a resume keeps the session's last mode | `consult` / `build` / `review` (table below). Applied on every turn. |
 | `--model` | the CLI's | Alias or full id. Remembered and re-sent on every resume. |
-| `--effort` | `xhigh`; review `max` | `low` … `max`. Remembered and re-sent on every resume, which does not keep it. |
+| `--effort` | `xhigh` | `low` … `xhigh`. Remembered and re-sent on every resume, which does not keep it. |
 | `--cwd DIR` | current directory | Where the session works; sessions are scoped to it. |
+| `--deck FILE` | — | The initiative's `STATUS.md`, or `none` for a single handoff. A new build stops without it (`scripts/deck_check.py` says what it reads). |
 | `--add-dir DIR` | — | Extra directory the tools may reach; repeatable; re-sent on resume. |
 | `--budget USD` | none | `--max-budget-usd`: stops the run at that estimated spend. |
 | `--max-turns N` | none | Stops after N agentic turns. |
@@ -96,7 +97,7 @@ The answer came from a session that started with only your brief. You read its e
 
 | Mode | Flags |
 |---|---|
-| `consult` | `--permission-mode dontAsk --permission-prompts none --tools Read,Grep,Glob,Bash --strict-mcp-config` |
+| `consult` | `--permission-mode dontAsk --permission-prompts none --tools Read,Grep,Glob --strict-mcp-config` |
 | `build` | `--permission-mode auto --permission-prompts none --strict-mcp-config` (default tools) |
 | `review` | `--restricted --tools Read,Grep,Glob --strict-mcp-config --permission-mode dontAsk --permission-prompts none --no-session-persistence`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, and `CLAUDE_CODE_EFFORT_LEVEL` removed |
 
