@@ -1,5 +1,6 @@
-use crate::{escape_controls, LocalProvider};
+use crate::{cli_model_paths, escape_controls};
 use anyhow::{ensure, Context as _, Result};
+use ccp_tree::services::retrieval::LocalProvider;
 use ccp_tree::{
     cli::ExplainCommand,
     explain::{Context, DEFAULT_CHUNKS, DEFAULT_CONTEXT_TOKENS},
@@ -85,7 +86,7 @@ pub(super) fn run(command: ExplainCommand) -> Result<()> {
 
     explain_index(
         &command,
-        &mut LocalProvider::new(&command.model),
+        &mut LocalProvider::new(&cli_model_paths(&command.model)),
         llm.as_ref(),
         destination.as_deref(),
         &mut io::stderr(),

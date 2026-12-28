@@ -1,0 +1,1 @@
+{"schema_version":1,"mode":"lexical","results":[{"path":"auth.rs","start_line":1,"end_line":1,"symbol_kind":"function","symbol":"verify_token","rank":1,"score":1.8992805755395682e-6,"lexical_rank":1,"semantic_rank":null}]}

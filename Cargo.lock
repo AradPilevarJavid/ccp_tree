@@ -227,6 +227,7 @@ dependencies = [
  "regex",
  "ring",
  "rusqlite",
+ "rustix",
  "semver",
  "serde",
  "serde_json",

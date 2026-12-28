@@ -1,0 +1,16 @@
+# Project Statistics
+- Files: 5
+- Directories: 0
+- Total lines: 5
+- Total size: 699 bytes
+
+# Project Structure
+
+```
+fixture/
+├── auth.rs
+├── blob.bin
+├── large.txt
+├── notebook.ipynb
+└── unicode.txt
+```

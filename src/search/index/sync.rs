@@ -41,13 +41,38 @@ impl IndexLocation {
         options: &IndexOptions,
         scan: impl FnOnce() -> Result<ScanReport>,
     ) -> Result<IndexReport> {
+        self.synchronize_from(
+            options,
+            || Ok((complete_inventory(scan()?)?, ())),
+            |parser, path, inventory, ()| {
+                chunk_inventory_file(
+                    parser,
+                    self.root(),
+                    path,
+                    inventory,
+                    &options.scan,
+                    options.chunk,
+                )
+            },
+            || Ok(()),
+        )
+    }
+
+    pub(crate) fn synchronize_from<T>(
+        &self,
+        options: &IndexOptions,
+        inventory: impl FnOnce() -> Result<(FileInventory, T)>,
+        mut chunk: impl FnMut(&mut SourceParser, &Path, &FileInventory, &T) -> Result<ChunkedFile>,
+        check: impl Fn() -> Result<()>,
+    ) -> Result<IndexReport> {
+        check()?;
         let mut connection = self.connect(true)?;
         let tx = connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .context(
                 "Cannot start index transaction; if locked, retry, or if corrupt, preserve the index and choose a fresh --index-dir",
             )?;
-        let inventory = complete_inventory(scan()?)?;
+        let (inventory, captured) = inventory()?;
         self.prepare(&tx)?;
         let settings = settings(options)?;
         let previous_settings: Option<String> = tx.query_row(
@@ -67,6 +92,7 @@ impl IndexLocation {
         let (mut added, mut modified, mut unchanged, mut reprocessed) = (0, 0, 0, 0);
         let mut parser = SourceParser::new();
         for (path, file) in &inventory {
+            check()?;
             let key = path.as_os_str().as_encoded_bytes();
             let old = previous.remove(key);
             match &old {
@@ -78,15 +104,7 @@ impl IndexLocation {
                 }
                 Some(_) => {}
             }
-            let chunked = chunk_inventory_file(
-                &mut parser,
-                self.root(),
-                path,
-                &inventory,
-                &options.scan,
-                options.chunk,
-            )
-            .with_context(|| {
+            let chunked = chunk(&mut parser, path, &inventory, &captured).with_context(|| {
                 format!(
                     "Cannot process {}; rerun indexing after the source is stable",
                     path.display()
@@ -98,6 +116,7 @@ impl IndexLocation {
         }
         let removed = previous.len();
         for (id, _) in previous.into_values() {
+            check()?;
             tx.execute("DELETE FROM files WHERE id = ?1", [id])?;
         }
         tx.execute(
@@ -106,6 +125,7 @@ impl IndexLocation {
             [settings],
         )?;
         let status = self.read_status(&tx)?;
+        check()?;
         tx.commit()
             .context("Cannot commit index update; retry if another index operation is running")?;
         Ok(IndexReport {

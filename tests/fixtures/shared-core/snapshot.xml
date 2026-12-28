@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="fixture">
+  <statistics files="5" directories="0" lines="5" size="699"/>
+  <tree>
+    <file name="auth.rs"/>
+    <file name="blob.bin"/>
+    <file name="large.txt"/>
+    <file name="notebook.ipynb"/>
+    <file name="unicode.txt"/>
+  </tree>
+  <files>
+    <file path="auth.rs"><content>pub fn verify_token() {}
+fn helper() {}
+</content></file>
+    <file path="blob.bin" binary="true" mime="application/octet-stream" detected-by="file extension" size="5" extension="bin"/>
+    <file path="large.txt" too-large="true" mime="text/plain" detected-by="file extension" size="512" extension="txt" limit="256"/>
+    <file path="notebook.ipynb"><content>{"cells":[{"cell_type":"markdown","source":["Hello"],"metadata":{}}],"metadata":{},"nbformat":4,"nbformat_minor":5}
+</content></file>
+    <file path="unicode.txt"><content>سلام 🦀
+second line
+</content></file>
+  </files>
+</project>

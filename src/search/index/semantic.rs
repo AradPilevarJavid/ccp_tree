@@ -43,6 +43,16 @@ impl IndexLocation {
         provider: &mut impl EmbeddingProvider,
         update: EmbeddingUpdate,
     ) -> Result<EmbeddingReport> {
+        self.synchronize_embeddings_checked(provider, update, || Ok(()))
+    }
+
+    pub(crate) fn synchronize_embeddings_checked(
+        &self,
+        provider: &mut impl EmbeddingProvider,
+        update: EmbeddingUpdate,
+        check: impl Fn() -> Result<()>,
+    ) -> Result<EmbeddingReport> {
+        check()?;
         let model = provider.model().clone();
         validate_model(&model)?;
         let mut connection = self.connect_for_embedding()?;
@@ -85,6 +95,7 @@ impl IndexLocation {
         let mut insert =
             tx.prepare("INSERT INTO chunk_embeddings(chunk_id, vector) VALUES (?1, ?2)")?;
         loop {
+            check()?;
             let mut ids = Vec::with_capacity(BATCH_SIZE);
             let mut inputs = Vec::with_capacity(BATCH_SIZE);
             let mut rows = select.query(params![after, BATCH_SIZE as u32])?;
@@ -119,6 +130,7 @@ impl IndexLocation {
         }
         drop(insert);
         drop(select);
+        check()?;
         tx.commit().context("Cannot commit embeddings")?;
         Ok(EmbeddingReport {
             generated,

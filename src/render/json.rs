@@ -127,8 +127,8 @@ fn render_document(
     stats: &ProjectStats,
     include_tokens: bool,
     cache: &mut FileInspectionCache,
+    git_metadata: Option<&GitMetadata>,
 ) -> String {
-    let git_metadata = detect_git_metadata(&snapshot.root);
     let mut files = Vec::new();
 
     for path in collect_files(&snapshot.tree, &snapshot.root) {
@@ -195,7 +195,7 @@ fn render_document(
     let document = JsonDocument {
         project: root_display_name(&snapshot.root),
         statistics: statistics_to_json(stats, include_tokens),
-        git: git_to_json(git_metadata.as_ref()),
+        git: git_to_json(git_metadata),
         tree: entries_to_json(&snapshot.tree),
         files,
     };
@@ -247,8 +247,35 @@ pub fn render_json_with_cache(
     include_tokens: bool,
     cache: &mut FileInspectionCache,
 ) -> String {
+    let git = detect_git_metadata(&snapshot.root);
+    render_json_with_metadata(
+        snapshot,
+        max_size,
+        options,
+        include_tokens,
+        cache,
+        git.as_ref(),
+    )
+}
+
+pub(crate) fn render_json_with_metadata(
+    snapshot: &Snapshot,
+    max_size: u64,
+    options: &ContentOptions,
+    include_tokens: bool,
+    cache: &mut FileInspectionCache,
+    git_metadata: Option<&GitMetadata>,
+) -> String {
     let mut stats = compute_stats_with_cache(snapshot, max_size, options, cache);
-    let mut document = render_document(snapshot, max_size, options, &stats, include_tokens, cache);
+    let mut document = render_document(
+        snapshot,
+        max_size,
+        options,
+        &stats,
+        include_tokens,
+        cache,
+        git_metadata,
+    );
 
     if include_tokens {
         for _ in 0..10 {
@@ -257,7 +284,15 @@ pub fn render_json_with_cache(
                 break;
             }
             stats.estimated_tokens = estimated_tokens;
-            document = render_document(snapshot, max_size, options, &stats, include_tokens, cache);
+            document = render_document(
+                snapshot,
+                max_size,
+                options,
+                &stats,
+                include_tokens,
+                cache,
+                git_metadata,
+            );
         }
     }
 

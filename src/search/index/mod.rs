@@ -11,3 +11,16 @@ pub use hybrid::{HybridResult, DEFAULT_RRF_K};
 pub use lexical::{SearchOptions, SearchResult, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT};
 pub use semantic::{EmbeddingReport, EmbeddingUpdate, SemanticResult};
 pub use sync::{IndexOptions, IndexReport};
+
+pub(crate) fn validate_search(
+    query: &str,
+    options: &SearchOptions,
+    lexical: bool,
+) -> anyhow::Result<()> {
+    if lexical {
+        lexical::lexical_query(query, options)?;
+    } else {
+        lexical::search_filter(options)?;
+    }
+    Ok(())
+}

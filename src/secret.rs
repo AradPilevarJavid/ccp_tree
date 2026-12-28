@@ -4,7 +4,7 @@ use regex::Regex;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct SecretFinding {
     pub path: PathBuf,
     pub line: usize,
@@ -47,19 +47,22 @@ pub fn scan_snapshot_for_secrets_with_cache(
             .to_path_buf();
 
         for (line_index, line) in text.lines().enumerate() {
-            for pattern in secret_patterns() {
-                if pattern.regex.is_match(line) {
-                    findings.push(SecretFinding {
-                        path: relative.clone(),
-                        line: line_index + 1,
-                        kind: pattern.kind,
-                    });
-                }
-            }
+            findings.extend(candidate_kinds(line).map(|kind| SecretFinding {
+                path: relative.clone(),
+                line: line_index + 1,
+                kind,
+            }));
         }
     }
 
     findings
+}
+
+pub(crate) fn candidate_kinds(line: &str) -> impl Iterator<Item = &'static str> + '_ {
+    secret_patterns()
+        .iter()
+        .filter(move |pattern| pattern.regex.is_match(line))
+        .map(|pattern| pattern.kind)
 }
 
 fn secret_patterns() -> &'static [SecretPattern] {

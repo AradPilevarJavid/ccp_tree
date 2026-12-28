@@ -438,6 +438,13 @@ remain available.
 
 ---
 
+## Rust library
+
+The `ccp_tree::services` modules expose typed snapshots, scoped source reads,
+indexed retrieval, offline readiness, and blueprint preview and apply for Rust
+adapters. See the [shared core contracts](examples/shared-core.md) for request
+and response types, workspace policy, and API boundaries.
+
 ## Quick Start
 
 Work from any directory; by default `ccp` scans the current folder.

@@ -1,0 +1,16 @@
+==== auth.rs ====
+pub fn verify_token() {}
+fn helper() {}
+
+==== blob.bin ====
+[Binary file not shown; MIME: application/octet-stream; detected by: file extension; size: 5 bytes; detected extension: bin]
+
+==== large.txt ====
+[File too large; MIME: text/plain; detected by: file extension; size: 512 bytes; detected extension: txt; limit: 256 bytes]
+
+==== notebook.ipynb ====
+{"cells":[{"cell_type":"markdown","source":["Hello"],"metadata":{}}],"metadata":{},"nbformat":4,"nbformat_minor":5}
+
+==== unicode.txt ====
+سلام 🦀
+second line

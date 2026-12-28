@@ -37,7 +37,9 @@ pub enum InspectedFile {
     TooLarge { metadata: FileMetadata, limit: u64 },
 }
 
-#[derive(Debug, Clone, Copy, Default, Hash, PartialEq, Eq)]
+#[derive(
+    Debug, Clone, Copy, Default, Hash, PartialEq, Eq, serde::Serialize, serde::Deserialize,
+)]
 pub struct ContentOptions {
     pub max_chars: Option<u64>,
     pub head: Option<usize>,
@@ -60,6 +62,20 @@ struct CachedInspection {
 impl FileInspectionCache {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub(crate) fn insert_inspection(
+        &mut self,
+        path: &Path,
+        max_size: u64,
+        options: &ContentOptions,
+        file: InspectedFile,
+        size: u64,
+    ) {
+        self.entries.insert(
+            (path.to_owned(), max_size, *options),
+            CachedInspection { file, size },
+        );
     }
 
     pub fn inspect(
@@ -161,27 +177,32 @@ fn inspect_file_with_metadata(
     }
 
     let bytes = fs::read(path)?;
+    Ok(inspect_bytes(path, bytes, metadata.len(), options))
+}
+
+pub(crate) fn inspect_bytes(
+    path: &Path,
+    bytes: Vec<u8>,
+    size: u64,
+    options: &ContentOptions,
+) -> InspectedFile {
     let detection_bytes = &bytes[..bytes.len().min(MIME_DETECTION_BYTES)];
 
     if has_binary_content_signature(detection_bytes) || looks_binary(detection_bytes) {
-        return Ok(InspectedFile::Binary(detect_file_metadata(
-            path,
-            detection_bytes,
-            metadata.len(),
-        )));
+        return InspectedFile::Binary(detect_file_metadata(path, detection_bytes, size));
     }
 
     if let Some(text) = decode_utf16(&bytes) {
-        return Ok(InspectedFile::Text(apply_content_options(text, options)));
+        return InspectedFile::Text(apply_content_options(text, options));
     }
 
     match String::from_utf8(bytes) {
-        Ok(text) => Ok(InspectedFile::Text(apply_content_options(text, options))),
-        Err(error) => Ok(InspectedFile::Binary(detect_file_metadata(
+        Ok(text) => InspectedFile::Text(apply_content_options(text, options)),
+        Err(error) => InspectedFile::Binary(detect_file_metadata(
             path,
             &error.as_bytes()[..error.as_bytes().len().min(MIME_DETECTION_BYTES)],
-            metadata.len(),
-        ))),
+            size,
+        )),
     }
 }
 

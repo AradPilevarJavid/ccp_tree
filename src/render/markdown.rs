@@ -115,6 +115,25 @@ pub fn render_markdown_with_cache(
     include_tokens: bool,
     cache: &mut FileInspectionCache,
 ) -> String {
+    let git = detect_git_metadata(&snapshot.root);
+    render_markdown_with_metadata(
+        snapshot,
+        max_size,
+        options,
+        include_tokens,
+        cache,
+        git.as_ref(),
+    )
+}
+
+pub(crate) fn render_markdown_with_metadata(
+    snapshot: &Snapshot,
+    max_size: u64,
+    options: &ContentOptions,
+    include_tokens: bool,
+    cache: &mut FileInspectionCache,
+    git_metadata: Option<&GitMetadata>,
+) -> String {
     let tree_str = fmt_tree_with_root(&snapshot.root, &snapshot.tree);
     let tree_fence = markdown_fence_for(&tree_str);
     let mut body = format!("# Project Structure\n\n{tree_fence}\n{tree_str}{tree_fence}\n");
@@ -154,9 +173,8 @@ pub fn render_markdown_with_cache(
     }
 
     let stats = compute_stats_with_cache(snapshot, max_size, options, cache);
-    let git_metadata = detect_git_metadata(&snapshot.root);
     prepend_stats(stats, &body, include_tokens, |stats| {
-        render_markdown_stats(stats, git_metadata.as_ref(), include_tokens)
+        render_markdown_stats(stats, git_metadata, include_tokens)
     })
 }
 
@@ -244,13 +262,31 @@ pub fn render_structure_with_cache(
     include_tokens: bool,
     cache: &mut FileInspectionCache,
 ) -> String {
+    let git = detect_git_metadata(&snapshot.root);
+    render_structure_with_metadata(
+        snapshot,
+        max_size,
+        options,
+        include_tokens,
+        cache,
+        git.as_ref(),
+    )
+}
+
+pub(crate) fn render_structure_with_metadata(
+    snapshot: &Snapshot,
+    max_size: u64,
+    options: &ContentOptions,
+    include_tokens: bool,
+    cache: &mut FileInspectionCache,
+    git_metadata: Option<&GitMetadata>,
+) -> String {
     let tree_str = fmt_tree_with_root(&snapshot.root, &snapshot.tree);
     let fence = markdown_fence_for(&tree_str);
     let body = format!("# Project Structure\n\n{fence}\n{tree_str}{fence}\n");
     let stats = compute_stats_with_cache(snapshot, max_size, options, cache);
-    let git_metadata = detect_git_metadata(&snapshot.root);
     prepend_stats(stats, &body, include_tokens, |stats| {
-        render_markdown_stats(stats, git_metadata.as_ref(), include_tokens)
+        render_markdown_stats(stats, git_metadata, include_tokens)
     })
 }
 

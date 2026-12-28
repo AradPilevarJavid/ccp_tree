@@ -1,9 +1,9 @@
 mod colored;
-mod json;
-mod markdown;
+pub(crate) mod json;
+pub(crate) mod markdown;
 mod notebook;
 mod tree_def;
-mod xml;
+pub(crate) mod xml;
 
 pub use colored::fmt_colored_tree;
 pub use json::{

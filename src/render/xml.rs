@@ -102,18 +102,14 @@ fn render_document(
     stats: &ProjectStats,
     include_tokens: bool,
     cache: &mut FileInspectionCache,
+    git_metadata: Option<&GitMetadata>,
 ) -> String {
     let mut output = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     output.push_str(&format!(
         "<project name=\"{}\">\n",
         escape(&root_display_name(&snapshot.root), true)
     ));
-    let git_metadata = detect_git_metadata(&snapshot.root);
-    output.push_str(&render_statistics(
-        stats,
-        git_metadata.as_ref(),
-        include_tokens,
-    ));
+    output.push_str(&render_statistics(stats, git_metadata, include_tokens));
 
     output.push_str("  <tree>\n");
     write_tree_entries(&mut output, &snapshot.tree, 2);
@@ -196,8 +192,35 @@ pub fn render_xml_with_cache(
     include_tokens: bool,
     cache: &mut FileInspectionCache,
 ) -> String {
+    let git = detect_git_metadata(&snapshot.root);
+    render_xml_with_metadata(
+        snapshot,
+        max_size,
+        options,
+        include_tokens,
+        cache,
+        git.as_ref(),
+    )
+}
+
+pub(crate) fn render_xml_with_metadata(
+    snapshot: &Snapshot,
+    max_size: u64,
+    options: &ContentOptions,
+    include_tokens: bool,
+    cache: &mut FileInspectionCache,
+    git_metadata: Option<&GitMetadata>,
+) -> String {
     let mut stats = compute_stats_with_cache(snapshot, max_size, options, cache);
-    let mut document = render_document(snapshot, max_size, options, &stats, include_tokens, cache);
+    let mut document = render_document(
+        snapshot,
+        max_size,
+        options,
+        &stats,
+        include_tokens,
+        cache,
+        git_metadata,
+    );
 
     if include_tokens {
         for _ in 0..10 {
@@ -206,7 +229,15 @@ pub fn render_xml_with_cache(
                 break;
             }
             stats.estimated_tokens = estimated_tokens;
-            document = render_document(snapshot, max_size, options, &stats, include_tokens, cache);
+            document = render_document(
+                snapshot,
+                max_size,
+                options,
+                &stats,
+                include_tokens,
+                cache,
+                git_metadata,
+            );
         }
     }
 

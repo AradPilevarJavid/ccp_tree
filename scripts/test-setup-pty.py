@@ -134,7 +134,10 @@ def remote(binary, directory):
         terminal.answer("Send a fixed model test prompt")
         terminal.answer("Save these settings?", DOWN + ENTER)
         terminal.finish()
-        terminal.expect("Next: ccp setup search")
+        if b"Build: lexical-only" in terminal.output:
+            terminal.expect("Semantic search: unavailable")
+        else:
+            terminal.expect("Next: ccp setup search")
         assert b"Next: ccp index --embeddings" not in terminal.output
         with terminal.config.open("rb") as config:
             llm = tomllib.load(config)["llm"]
@@ -212,6 +215,18 @@ def search_paths(binary, directory):
     with Terminal(binary, directory, ["setup"]) as terminal:
         terminal.expect("CCP setup")
         terminal.expect("Connect a model (not configured)")
+        probe = directory / "probe"
+        probe.mkdir()
+        status = subprocess.run(
+            [str(binary), "doctor"], cwd=probe, env=terminal.environment,
+            capture_output=True, check=True, timeout=15,
+        ).stdout
+        if b"Build: lexical-only" in status:
+            terminal.answer("Set up local search (lexical only)", DOWN + ENTER)
+            terminal.finish()
+            terminal.expect("Semantic search: unavailable")
+            assert not terminal.config.exists()
+            return
         terminal.answer("Set up local search (runtime path needed)", DOWN + ENTER)
         default = terminal.cache / "ccp/models/jina-embeddings-v2-base-code/516f4baf13dec4ddddda8631e019b5737c8bc250"
         terminal.answer("Pinned model directory", b"\x7f" * len(str(default)) + b"models" + ENTER)

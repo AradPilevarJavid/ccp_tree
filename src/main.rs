@@ -1,8 +1,8 @@
 use anstream::println as aprintln;
 use anyhow::{Context, Result};
-use ccp_tree::search::{
-    index::{IndexLocation, IndexOptions, SearchOptions},
-    scanner::ScanOptions,
+use ccp_tree::search::{index::IndexOptions, scanner::ScanOptions};
+use ccp_tree::services::retrieval::{
+    resolve_local, search_local, synchronize_local, Mode, ModelPaths, SearchRequest,
 };
 use ccp_tree::update;
 use ccp_tree::{
@@ -11,21 +11,13 @@ use ccp_tree::{
         Cli, Command, GenerateCommand, IndexCommand, LauncherCommand, ReverseCommand,
         SearchCommand, TemplatesCommand,
     },
-    compute_stats_with_options, create_launcher, create_tree, estimate_tokens, fmt_colored_tree,
-    list_templates, load_template, nodes_to_entries, parse_tree_definition, render_json_with_cache,
-    render_markdown_with_cache, render_raw_with_cache, render_structure_with_cache,
-    render_tree_definition_with_cache, render_xml_with_cache, scan_snapshot_for_secrets_with_cache,
-    snapshot, ContentOptions, FileInspectionCache, GenerateOptions, SecretFinding, Snapshot,
-    WalkOptions,
+    create_launcher, create_tree, detect_git_metadata, estimate_tokens, fmt_colored_tree,
+    list_templates, load_template, nodes_to_entries, parse_tree_definition,
+    services::context::{capture_local, line_stats, render_local, Format, SnapshotOptions},
+    ContentOptions, GenerateOptions, SecretFinding, Snapshot, WalkOptions,
 };
 #[cfg(feature = "semantic-fastembed")]
-use ccp_tree::{
-    cli::LocalModelArgs,
-    search::{
-        embedding::{EmbeddingModel, EmbeddingProvider, FastEmbedProvider},
-        index::{EmbeddingUpdate, HybridResult, SemanticResult},
-    },
-};
+use ccp_tree::{search::index::EmbeddingUpdate, services::retrieval::synchronize_embeddings_local};
 #[cfg(test)]
 use clap::Parser;
 use clap::{parser::ValueSource, Command as ClapCommand, CommandFactory, FromArgMatches};
@@ -39,7 +31,6 @@ mod clean_cli;
 mod doctor;
 #[cfg(feature = "semantic-fastembed")]
 mod explain_cli;
-mod search_json;
 mod setup_cli;
 mod setup_preferences;
 
@@ -116,9 +107,9 @@ fn main() -> Result<()> {
 fn run_index(command: IndexCommand) -> Result<()> {
     #[cfg(not(feature = "semantic-fastembed"))]
     if command.embeddings || command.reembed {
-        return Err(semantic_feature_error());
+        return Err(ccp_tree::services::retrieval::unsupported().into());
     }
-    let location = IndexLocation::resolve(&command.root, command.index_dir.as_deref())?;
+    let location = resolve_local(&command.root, command.index_dir.as_deref())?;
     if command.status {
         let status = location.status()?;
         println!(
@@ -138,15 +129,18 @@ fn run_index(command: IndexCommand) -> Result<()> {
         if !command.quiet {
             eprintln!("Indexing {}…", location.root().display());
         }
-        let report = location.synchronize(&IndexOptions {
-            scan: ScanOptions {
-                include_hidden: command.include_hidden,
-                exclude: command.exclude,
-                max_size: command.max_size,
+        let report = synchronize_local(
+            &location,
+            &IndexOptions {
+                scan: ScanOptions {
+                    include_hidden: command.include_hidden,
+                    exclude: command.exclude,
+                    max_size: command.max_size,
+                },
+                rebuild: command.rebuild,
+                ..IndexOptions::default()
             },
-            rebuild: command.rebuild,
-            ..IndexOptions::default()
-        })?;
+        )?;
         println!("Index: {}", report.status.database.display());
         println!(
             "{} files, {} chunks ({} added, {} modified, {} removed, {} unchanged; {} processed)",
@@ -166,7 +160,7 @@ fn run_index(command: IndexCommand) -> Result<()> {
                 EmbeddingUpdate::Incremental
             };
             let report =
-                location.synchronize_embeddings(&mut LocalProvider::new(&command.model), update)?;
+                synchronize_embeddings_local(&location, &cli_model_paths(&command.model), update)?;
             println!(
                 "Embeddings: {} generated, {} reused",
                 report.generated, report.reused
@@ -177,96 +171,53 @@ fn run_index(command: IndexCommand) -> Result<()> {
 }
 
 fn run_search(command: SearchCommand) -> Result<()> {
-    let location = IndexLocation::resolve(&command.root, command.index_dir.as_deref())?;
-    let options = SearchOptions {
-        limit: command.limit,
-        path: command.path.clone(),
+    let location = resolve_local(&command.root, command.index_dir.as_deref())?;
+    let mode = if command.lexical_only {
+        Mode::Lexical
+    } else if command.semantic_only {
+        Mode::Semantic
+    } else {
+        Mode::Hybrid
     };
-    if command.lexical_only {
-        let results = location.search_lexical(&command.query, &options)?;
-        if command.json {
-            return search_json::lexical(&results);
+    let mut hits = search_local(
+        &location,
+        &SearchRequest {
+            query: command.query,
+            mode,
+            path: command.path,
+            limit: command.limit,
+            rrf_k: command.rrf_k,
+        },
+        &cli_model_paths(&command.model),
+    )?;
+    if command.json {
+        use std::io::Write;
+        let mut output = io::BufWriter::new(io::stdout().lock());
+        for hit in &mut hits.results {
+            hit.excerpt.clear();
         }
-        print_no_matches(results.is_empty());
-        for hit in results {
-            print_hit(
-                hit.rank,
-                (&hit.display_path, hit.start_line, hit.end_line),
-                (
-                    &hit.symbol_kind,
-                    hit.qualified_name.as_deref().or(hit.symbol_name.as_deref()),
-                ),
-                None,
-            );
-            let snippet =
-                escape_controls(&hit.snippet.split_whitespace().collect::<Vec<_>>().join(" "));
-            println!("   {snippet}");
-        }
+        serde_json::to_writer(&mut output, &hits)?;
+        writeln!(output)?;
+        output.flush()?;
         return Ok(());
     }
-    #[cfg(feature = "semantic-fastembed")]
-    {
-        let mut provider = LocalProvider::new(&command.model);
-        let hits = search_with_embeddings(&command, &location, &options, &mut provider)?;
-        if command.json {
-            return search_json::embedded(&hits);
+    print_no_matches(hits.results.is_empty());
+    for hit in hits.results {
+        print_hit(
+            hit.rank,
+            (&hit.path, hit.start_line, hit.end_line),
+            (&hit.symbol_kind, hit.symbol.as_deref()),
+            matches!(mode, Mode::Hybrid).then_some((hit.lexical_rank, hit.semantic_rank)),
+        );
+        if matches!(mode, Mode::Lexical) {
+            let text =
+                escape_controls(&hit.excerpt.split_whitespace().collect::<Vec<_>>().join(" "));
+            println!("   {text}");
+        } else {
+            print_source_preview(&hit.excerpt);
         }
-        match hits {
-            EmbeddedHits::Semantic(results) => {
-                print_no_matches(results.is_empty());
-                for (index, hit) in results.into_iter().enumerate() {
-                    print_hit(
-                        index + 1,
-                        (&hit.display_path, hit.start_line, hit.end_line),
-                        (&hit.symbol_kind, hit.qualified_name.as_deref()),
-                        None,
-                    );
-                    print_source_preview(&hit.content);
-                }
-            }
-            EmbeddedHits::Hybrid(results) => {
-                print_no_matches(results.is_empty());
-                for hit in results {
-                    print_hit(
-                        hit.rank,
-                        (&hit.display_path, hit.start_line, hit.end_line),
-                        (&hit.symbol_kind, hit.qualified_name.as_deref()),
-                        Some((hit.lexical_rank, hit.semantic_rank)),
-                    );
-                    print_source_preview(&hit.content);
-                }
-            }
-        }
-        Ok(())
     }
-    #[cfg(not(feature = "semantic-fastembed"))]
-    {
-        Err(semantic_feature_error())
-    }
-}
-
-#[cfg(feature = "semantic-fastembed")]
-enum EmbeddedHits {
-    Semantic(Vec<SemanticResult>),
-    Hybrid(Vec<HybridResult>),
-}
-
-#[cfg(feature = "semantic-fastembed")]
-fn search_with_embeddings(
-    command: &SearchCommand,
-    location: &IndexLocation,
-    options: &SearchOptions,
-    provider: &mut impl EmbeddingProvider,
-) -> Result<EmbeddedHits> {
-    if command.semantic_only {
-        location
-            .search_semantic(provider, &command.query, options)
-            .map(EmbeddedHits::Semantic)
-    } else {
-        location
-            .search_hybrid(provider, &command.query, options, command.rrf_k)
-            .map(EmbeddedHits::Hybrid)
-    }
+    Ok(())
 }
 
 fn print_no_matches(empty: bool) {
@@ -295,7 +246,6 @@ fn print_hit(
     println!();
 }
 
-#[cfg(feature = "semantic-fastembed")]
 fn print_source_preview(text: &str) {
     let text = escape_controls(&text.split_whitespace().collect::<Vec<_>>().join(" "));
     let mut preview = text.chars();
@@ -304,49 +254,15 @@ fn print_source_preview(text: &str) {
     println!("   {display}{continuation}");
 }
 
-#[cfg(not(feature = "semantic-fastembed"))]
-fn semantic_feature_error() -> anyhow::Error {
-    anyhow::anyhow!(
-        "This build has no local embedding support; enable the semantic-fastembed feature, or use ccp search --lexical-only"
-    )
-}
-
-#[cfg(feature = "semantic-fastembed")]
-struct LocalProvider<'a> {
-    args: &'a LocalModelArgs,
-    model: EmbeddingModel,
-    provider: Option<FastEmbedProvider>,
-}
-
-#[cfg(feature = "semantic-fastembed")]
-impl<'a> LocalProvider<'a> {
-    fn new(args: &'a LocalModelArgs) -> Self {
-        Self {
-            args,
-            model: FastEmbedProvider::model_info(),
-            provider: None,
-        }
-    }
-}
-
-#[cfg(feature = "semantic-fastembed")]
-impl EmbeddingProvider for LocalProvider<'_> {
-    fn model(&self) -> &EmbeddingModel {
-        &self.model
-    }
-
-    fn embed_batch(&mut self, inputs: &[String]) -> Result<Vec<Vec<f32>>> {
-        if self.provider.is_none() {
-            let directory = match &self.args.model_dir {
-                Some(path) => path.clone(),
-                None => FastEmbedProvider::default_model_dir()?,
-            };
-            let runtime = self.args.runtime.as_deref().context(
-                "Pass --runtime /path/to/libonnxruntime.so to use local embeddings (see README)",
-            )?;
-            self.provider = Some(FastEmbedProvider::load(&directory, runtime)?);
-        }
-        self.provider.as_mut().unwrap().embed_batch(inputs)
+fn cli_model_paths(args: &ccp_tree::cli::LocalModelArgs) -> ModelPaths {
+    #[cfg(feature = "semantic-fastembed")]
+    let default_directory =
+        || ccp_tree::search::embedding::FastEmbedProvider::default_model_dir().ok();
+    #[cfg(not(feature = "semantic-fastembed"))]
+    let default_directory = || None;
+    ModelPaths {
+        directory: args.model_dir.clone().or_else(default_directory),
+        runtime: args.runtime.clone(),
     }
 }
 
@@ -465,7 +381,7 @@ fn run_copy(cli: Cli) -> Result<()> {
         max_size: cli.max_size,
         file_type: cli.file_type,
     };
-    let scan = snapshot(&cli.root, &options)?;
+    let scan = capture_local(&cli.root, &options)?;
 
     if cli.dry_run && !cli.tokens && !cli.lines {
         aprintln!("{}", fmt_colored_tree(&scan.tree, ""));
@@ -479,58 +395,47 @@ fn run_copy(cli: Cli) -> Result<()> {
         from_end: cli.from_end,
     };
     if cli.lines {
-        let stats = compute_stats_with_options(&scan, cli.max_size, &content_options);
+        let stats = line_stats(&scan, cli.max_size, &content_options);
         println!("{}", stats.lines);
         return Ok(());
     }
     let skips_content_export = cli.tokens || cli.structure || cli.reverse && cli.no_content;
-    let mut cache = FileInspectionCache::new();
-    if cli.security_scan && !skips_content_export {
-        warn_about_secrets(&scan, cli.max_size, &content_options, &mut cache);
-    }
-    let output = if cli.raw {
-        render_raw_with_cache(&scan, cli.max_size, &content_options, &mut cache)
+    let format = if cli.raw {
+        Format::Raw
     } else if cli.xml {
-        render_xml_with_cache(
-            &scan,
-            cli.max_size,
-            &content_options,
-            cli.tokens,
-            &mut cache,
-        )
+        Format::Xml
     } else if cli.json {
-        render_json_with_cache(
-            &scan,
-            cli.max_size,
-            &content_options,
-            cli.tokens,
-            &mut cache,
-        )
+        Format::Json
     } else if cli.reverse {
-        render_tree_definition_with_cache(
-            &scan,
-            cli.max_size,
-            cli.no_content,
-            &content_options,
-            &mut cache,
-        )
+        Format::Tree {
+            no_content: cli.no_content,
+        }
     } else if cli.structure {
-        render_structure_with_cache(
-            &scan,
-            cli.max_size,
-            &content_options,
-            cli.tokens,
-            &mut cache,
-        )
+        Format::Structure
     } else {
-        render_markdown_with_cache(
-            &scan,
-            cli.max_size,
-            &content_options,
-            cli.tokens,
-            &mut cache,
-        )
+        Format::Markdown
     };
+    let git = match format {
+        Format::Markdown | Format::Xml | Format::Json | Format::Structure => {
+            detect_git_metadata(&scan.root)
+        }
+        _ => None,
+    };
+    let artifact = render_local(
+        &scan,
+        &SnapshotOptions {
+            walk: options,
+            content: content_options,
+            format,
+            include_tokens: cli.tokens,
+            statistics: false,
+            scan_secrets: cli.security_scan && !skips_content_export,
+            max_output_bytes: None,
+        },
+        git.as_ref(),
+    )?;
+    warn_about_secrets(artifact.warnings);
+    let output = artifact.text;
 
     if cli.tokens {
         println!("Tokens (o200k_base): {}", estimate_tokens(&output));
@@ -623,7 +528,7 @@ fn run_reverse(command: ReverseCommand) -> Result<()> {
         file_type: command.file_type,
     };
 
-    let scan = snapshot(&command.root, &options)?;
+    let scan = capture_local(&command.root, &options)?;
     if command.dry_run && !command.quiet && !command.tokens {
         aprintln!("{}", fmt_colored_tree(&scan.tree, ""));
     }
@@ -637,17 +542,23 @@ fn run_reverse(command: ReverseCommand) -> Result<()> {
         tail: command.tail,
         from_end: command.from_end,
     };
-    let mut cache = FileInspectionCache::new();
-    if command.security_scan && !command.tokens && !command.no_content {
-        warn_about_secrets(&scan, command.max_size, &content_options, &mut cache);
-    }
-    let output = render_tree_definition_with_cache(
+    let artifact = render_local(
         &scan,
-        command.max_size,
-        command.no_content,
-        &content_options,
-        &mut cache,
-    );
+        &SnapshotOptions {
+            walk: options,
+            content: content_options,
+            format: Format::Tree {
+                no_content: command.no_content,
+            },
+            include_tokens: command.tokens,
+            statistics: false,
+            scan_secrets: command.security_scan && !command.tokens && !command.no_content,
+            max_output_bytes: None,
+        },
+        None,
+    )?;
+    warn_about_secrets(artifact.warnings);
+    let output = artifact.text;
 
     if command.tokens {
         println!("Tokens (o200k_base): {}", estimate_tokens(&output));
@@ -674,13 +585,7 @@ fn run_reverse(command: ReverseCommand) -> Result<()> {
     write_output(Some(output_path), &output)
 }
 
-fn warn_about_secrets(
-    snapshot: &Snapshot,
-    max_size: u64,
-    options: &ContentOptions,
-    cache: &mut FileInspectionCache,
-) {
-    let findings = scan_snapshot_for_secrets_with_cache(snapshot, max_size, options, cache);
+fn warn_about_secrets(findings: Vec<SecretFinding>) {
     if findings.is_empty() {
         return;
     }
@@ -814,6 +719,7 @@ mod tests {
             }
         }
 
+        use ccp_tree::search::embedding::{EmbeddingModel, EmbeddingProvider};
         struct MockProvider {
             model: EmbeddingModel,
             inputs: Vec<String>,
@@ -851,7 +757,8 @@ mod tests {
             root.join("auth.rs"),
             "fn unrelated() {}\n\nfn check_token() {}\n",
         )?;
-        let location = IndexLocation::resolve(&root, Some(&directory.0.join("index")))?;
+        use ccp_tree::services::retrieval::search_embedded;
+        let location = resolve_local(&root, Some(&directory.0.join("index")))?;
         location.synchronize(&IndexOptions::default())?;
         let mut provider = MockProvider {
             model: EmbeddingModel {
@@ -869,22 +776,26 @@ mod tests {
         let Some(Command::Search(command)) = cli.command else {
             panic!("expected a search command");
         };
-        let options = SearchOptions {
-            limit: 1,
-            path: None,
-        };
-        let EmbeddedHits::Semantic(hits) =
-            search_with_embeddings(&command, &location, &options, &mut provider)?
-        else {
-            panic!("expected semantic-only results");
-        };
+        assert!(command.semantic_only);
+        let hits = search_embedded(
+            &location,
+            &SearchRequest {
+                query: command.query,
+                mode: Mode::Semantic,
+                path: None,
+                limit: 1,
+                rrf_k: command.rrf_k,
+            },
+            &mut provider,
+        )?
+        .results;
         assert_eq!(provider.inputs, [query]);
         assert_eq!(hits.len(), 1);
         let hit = &hits[0];
-        assert_eq!(hit.display_path, "auth.rs");
-        assert_eq!(hit.qualified_name.as_deref(), Some("check_token"));
+        assert_eq!(hit.path, "auth.rs");
+        assert_eq!(hit.symbol.as_deref(), Some("check_token"));
         assert_eq!((hit.start_line, hit.end_line), (3, 3));
-        assert_eq!(hit.content, "fn check_token() {}");
+        assert_eq!(hit.excerpt, "fn check_token() {}");
         Ok(())
     }
 

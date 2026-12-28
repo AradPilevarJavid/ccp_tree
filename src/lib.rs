@@ -12,6 +12,7 @@ pub mod render;
 pub mod scaffold;
 pub mod search;
 pub mod secret;
+pub mod services;
 pub mod stats;
 pub mod template;
 pub mod tree;

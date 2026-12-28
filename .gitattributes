@@ -3,3 +3,8 @@
 
 # Shell scripts must also run from a Windows checkout under WSL.
 *.sh text eol=lf
+
+# These byte-for-byte contract fixtures use LF on every platform.
+tests/fixtures/shared-core/** text eol=lf
+# Indented empty lines in .tree literal blocks encode a final newline.
+tests/fixtures/shared-core/snapshot.tree whitespace=-blank-at-eol,-blank-at-eof

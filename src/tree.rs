@@ -21,7 +21,7 @@ impl Entry {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct WalkOptions {
     pub include_hidden: bool,
     pub no_ignore: bool,

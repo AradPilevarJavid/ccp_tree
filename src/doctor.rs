@@ -1,8 +1,8 @@
-use anyhow::{ensure, Context, Result};
+use anyhow::{ensure, Result};
 use ccp_tree::{
     config::{load_config_for_directory, Config},
-    llm::{resolve_key, validate_endpoint, validate_model, ProviderKind},
-    search::index::IndexLocation,
+    llm::{resolve_key, ProviderKind},
+    services::readiness::{self, Check},
 };
 use std::path::Path;
 
@@ -24,38 +24,35 @@ fn provider_status(config: &Config) -> Result<()> {
         println!("Provider: not configured (optional; ccp setup llm)");
         return Ok(());
     };
-    let model = llm
-        .model
-        .as_deref()
-        .context("Set a model with ccp setup llm")?;
-    let endpoint = llm
-        .endpoint
-        .as_deref()
-        .or(kind.default_endpoint())
-        .context("Set an endpoint with ccp setup llm")?;
-    validate_endpoint(kind, endpoint)?;
-    validate_model(kind, model)?;
-    if kind != ProviderKind::Ollama {
-        if llm.keyring_id.is_none() {
-            let variable = llm
-                .api_key_env
-                .as_deref()
-                .or(kind.default_key_env())
-                .expect("hosted provider key default");
+    let status = readiness::check_provider(
+        kind,
+        llm.endpoint.as_deref(),
+        llm.model.as_deref(),
+        |endpoint| {
+            if llm.keyring_id.is_none() {
+                let variable = llm
+                    .api_key_env
+                    .as_deref()
+                    .or(kind.default_key_env())
+                    .expect("hosted provider key default");
+                ensure!(
+                    std::env::var_os(variable).is_some_and(|key| !key.is_empty()),
+                    "Set {variable} or run ccp setup llm"
+                );
+            }
+            let key = resolve_key(
+                endpoint,
+                llm.api_key_env.as_deref().or(kind.default_key_env()),
+                llm.keyring_id.as_deref(),
+            )?;
             ensure!(
-                std::env::var_os(variable).is_some_and(|key| !key.is_empty()),
-                "Set {variable} or run ccp setup llm"
+                !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_graphic()),
+                "API key is empty or invalid; run ccp setup llm"
             );
-        }
-        let key = resolve_key(
-            endpoint,
-            llm.api_key_env.as_deref().or(kind.default_key_env()),
-            llm.keyring_id.as_deref(),
-        )?;
-        ensure!(
-            !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_graphic()),
-            "API key is empty or invalid; run ccp setup llm"
-        );
+            Ok(())
+        },
+    )?;
+    if status.credentials_available {
         println!("Credentials: available");
     }
     println!("Provider: configured; network verification unknown (ccp setup llm)");
@@ -69,102 +66,58 @@ pub(super) fn report(root: &Path, config: &Config) -> bool {
         println!("Provider: {}", escape_controls(&error.to_string()));
         healthy = false;
     }
-    let location = IndexLocation::resolve(root, config.index_dir.as_deref());
-    let mut indexed = false;
-    match &location {
-        Ok(location) if !location.database_path().exists() => {
+    let readiness = readiness::inspect(
+        root,
+        config.index_dir.as_deref(),
+        &crate::cli_model_paths(&config.search),
+    );
+    let indexed = readiness.index.ready();
+    match &readiness.index {
+        Check::Ready(status) => println!(
+            "Index: {} files, {} chunks; working tree freshness unknown",
+            status.files, status.chunks
+        ),
+        Check::Missing => {
             println!("Index: missing; run ccp index");
-            if config.index_dir.is_some() {
-                healthy = false;
-            }
+            healthy &= config.index_dir.is_none();
         }
-        Ok(location) => match location.status() {
-            Ok(status) => {
-                indexed = true;
-                println!(
-                    "Index: {} files, {} chunks; working tree freshness unknown",
-                    status.file_count, status.chunk_count
-                );
-            }
-            Err(error) => {
-                println!("Index: {}", escape_controls(&format!("{error:#}")));
-                healthy = false;
-            }
-        },
-        Err(error) => {
-            println!("Index: {}", escape_controls(&format!("{error:#}")));
+        Check::Failed(error) => {
+            println!("Index: {}", escape_controls(error));
             healthy = false;
         }
+        Check::Unsupported => unreachable!("lexical indexing is always supported"),
     }
     let configured = config.search.model_dir.is_some()
         || config.search.runtime.is_some()
         || config.llm.provider.is_some();
-    #[cfg(not(feature = "semantic-fastembed"))]
-    {
-        let _ = indexed;
+    if !readiness.semantic_build {
         println!("Build: lexical-only; use ccp index and ccp search --lexical-only QUERY");
         println!("Semantic search: unavailable; install a build with semantic-fastembed");
-        if configured {
-            healthy = false;
-        }
-    }
-    #[cfg(feature = "semantic-fastembed")]
-    {
-        use ccp_tree::search::embedding::FastEmbedProvider;
+        healthy &= !configured;
+    } else {
         println!("Build: semantic-fastembed enabled");
-        let directory = config
-            .search
-            .model_dir
-            .clone()
-            .map_or_else(FastEmbedProvider::default_model_dir, Ok);
-        let assets = directory.and_then(|directory| FastEmbedProvider::validate_assets(&directory));
-        let assets_ready = assets.is_ok();
-        match assets {
-            Ok(()) => println!("Embedding assets: pinned files verified"),
-            Err(error) => {
-                println!(
-                    "Embedding assets: {}; see README local semantic retrieval",
-                    escape_controls(&format!("{error:#}"))
-                );
-                if configured {
-                    healthy = false;
-                }
-            }
+        let assets_ready = readiness.model_assets.ready();
+        match &readiness.model_assets {
+            Check::Ready(()) => println!("Embedding assets: pinned files verified"),
+            Check::Failed(error) => println!(
+                "Embedding assets: {}; see README local semantic retrieval",
+                escape_controls(error)
+            ),
+            _ => println!("Embedding assets: missing; see README local semantic retrieval"),
         }
-        let runtime_ready = config
-            .search
-            .runtime
-            .as_ref()
-            .is_some_and(|path| path.is_file());
+        let runtime_ready = readiness.runtime.ready();
         if runtime_ready {
             println!("Runtime: file present; compatibility unknown until loaded by index/search");
         } else {
             println!("Runtime: missing; run ccp setup search");
-            if configured {
-                healthy = false;
-            }
         }
-        let mut vectors_ready = false;
-        if indexed {
-            if let Err(error) = location
-                .as_ref()
-                .expect("index was read")
-                .embedding_status(&FastEmbedProvider::model_info())
-            {
-                println!("Vectors: {}", escape_controls(&format!("{error:#}")));
-                if configured {
-                    healthy = false;
-                }
-            } else {
-                vectors_ready = true;
-                println!("Vectors: complete and valid for saved index");
-            }
-        } else {
-            println!("Vectors: unavailable (index missing)");
-            if configured {
-                healthy = false;
-            }
+        let vectors_ready = readiness.vectors.ready();
+        match &readiness.vectors {
+            Check::Ready(()) => println!("Vectors: complete and valid for saved index"),
+            Check::Failed(error) => println!("Vectors: {}", escape_controls(error)),
+            _ => println!("Vectors: unavailable (index missing)"),
         }
+        healthy &= !configured || (assets_ready && runtime_ready && vectors_ready);
         if assets_ready && runtime_ready {
             if !vectors_ready {
                 println!("Next: ccp index --embeddings");

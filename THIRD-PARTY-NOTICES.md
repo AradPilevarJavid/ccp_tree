@@ -41,3 +41,6 @@ BSL-1.0, CDLA-Permissive-2.0, and Unlicense terms.
 The setup wizard adds `inquire` for terminal prompts, `toml_edit` for preserving
 configuration formatting, `tempfile` for same-directory atomic saves, and
 `keyring` for platform credential storage.
+The shared workspace service uses the existing `rustix` dependency directly
+on Unix for descriptor-relative file opens. It is available under MIT,
+Apache-2.0, or Apache-2.0 with LLVM exception terms.

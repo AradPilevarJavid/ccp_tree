@@ -13,10 +13,55 @@ pub struct TreeNode {
 pub fn parse_tree_definition(input: &str) -> Result<Vec<TreeNode>> {
     let lines: Vec<&str> = input.lines().collect();
     let mut index = 0;
-    parse_nodes(&lines, &mut index, 0)
+    parse_nodes(&lines, &mut index, 0, None)
 }
 
-fn parse_nodes(lines: &[&str], index: &mut usize, depth: usize) -> Result<Vec<TreeNode>> {
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Span {
+    pub line: usize,
+    pub multiline: bool,
+}
+
+pub(crate) struct ParseFailure {
+    pub line: usize,
+    pub limit: bool,
+}
+
+pub(crate) fn parse_with_spans(
+    input: &str,
+    max_depth: usize,
+    max_nodes: usize,
+) -> std::result::Result<(Vec<TreeNode>, Vec<Span>), ParseFailure> {
+    let lines: Vec<&str> = input.lines().collect();
+    let mut index = 0;
+    let mut trace = ParseTrace {
+        spans: Vec::new(),
+        max_depth,
+        max_nodes,
+        line: 1,
+        limit: false,
+    };
+    let nodes = parse_nodes(&lines, &mut index, 0, Some(&mut trace)).map_err(|_| ParseFailure {
+        line: trace.line,
+        limit: trace.limit,
+    })?;
+    Ok((nodes, trace.spans))
+}
+
+struct ParseTrace {
+    spans: Vec<Span>,
+    max_depth: usize,
+    max_nodes: usize,
+    line: usize,
+    limit: bool,
+}
+
+fn parse_nodes(
+    lines: &[&str],
+    index: &mut usize,
+    depth: usize,
+    mut trace: Option<&mut ParseTrace>,
+) -> Result<Vec<TreeNode>> {
     let mut nodes = Vec::new();
     while *index < lines.len() {
         let line = lines[*index];
@@ -25,6 +70,9 @@ fn parse_nodes(lines: &[&str], index: &mut usize, depth: usize) -> Result<Vec<Tr
             continue;
         }
 
+        if let Some(trace) = trace.as_deref_mut() {
+            trace.line = *index + 1;
+        }
         let current_depth = indentation_depth(line)?;
         if current_depth < depth {
             break;
@@ -32,15 +80,45 @@ fn parse_nodes(lines: &[&str], index: &mut usize, depth: usize) -> Result<Vec<Tr
         if current_depth > depth {
             bail!("Unexpected indentation on line {}", *index + 1);
         }
+        if let Some(trace) = trace.as_deref_mut() {
+            if depth >= trace.max_depth || trace.spans.len() >= trace.max_nodes {
+                trace.limit = true;
+                bail!("Tree definition exceeds its size or depth limit");
+            }
+        }
 
         let trimmed = line.trim_start();
         *index += 1;
         let mut node = parse_node_header(trimmed)?;
 
-        if node.content.as_deref() == Some("__MULTILINE__") {
+        let multiline = trimmed
+            .split_once(':')
+            .is_some_and(|(_, content)| content == "|");
+        if let Some(trace) = trace.as_deref_mut() {
+            trace.spans.push(Span {
+                line: *index,
+                multiline,
+            });
+        }
+        if multiline || (trace.is_none() && node.content.as_deref() == Some("__MULTILINE__")) {
             let mut content_lines = Vec::new();
             while *index < lines.len() {
                 let content_line = lines[*index];
+                if trace.is_some() {
+                    let indent = (current_depth + 1) * 2;
+                    if let Some(content) = content_line.get(indent..).filter(|_| {
+                        content_line
+                            .as_bytes()
+                            .iter()
+                            .take(indent)
+                            .all(|byte| *byte == b' ')
+                    }) {
+                        content_lines.push(content.to_owned());
+                        *index += 1;
+                        continue;
+                    }
+                    break;
+                }
                 if content_line.trim().is_empty() {
                     content_lines.push(String::new());
                     *index += 1;
@@ -63,7 +141,7 @@ fn parse_nodes(lines: &[&str], index: &mut usize, depth: usize) -> Result<Vec<Tr
         }
 
         if node.is_dir {
-            node.children = parse_nodes(lines, index, depth + 1)?;
+            node.children = parse_nodes(lines, index, depth + 1, trace.as_deref_mut())?;
         }
         nodes.push(node);
     }

@@ -2,7 +2,7 @@ use crate::file::{ContentOptions, FileInspectionCache, InspectedFile};
 use crate::tree::{collect_files, count_dirs, Snapshot};
 use tiktoken_rs::o200k_base_singleton;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct ProjectStats {
     pub files: usize,
     pub dirs: usize,
