@@ -1,6 +1,6 @@
 # 01 — Shared Rust core and service contracts
 
-[Roadmap index](../ROADMAP.md) · Next: [MCP server](02-mcp-server.md)
+[Roadmap index](05-TUI_ROADMAP.md) · Next: [MCP server](02-mcp-server.md)
 
 **Status:** planned. **Goal:** expose stable, typed application operations over CCP's existing library, not a rewrite or an immediate multi-crate migration. Deliver parity with the current CLI before adding interfaces. Baseline: `c79b2bd`.
 
@@ -67,7 +67,7 @@ Library operations must not change process CWD/global environment, print, prompt
 
 ## Milestone 4 — Compatibility and release
 
-- [ ] Add integration contract fixtures reusable by MCP/desktop/web; document request schemas, policy differences, error and feature semantics.
+- [ ] Add integration contract fixtures reusable by MCP/native blueprint editing/web; document request schemas, policy differences, error and feature semantics.
 - [ ] Re-run standard and no-default-feature checks; verify CLI help, man pages, setup PTY, AUR/Nix packaging assumptions, clean lexical install, and documented release workflows.
 - [ ] Benchmark representative snapshot and indexed search on fixed fixtures against the baseline (time, memory, bytes, ranks). Record hardware, features and repeat counts; investigate regressions, avoid invented thresholds/results.
 - [ ] Review new dependencies and third-party notices; update README only for actual shipped behavior.

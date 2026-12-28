@@ -10,10 +10,10 @@ CCP will remain a local-first Rust toolkit for repository context, reversible pr
 | --- | --- | --- |
 | 1 | [Shared core and service contracts](01-shared-core.md) | Existing CLI and new adapters share typed, tested operations; no behavior regression. |
 | 2 | [Local MCP server](02-mcp-server.md) | An agent can securely discover a repository, pack context and retrieve relevant source through MCP. |
-| 3 | [Graphical .tree editor](03-tree-editor.md) | A desktop user can edit, validate, preview and materialize a blueprint without the terminal. |
+| 3 | [Native .tree editing via `ccp edit`](03-tree-editor.md) | A user can edit a blueprint in their default file manager, preserve its contents without full materialization, preview and confirm changes. |
 | 4 | [Web platform](04-web-platform.md) | Browser users can edit blueprints and pack public GitHub repositories without installing CCP. |
 
-Each roadmap is independently testable and has explicit non-goals and a release gate. Complete core contracts before implementing adapters. Ship MCP independently; the editor and hosted web service must not block it. The editor's reusable frontend becomes part of the web app. No version numbers or deployment deadlines are promised yet.
+Each roadmap is independently testable and has explicit non-goals and a release gate. Complete core contracts before implementing adapters. Ship MCP independently; the editor and hosted web service must not block it. Native editing and the later browser editor reuse core blueprint contracts; no standalone desktop frontend is required. Native handoff from the web app is deferred until the web GUI exists. A thin VS Code context-copy extension is future work. No version numbers or deployment deadlines are promised yet.
 
 ### Architecture
 
@@ -21,10 +21,10 @@ Each roadmap is independently testable and has explicit non-goals and a release 
 flowchart TD
     CLI[CLI and setup TUI] --> Core[Shared Rust services]
     MCP[Local MCP stdio adapter] --> Core
-    Desktop[Desktop shell] --> Core
+    Native[Native file manager] --> Edit[CCP edit session]
+    Edit --> Core
     Web[Web API and isolated workers] --> Core
-    Editor[Shared editor UI] --> Desktop
-    Editor --> Web
+    Browser[Browser editor] -->|local WASM or explicit API opt-in| Core
     Core --> Snapshot[Snapshot / render / statistics]
     Core --> Search[Index / lexical / semantic / hybrid]
     Core --> Blueprint[Parse / validate / plan / scaffold]

@@ -1,6 +1,6 @@
 # 02 — Local Model Context Protocol server
 
-[Roadmap index](../ROADMAP.md) · Prerequisite: [shared core](01-shared-core.md) · Next: [desktop editor](03-tree-editor.md)
+[Roadmap index](05-TUI_ROADMAP.md) · Prerequisite: [shared core](01-shared-core.md) · Next: [native blueprint editing](03-tree-editor.md)
 
 **Status:** planned. Goal: make CCP a context tool for agents such as Codex, OpenCode and Claude Code with little setup and without requiring an LLM key. Repomix demonstrates local/remote packing, artifact handles, bounded reading and pattern search; CCP should add its own ranked code retrieval and blueprint validation. See [Repomix MCP](https://repomix.com/guide/mcp-server) and [official Rust MCP SDK](https://rust.sdk.modelcontextprotocol.io/).
 

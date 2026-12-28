@@ -1,6 +1,6 @@
 # CCP-LM — Specialized local code explanation model
 
-**Status:** planned. The goal is to find out whether a small language model trained specifically for CCP's explanation task can provide useful, grounded answers with less memory and lower latency than a larger general-purpose coding model. This is a separate research track from the shared core, MCP server, desktop editor and web platform. None of those projects should depend on its success.
+**Status:** planned. The goal is to find out whether a small language model trained specifically for CCP's explanation task can provide useful, grounded answers with less memory and lower latency than a larger general-purpose coding model. This is a separate research track from the shared core, MCP server, native blueprint editing and web platform. None of those projects should depend on its success.
 
 CCP already retrieves code locally. It does not need a model that memorizes the repository or reads every file on every request. It needs one that can interpret a bounded set of relevant code chunks, explain their behavior, cite the source evidence and admit when the evidence is insufficient.
 

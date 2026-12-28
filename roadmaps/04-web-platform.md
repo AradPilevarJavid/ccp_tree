@@ -1,6 +1,6 @@
 # 04 — CCP Web platform
 
-[Roadmap index](../ROADMAP.md) · Prerequisites: [shared core](01-shared-core.md), reusable editor from [03](03-tree-editor.md)
+[Roadmap index](05-TUI_ROADMAP.md) · Prerequisite: [shared core](01-shared-core.md). See [native blueprint editing](03-tree-editor.md) for the independent local workflow.
 
 **Status:** planned. Goal: give anyone an installation-free entry point to CCP. Like [Repomix's web app](https://repomix.com/), a visitor should be able to paste a repository reference and obtain useful, filtered context; CCP's distinguishing browser experience is also a visual/reversible .tree editor.
 
@@ -16,7 +16,7 @@ Not a web-hosted remote version of the local CLI/MCP server. No arbitrary URL cl
 
 ## Architecture and decisions
 
-Reuse editor components from `apps/editor` via an adapter; `apps/web` adds repository form, job status, output viewer and download. Reuse root Rust services for filtering/inspection/rendering/blueprints. Prefer static frontend plus a small Rust HTTP API (Axum is a candidate) and isolated worker process/container with lexical-only build; pin dependencies and document alternatives/hosting constraints in an ADR. Separate API ingress from processing; never map user input into shell commands. A small single-instance bounded in-memory job queue is enough initially; add persistent queue/storage only after measured need. No need for a distributed system, Kubernetes or DB on day one.
+Build the browser UI independently in a proposed `apps/web`, with repository form, job status, output viewer and download. Reuse the shared blueprint contracts and fixtures from 01/03 rather than assuming a standalone desktop frontend exists. Reuse root Rust services for filtering/inspection/rendering/blueprints. Prefer static frontend plus a small Rust HTTP API (Axum is a candidate) and isolated worker process/container with lexical-only build; pin dependencies and document alternatives/hosting constraints in an ADR. Separate API ingress from processing; never map user input into shell commands. A small single-instance bounded in-memory job queue is enough initially; add persistent queue/storage only after measured need. No need for a distributed system, Kubernetes or DB on day one.
 
 For local editor processing, prefer a minimal WASM build of pure blueprint parser/serializer/validator if it compiles without native dependencies; otherwise extract only the pure blueprint module into a small Rust crate proven equivalent by fixtures. If API-based fallback is adopted, disclose upload and require explicit opt-in; do not silently transmit local files. Browser export ZIP can use a vetted library over validated relative paths; no binary placeholders reconstructed as real files.
 
@@ -52,11 +52,11 @@ Use JSON error envelope with error code, safe message, request ID; no raw upstre
 
 **Acceptance:** two independent clients submit fixture jobs; only authorized client sees result, correct counts/formats, cancellation and quota behave; restarts and expiry clean artifacts.
 
-## Milestone 3 — Web experience and reusable editor
+## Milestone 3 — Web experience and browser editor
 
 - [ ] Build repository input with optional ref, usable defaults and include/exclude controls; format selection, progress, cancel/retry, actionable errors and resolved commit, stats, omissions and bounded output preview.
 - [ ] Copy/download selected output, clear behavior for oversized results; accessible keyboard/focus, responsive layouts, original CCP design rather than replicating Repomix's exact interface.
-- [ ] Reuse 03 editor, integrate browser-local blueprint import/export and ZIP materialization where validated; keep raw text and visual tree synchronization and undo/redo. Clear disabled desktop-only features. For ZIP: path-safe entries, no symlinks, size cap, preserve intentional empty directories, reject collisions and omitted binary bytes or explicitly skip them.
+- [ ] Build the browser editor using shared blueprint contracts and fixtures; integrate browser-local blueprint import/export and ZIP materialization where validated. Keep raw text and visual tree synchronization and undo/redo. Do not embed or assume control over native file managers. Optional handoff to an installed CCP application is deferred until the web GUI is implemented and its security model reviewed. For ZIP: path-safe entries, no symlinks, size cap, preserve intentional empty directories, reject collisions and omitted binary bytes or explicitly skip them.
 - [ ] Document when network is used and which data reaches server, job lifetime, cancellation/deletion policy and public-only restrictions. No silent upload of user local files. Add optional client-side secret warning before export.
 - [ ] Test complete flows (public pack fixture, filters, ref, all formats, editor import/edit/export/reimport, artifact expiry, failures, mobile viewport) with real browser E2E, mock upstream in CI.
 
@@ -67,7 +67,7 @@ Use JSON error envelope with error code, safe message, request ID; no raw upstre
 - [ ] Supply reproducible local development setup, production build/container, pinned dependencies, non-root runtime, restricted worker permissions, no default secrets. Start on a minimal host with TLS, limited concurrency and explicit budget; hosting provider/domain is a maintainer decision.
 - [ ] Document deploy/rollback, health checks, alerting for queue/storage/memory/CPU, abuse controls, data retention and removal, incident procedures and dependency updates. Metrics must not collect source, keys, private paths or job access tokens.
 - [ ] Run isolation tests in actual deployment environment before enabling public access; confirm rate/size/time caps and cleanup under failure/load. Document observed capacity, cost assumptions and operational limitations; do not promise uptime.
-- [ ] Publish README demo link only once live and validated; update changelog and third-party notices. Review dependency licenses and do not copy Repomix assets. Maintain local CLI/MCP/desktop independence.
+- [ ] Publish README demo link only once live and validated; update changelog and third-party notices. Review dependency licenses and do not copy Repomix assets. Maintain local CLI/MCP/native editor independence.
 
 **Release gate:** deployed staging passes end-to-end public-repo and editor scenarios, security and abuse tests, cancellation/cleanup, accessibility and reproducible release/rollback. Maintainer approves public deployment configuration and retention choices before opening public access.
 
