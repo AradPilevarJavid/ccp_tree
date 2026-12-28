@@ -1,0 +1,32 @@
+Sliding Window Attention is enabled but not implemented for `sdpa`; unexpected results may be encountered.
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+/home/arad/myprojects/ccp/research/ccplm/.venv-train/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py:745: UserWarning: torch.utils.checkpoint: the use_reentrant parameter should be passed explicitly. In version 2.5 we will raise an exception if use_reentrant is not passed. use_reentrant=False is recommended, but if you need to preserve the current default behavior, you can pass use_reentrant=True. Refer to docs for more details on the differences between the two variants.
+  return fn(*args, **kwargs)
+trainable params: 18,464,768 || all params: 1,562,179,072 || trainable%: 1.1820
+epoch 1 step 1/10 loss 0.4421
+epoch 1 step 2/10 loss 0.5474
+epoch 1 step 3/10 loss 0.2900
+epoch 1 step 4/10 loss 0.3724
+epoch 1 step 5/10 loss 0.4092
+epoch 1 validation loss 0.2526
+epoch 2 step 6/10 loss 0.2631
+epoch 2 step 7/10 loss 0.2463
+epoch 2 step 8/10 loss 0.2513
+epoch 2 step 9/10 loss 0.1948
+epoch 2 step 10/10 loss 0.1889
+epoch 2 validation loss 0.2390
+{
+  "data": {
+    "train_rows": 40,
+    "validation_rows": 15,
+    "train_skipped": 2,
+    "validation_skipped": 3,
+    "train_token_length": {
+      "min": 489,
+      "max": 1320,
+      "mean": 890.6
+    }
+  },
+  "timing_sec": 302.4,
+  "peak_vram_bytes": 5368191488
+}

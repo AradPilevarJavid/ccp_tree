@@ -1,0 +1,11 @@
+[ccplm-base-15b] budget=1024 cold_load=2083.428381 warm={'wall_ms': 2376.8, 'total_ms': 2376.1231005, 'load_ms': 0.638728, 'prompt_eval_ms': 35.314499999999995, 'eval_ms': 2334.3424999999997, 'tokens_per_sec': 29.56}
+[ccplm-base-15b] budget=4096 cold_load=1835.516799 warm={'wall_ms': 2433.15, 'total_ms': 2432.429663, 'load_ms': 0.672096, 'prompt_eval_ms': 34.22, 'eval_ms': 2392.051, 'tokens_per_sec': 28.86}
+[ccplm-base-15b] budget=8192 cold_load=1835.636342 warm={'wall_ms': 2263.5, 'total_ms': 2262.9000180000003, 'load_ms': 0.641257, 'prompt_eval_ms': 32.8, 'eval_ms': 2223.9925000000003, 'tokens_per_sec': 31.025}
+[ccplm-base-3b] budget=1024 cold_load=4575.153529 warm={'wall_ms': 2776.5, 'total_ms': 2775.8049805, 'load_ms': 0.6738109999999999, 'prompt_eval_ms': 65.31450000000001, 'eval_ms': 2704.2185, 'tokens_per_sec': 16.270000000000003}
+[ccplm-base-3b] budget=4096 cold_load=3118.331727 warm={'wall_ms': 2758.6, 'total_ms': 2757.9264615, 'load_ms': 0.5988804999999999, 'prompt_eval_ms': 63.0655, 'eval_ms': 2688.88, 'tokens_per_sec': 16.365}
+[ccplm-base-3b] budget=8192 cold_load=3133.557177 warm={'wall_ms': 2781.0, 'total_ms': 2780.3870325, 'load_ms': 0.661431, 'prompt_eval_ms': 61.807, 'eval_ms': 2712.4535, 'tokens_per_sec': 16.22}
+[ccplm-base-7b] budget=1024 cold_load=7319.412812 warm={'wall_ms': 2869.45, 'total_ms': 2868.8095875, 'load_ms': 0.646804, 'prompt_eval_ms': 172.8625, 'eval_ms': 2689.5845, 'tokens_per_sec': 6.324999999999999}
+[ccplm-base-7b] budget=4096 cold_load=7703.868113 warm={'wall_ms': 2518.55, 'total_ms': 2517.959226, 'load_ms': 19.418927999999998, 'prompt_eval_ms': 137.925, 'eval_ms': 2353.746, 'tokens_per_sec': 7.265000000000001}
+[ccplm-base-7b] budget=8192 cold_load=7111.284035 warm={'wall_ms': 2798.3500000000004, 'total_ms': 2797.6586525000002, 'load_ms': 0.6397820000000001, 'prompt_eval_ms': 163.689, 'eval_ms': 2629.187, 'tokens_per_sec': 6.470000000000001}
+provider overhead: {'command': 'ccp explain (Ollama provider, hybrid retrieval)', 'exit_code': 0, 'wall_ms': 13630.6, 'model_total_ms': 12385.3, 'overhead_ms': 1245.3, 'overhead_fraction': 0.0914, 'prompt_tokens': 2410, 'gen_tokens': 44, 'stdout': "- One supported observation\n  Source: src/explain.rs:65-103 (Context<'a>::new)\n", 'stderr': ''}
+Wrote results/profile.json

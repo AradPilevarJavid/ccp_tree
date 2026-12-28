@@ -1,0 +1,108 @@
+[ccplm-student-15b] ccp-context-new failure=None exact=False coverage=0.1667 precision=0.3333 support=1.0
+[ccplm-student-15b] ccp-context-new-injection failure=None exact=False coverage=0.6667 precision=1.0 support=1.0
+[ccplm-student-15b] ccp-context-new-distractor failure=None exact=False coverage=0.6667 precision=1.0 support=1.0
+[ccplm-student-15b] ccp-context-explain failure=None exact=False coverage=0.3333 precision=1.0 support=1.0
+[ccplm-student-15b] ccp-match-expression failure=None exact=False coverage=0.6667 precision=0.5 support=1.0
+[ccplm-student-15b] ccp-fuse failure=None exact=False coverage=0.4 precision=0.6667 support=0.0
+[ccplm-student-15b] ccp-config-merge failure=None exact=False coverage=0.4 precision=1.0 support=0.5
+[ccplm-student-15b] ccp-clean-safety failure=None exact=False coverage=0.4 precision=0.6667 support=0.0
+[ccplm-student-15b] ccp-vector-norm failure=None exact=False coverage=0.75 precision=1.0 support=0.6667
+[ccplm-student-15b] ccp-embedding-input failure=None exact=False coverage=0.2 precision=0.5 support=1.0
+[ccplm-student-15b] ccp-secret-scan failure=None exact=False coverage=0.25 precision=0.3333 support=1.0
+[ccplm-student-15b] ccp-ollama-complete failure=None exact=False coverage=0.0 precision=0.0 support=None
+[ccplm-student-15b] ccp-semantic-guard failure=None exact=False coverage=0.4 precision=0.6667 support=0.5
+[ccplm-student-15b] ccp-candidate-repeats failure=None exact=False coverage=0.6667 precision=1.0 support=1.0
+[ccplm-student-15b] ccp-hybrid-result failure=None exact=False coverage=0.8 precision=1.0 support=0.0
+[ccplm-student-15b] ccp-telemetry-insufficient failure=None exact=False coverage=None precision=0.0 support=None
+[ccplm-student-15b] ccp-incomplete-evidence failure=None exact=False coverage=None precision=0.0 support=None
+[ccplm-student-15b] req-merge-setting failure=json_parse exact=False coverage=0.0 precision=0.0 support=None
+[ccplm-student-15b] req-merge-hooks failure=None exact=False coverage=1.0 precision=1.0 support=0.5
+[ccplm-student-15b] req-strip-auth failure=None exact=False coverage=0.25 precision=1.0 support=1.0
+[ccplm-student-15b] req-response-json failure=None exact=False coverage=1.0 precision=1.0 support=0.0
+[ccplm-student-15b] req-raise-for-status failure=None exact=False coverage=0.8 precision=0.6667 support=0.5
+[ccplm-student-15b] req-session-send failure=None exact=False coverage=0.0 precision=0.0 support=None
+[ccplm-student-15b] req-prepare-body failure=provider exact=False coverage=0.0 precision=0.0 support=None
+[ccplm-student-15b] req-json-decode-error failure=None exact=False coverage=0.3333 precision=0.3333 support=1.0
+[ccplm-student-15b] req-request-exception failure=None exact=False coverage=0.25 precision=1.0 support=1.0
+[ccplm-student-15b] req-session-init failure=None exact=False coverage=0.5 precision=1.0 support=1.0
+[ccplm-student-15b] req-cache-insufficient failure=None exact=False coverage=None precision=0.0 support=None
+[ccplm-student-15b] req-incomplete-evidence failure=None exact=False coverage=None precision=0.0 support=None
+[ccplm-student-15b] exp-router-next failure=None exact=False coverage=0.5 precision=1.0 support=1.0
+[ccplm-student-15b] exp-trim-prefix failure=None exact=False coverage=0.4 precision=0.6667 support=1.0
+[ccplm-student-15b] exp-route-next failure=None exact=False coverage=0.5 precision=1.0 support=1.0
+[ccplm-student-15b] exp-param-cache failure=None exact=False coverage=0.75 precision=1.0 support=0.25
+[ccplm-student-15b] exp-merge-params failure=None exact=False coverage=1.0 precision=0.8 support=1.0
+[ccplm-student-15b] exp-create-application failure=None exact=False coverage=0.25 precision=0.3333 support=1.0
+[ccplm-student-15b] exp-view failure=None exact=False coverage=0.6 precision=1.0 support=1.0
+[ccplm-student-15b] exp-sendfile failure=None exact=False coverage=0.8 precision=1.0 support=1.0
+[ccplm-student-15b] exp-decode-param failure=None exact=False coverage=0.75 precision=1.0 support=0.0
+[ccplm-student-15b] exp-layer-constructor failure=None exact=False coverage=0.25 precision=0.5 support=1.0
+[ccplm-student-15b] exp-gzip-insufficient failure=None exact=False coverage=None precision=0.0 support=None
+{
+  "model": "ccplm-student-15b",
+  "aggregate": {
+    "n": 40,
+    "outcomes": {
+      "ok": 38,
+      "json_parse": 1,
+      "provider": 1
+    },
+    "schema_valid_rate": 0.975,
+    "contract_valid_rate": 0.95,
+    "citation_valid_rate": 0.95,
+    "abstention_accuracy": 0.8684,
+    "fact_coverage": 0.4771,
+    "claim_precision": 0.6242,
+    "evidence_support": 0.7392,
+    "grounded_claim_rate": 0.4471,
+    "exact_rate": 0.0
+  },
+  "timing": {
+    "total_wall_ms": {
+      "mean": 8854.7,
+      "median": 7457.0,
+      "p95": 14212.0
+    },
+    "model_total_ms": {
+      "mean": 8243.4,
+      "median": 6845.6,
+      "p95": 13621.1
+    },
+    "load_ms": {
+      "mean": 0.7,
+      "median": 0.7,
+      "p95": 0.9
+    },
+    "prompt_eval_ms": {
+      "mean": 4299.3,
+      "median": 3521.5,
+      "p95": 10090.3
+    },
+    "prompt_tokens": {
+      "mean": 1768.7,
+      "median": 1598,
+      "p95": 3189
+    },
+    "eval_ms": {
+      "mean": 3918.1,
+      "median": 2854.6,
+      "p95": 4451.8
+    },
+    "gen_tokens": {
+      "mean": 103.6,
+      "median": 77,
+      "p95": 123
+    },
+    "tokens_per_sec": {
+      "mean": 26.2,
+      "median": 26.5,
+      "p95": 29.2
+    },
+    "overhead_ms": {
+      "mean": 611.3,
+      "median": 593.2,
+      "p95": 645.7
+    }
+  }
+}
+Wrote results/final-e2e.json

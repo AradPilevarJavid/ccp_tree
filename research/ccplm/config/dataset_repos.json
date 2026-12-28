@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "seed": 20261228,
+  "repositories": [
+    {"id": "fd-train", "split": "train", "url": "https://github.com/sharkdp/fd", "commit": "d5e53849ce96ee1dd8a9a8daa50942bc820d7811", "license": "MIT OR Apache-2.0", "language": "Rust"},
+    {"id": "click-train", "split": "train", "url": "https://github.com/pallets/click", "commit": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0", "license": "BSD-3-Clause", "language": "Python"},
+    {"id": "axios-train", "split": "train", "url": "https://github.com/axios/axios", "commit": "c69b6de5716bafd818fb78c8f5684ec28fc46265", "license": "MIT", "language": "JavaScript"},
+    {"id": "hexyl-val", "split": "validation", "url": "https://github.com/sharkdp/hexyl", "commit": "6ecc29b9c8c84d08a7e860f7f69c22b113b480ea", "license": "MIT OR Apache-2.0", "language": "Rust"},
+    {"id": "itsdangerous-val", "split": "validation", "url": "https://github.com/pallets/itsdangerous", "commit": "672971d66a2ef9f85151e53283113f33d642dabd", "license": "BSD-3-Clause", "language": "Python"},
+    {"id": "body-parser-val", "split": "validation", "url": "https://github.com/expressjs/body-parser", "commit": "3767560e6de1fa7f981590545d4b1190890f5391", "license": "MIT", "language": "JavaScript"}
+  ]
+}

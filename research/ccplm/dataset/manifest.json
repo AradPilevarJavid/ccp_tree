@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "teacher": "ccplm-base-7b",
+  "teacher_prompt_sha256": "04e263cdb82b3c2eb5b61f07068f7a9abae4aafe7b77e07ff99a343fa5c582d7",
+  "repos_config": "dataset_repos.json",
+  "splits": {
+    "train": 42,
+    "validation": 18
+  },
+  "rows": [
+    {
+      "repo": "fd-train",
+      "split": "train",
+      "selected_candidates": 120,
+      "attempts": 10,
+      "positives": 10,
+      "negatives": 4
+    },
+    {
+      "repo": "click-train",
+      "split": "train",
+      "selected_candidates": 314,
+      "attempts": 10,
+      "positives": 10,
+      "negatives": 4
+    },
+    {
+      "repo": "axios-train",
+      "split": "train",
+      "selected_candidates": 226,
+      "attempts": 10,
+      "positives": 10,
+      "negatives": 4
+    },
+    {
+      "repo": "hexyl-val",
+      "split": "validation",
+      "selected_candidates": 46,
+      "attempts": 5,
+      "positives": 4,
+      "negatives": 2
+    },
+    {
+      "repo": "itsdangerous-val",
+      "split": "validation",
+      "selected_candidates": 41,
+      "attempts": 5,
+      "positives": 4,
+      "negatives": 2
+    },
+    {
+      "repo": "body-parser-val",
+      "split": "validation",
+      "selected_candidates": 12,
+      "attempts": 4,
+      "positives": 4,
+      "negatives": 2
+    }
+  ],
+  "rejections": {
+    "identifier 'little_endian_format' not in cited evidence": 1,
+    "no claim cites the target evidence": 1
+  },
+  "generated_at": "2026-12-28T15:50:54Z"
+}

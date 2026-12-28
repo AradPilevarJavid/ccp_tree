@@ -1,0 +1,145 @@
+{
+  "base": "work/base-model",
+  "base_revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+  "lora": {
+    "r": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "bias": "none",
+    "task_type": "CAUSAL_LM"
+  },
+  "quantization": {
+    "load_in_4bit": true,
+    "bnb_4bit_quant_type": "nf4",
+    "bnb_4bit_use_double_quant": true,
+    "bnb_4bit_compute_dtype": "float16"
+  },
+  "hyperparameters": {
+    "epochs": 2,
+    "learning_rate": 0.0002,
+    "gradient_accumulation": 8,
+    "effective_batch_size": 8,
+    "max_length": 1400,
+    "seed": 42,
+    "optimizer": "AdamW",
+    "weight_decay": 0.0,
+    "gradient_checkpointing": true,
+    "scheduler": "cosine_with_warmup",
+    "max_grad_norm": 1.0
+  },
+  "data": {
+    "train_rows": 40,
+    "validation_rows": 15,
+    "train_skipped": 2,
+    "validation_skipped": 3,
+    "train_token_length": {
+      "min": 489,
+      "max": 1320,
+      "mean": 890.6
+    }
+  },
+  "environment": {
+    "python": "3.12.16",
+    "torch": "2.6.0+cu124",
+    "cuda": "12.4",
+    "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "device": "cuda"
+  },
+  "timing_sec": 302.4,
+  "train_sec": 300.0,
+  "peak_vram_bytes": 5368191488,
+  "peak_vram_reserved_bytes": 5890899968,
+  "history": [
+    {
+      "epoch": 1,
+      "step": 1,
+      "micro_loss": 0.4421,
+      "lr": 0.0002,
+      "elapsed_sec": 24.4
+    },
+    {
+      "epoch": 1,
+      "step": 2,
+      "micro_loss": 0.5474,
+      "lr": 0.00019396926207859084,
+      "elapsed_sec": 52.7
+    },
+    {
+      "epoch": 1,
+      "step": 3,
+      "micro_loss": 0.29,
+      "lr": 0.0001766044443118978,
+      "elapsed_sec": 78.0
+    },
+    {
+      "epoch": 1,
+      "step": 4,
+      "micro_loss": 0.3724,
+      "lr": 0.00015000000000000001,
+      "elapsed_sec": 104.2
+    },
+    {
+      "epoch": 1,
+      "step": 5,
+      "micro_loss": 0.4092,
+      "lr": 0.00011736481776669306,
+      "elapsed_sec": 134.8
+    },
+    {
+      "epoch": 1,
+      "val_loss": 0.2526,
+      "checkpoint": "checkpoint-epoch-1",
+      "elapsed_sec": 152.2
+    },
+    {
+      "epoch": 2,
+      "step": 6,
+      "micro_loss": 0.2631,
+      "lr": 8.263518223330697e-05,
+      "elapsed_sec": 180.8
+    },
+    {
+      "epoch": 2,
+      "step": 7,
+      "micro_loss": 0.2463,
+      "lr": 5.000000000000002e-05,
+      "elapsed_sec": 210.8
+    },
+    {
+      "epoch": 2,
+      "step": 8,
+      "micro_loss": 0.2513,
+      "lr": 2.339555568810221e-05,
+      "elapsed_sec": 234.7
+    },
+    {
+      "epoch": 2,
+      "step": 9,
+      "micro_loss": 0.1948,
+      "lr": 6.030737921409169e-06,
+      "elapsed_sec": 259.0
+    },
+    {
+      "epoch": 2,
+      "step": 10,
+      "micro_loss": 0.1889,
+      "lr": 0.0,
+      "elapsed_sec": 283.7
+    },
+    {
+      "epoch": 2,
+      "val_loss": 0.239,
+      "checkpoint": "checkpoint-epoch-2",
+      "elapsed_sec": 299.9
+    }
+  ]
+}

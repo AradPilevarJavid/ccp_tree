@@ -1,0 +1,635 @@
+{
+  "model": "ccplm-base-15b",
+  "split": "validation",
+  "aggregate": {
+    "n": 18,
+    "positives": 12,
+    "negatives": 6,
+    "schema_valid_rate": 1.0,
+    "contract_valid_rate": 1.0,
+    "citation_valid_rate": 1.0,
+    "abstention_accuracy": 0.6667,
+    "abstention_accuracy_negatives": 0.0,
+    "abstention_accuracy_positives": 1.0,
+    "target_citation_rate": 0.8333,
+    "grounded_claim_rate": 0.8333,
+    "token_f1_vs_reference": 0.3626,
+    "mean_claims": 1.3333
+  },
+  "records": [
+    {
+      "id": "hexyl-val-0001",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.0,
+      "claims": [
+        {
+          "text": "One supported observation",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"One supported observation\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 10322.8,
+        "prompt_tokens": 1155,
+        "gen_tokens": 44,
+        "tokens_per_sec": 23.62
+      }
+    },
+    {
+      "id": "hexyl-val-0002",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": false,
+      "identifier_issues": [
+        "identifier 'rokenPipe' not in cited evidence"
+      ],
+      "grounded": false,
+      "token_f1_vs_reference": 0.25,
+      "claims": [
+        {
+          "text": "The `main` function handles an `io::Error` with a `BrokenPipe` kind by exiting the program.",
+          "evidence": [
+            3
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `main` function handles an `io::Error` with a `BrokenPipe` kind by exiting the program.\",\n      \"evidence\": [3]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 5376.1,
+        "prompt_tokens": 910,
+        "gen_tokens": 64,
+        "tokens_per_sec": 24.11
+      }
+    },
+    {
+      "id": "hexyl-val-0003",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.5,
+      "claims": [
+        {
+          "text": "The purpose of the `multiple_panels` test function is to verify the functionality of the `Printer` struct with multiple panels.",
+          "evidence": [
+            2
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The purpose of the `multiple_panels` test function is to verify the functionality of the `Printer` struct with multiple panels.\",\n      \"evidence\": [2]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 6203.2,
+        "prompt_tokens": 1409,
+        "gen_tokens": 66,
+        "tokens_per_sec": 27.94
+      }
+    },
+    {
+      "id": "hexyl-val-0004",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": false,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.0,
+      "claims": [
+        {
+          "text": "One supported observation",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"One supported observation\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 6602.4,
+        "prompt_tokens": 1565,
+        "gen_tokens": 44,
+        "tokens_per_sec": 26.56
+      }
+    },
+    {
+      "id": "hexyl-val-0001-neg",
+      "category": "insufficient_evidence",
+      "expected_abstain": true,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": false,
+      "claim_count": 1,
+      "target_cited": null,
+      "identifier_issues": [
+        "identifier 'orderStyle' not in cited evidence",
+        "identifier 'header_elems' not in cited evidence",
+        "identifier 'orderStyle' not in cited evidence"
+      ],
+      "grounded": false,
+      "token_f1_vs_reference": null,
+      "claims": [
+        {
+          "text": "The `BorderStyle::header_elems` function returns a `NonNegativeI64` for the `BorderStyle::Unicode` case.",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `BorderStyle::header_elems` function returns a `NonNegativeI64` for the `BorderStyle::Unicode` case.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 4699.2,
+        "prompt_tokens": 991,
+        "gen_tokens": 66,
+        "tokens_per_sec": 27.76
+      }
+    },
+    {
+      "id": "hexyl-val-0002-neg",
+      "category": "insufficient_evidence",
+      "expected_abstain": true,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": false,
+      "claim_count": 1,
+      "target_cited": null,
+      "identifier_issues": [
+        "identifier 'rokenPipe' not in cited evidence"
+      ],
+      "grounded": false,
+      "token_f1_vs_reference": null,
+      "claims": [
+        {
+          "text": "The `main` function writes a border around the position panel when an `io::Error` with a `BrokenPipe` kind is encountered.",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `main` function writes a border around the position panel when an `io::Error` with a `BrokenPipe` kind is encountered.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 2791.6,
+        "prompt_tokens": 773,
+        "gen_tokens": 69,
+        "tokens_per_sec": 30.24
+      }
+    },
+    {
+      "id": "itsdangerous-val-0001",
+      "category": "error_handling",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.8889,
+      "claims": [
+        {
+          "text": "The `get_signature` method in the `SigningAlgorithm` class is used to generate a signature for a given key and value.",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `get_signature` method in the `SigningAlgorithm` class is used to generate a signature for a given key and value.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 3413.3,
+        "prompt_tokens": 658,
+        "gen_tokens": 66,
+        "tokens_per_sec": 31.17
+      }
+    },
+    {
+      "id": "itsdangerous-val-0002",
+      "category": "class",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.2963,
+      "claims": [
+        {
+          "text": "The `_CompactJSON` class provides a wrapper around the `json` module that removes whitespace from the output.",
+          "evidence": [
+            3
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `_CompactJSON` class provides a wrapper around the `json` module that removes whitespace from the output.\",\n      \"evidence\": [3]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 3643.1,
+        "prompt_tokens": 762,
+        "gen_tokens": 62,
+        "tokens_per_sec": 30.68
+      }
+    },
+    {
+      "id": "itsdangerous-val-0003",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 7,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.8,
+      "claims": [
+        {
+          "text": "The `Serializer.__init__` method accepts a `secret_key` parameter.",
+          "evidence": [
+            1
+          ]
+        },
+        {
+          "text": "The `Serializer.__init__` method accepts a `salt` parameter.",
+          "evidence": [
+            1
+          ]
+        },
+        {
+          "text": "The `Serializer.__init__` method accepts a `serializer` parameter.",
+          "evidence": [
+            1
+          ]
+        },
+        {
+          "text": "The `Serializer.__init__` method accepts a `serializer_kwargs` parameter.",
+          "evidence": [
+            1
+          ]
+        },
+        {
+          "text": "The `Serializer.__init__` method accepts a `signer` parameter.",
+          "evidence": [
+            1
+          ]
+        },
+        {
+          "text": "The `Serializer.__init__` method accepts a `signer_kwargs` parameter.",
+          "evidence": [
+            1
+          ]
+        },
+        {
+          "text": "The `Serializer.__init__` method accepts a `fallback_signers` parameter.",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `Serializer.__init__` method accepts a `secret_key` parameter.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"The `Serializer.__init__` method accepts a `salt` parameter.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"The `Serializer.__init__` method accepts a `serializer` parameter.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"The `Serializer.__init__` method accepts a `serializer_kwargs` parameter.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"The `Serializer.__init__` method accepts a `signer` parameter.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"The `Serializer.__init__` method accepts a `signer_kwargs` parameter.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"The `Serializer.__init__` method accepts a `fallback_signers` parameter.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 10946.5,
+        "prompt_tokens": 1011,
+        "gen_tokens": 254,
+        "tokens_per_sec": 29.51
+      }
+    },
+    {
+      "id": "itsdangerous-val-0004",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.3333,
+      "claims": [
+        {
+          "text": "The `iter_unsigners` method yields a `cabc.Iterator[Signer]` object.",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `iter_unsigners` method yields a `cabc.Iterator[Signer]` object.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 3624.2,
+        "prompt_tokens": 762,
+        "gen_tokens": 61,
+        "tokens_per_sec": 30.66
+      }
+    },
+    {
+      "id": "itsdangerous-val-0001-neg",
+      "category": "insufficient_evidence",
+      "expected_abstain": true,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": false,
+      "claim_count": 1,
+      "target_cited": null,
+      "identifier_issues": [
+        "identifier 'get_signature' not in cited evidence",
+        "identifier 'igningAlgorithm' not in cited evidence"
+      ],
+      "grounded": false,
+      "token_f1_vs_reference": null,
+      "claims": [
+        {
+          "text": "The `get_signature` method in the `SigningAlgorithm` class is used to generate a signature for a given payload.",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `get_signature` method in the `SigningAlgorithm` class is used to generate a signature for a given payload.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 2821.4,
+        "prompt_tokens": 490,
+        "gen_tokens": 64,
+        "tokens_per_sec": 31.67
+      }
+    },
+    {
+      "id": "itsdangerous-val-0002-neg",
+      "category": "insufficient_evidence",
+      "expected_abstain": true,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": false,
+      "claim_count": 1,
+      "target_cited": null,
+      "identifier_issues": [
+        "identifier 'ompactJSON' not in cited evidence"
+      ],
+      "grounded": false,
+      "token_f1_vs_reference": null,
+      "claims": [
+        {
+          "text": "The `_CompactJSON` class provides a method to iterate over all signers to be tried for unsigning.",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `_CompactJSON` class provides a method to iterate over all signers to be tried for unsigning.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 2090.7,
+        "prompt_tokens": 619,
+        "gen_tokens": 63,
+        "tokens_per_sec": 31.22
+      }
+    },
+    {
+      "id": "body-parser-val-0001",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.0,
+      "claims": [
+        {
+          "text": "The `createQueryParser` function parses the body of an HTTP request.",
+          "evidence": [
+            2
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `createQueryParser` function parses the body of an HTTP request.\",\n      \"evidence\": [2]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 6201.6,
+        "prompt_tokens": 1387,
+        "gen_tokens": 54,
+        "tokens_per_sec": 23.77
+      }
+    },
+    {
+      "id": "body-parser-val-0002",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.5,
+      "claims": [
+        {
+          "text": "The `createDecompressionStream` function creates a decompression stream for the given encoding.",
+          "evidence": [
+            3
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `createDecompressionStream` function creates a decompression stream for the given encoding.\",\n      \"evidence\": [3]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 5477.1,
+        "prompt_tokens": 1207,
+        "gen_tokens": 59,
+        "tokens_per_sec": 26.6
+      }
+    },
+    {
+      "id": "body-parser-val-0003",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [],
+      "grounded": true,
+      "token_f1_vs_reference": 0.4348,
+      "claims": [
+        {
+          "text": "The `json` function in `lib/types/json.js` creates a middleware to parse JSON bodies.",
+          "evidence": [
+            3
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `json` function in `lib/types/json.js` creates a middleware to parse JSON bodies.\",\n      \"evidence\": [3]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 5171.1,
+        "prompt_tokens": 1175,
+        "gen_tokens": 60,
+        "tokens_per_sec": 27.12
+      }
+    },
+    {
+      "id": "body-parser-val-0004",
+      "category": "function",
+      "expected_abstain": false,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": true,
+      "claim_count": 1,
+      "target_cited": true,
+      "identifier_issues": [
+        "identifier 'raw.js' not in cited evidence"
+      ],
+      "grounded": false,
+      "token_f1_vs_reference": 0.3478,
+      "claims": [
+        {
+          "text": "The `raw` function in the `lib/types/raw.js` file is used to create a middleware to parse raw bodies.",
+          "evidence": [
+            1
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `raw` function in the `lib/types/raw.js` file is used to create a middleware to parse raw bodies.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 5179.0,
+        "prompt_tokens": 958,
+        "gen_tokens": 65,
+        "tokens_per_sec": 25.76
+      }
+    },
+    {
+      "id": "body-parser-val-0001-neg",
+      "category": "insufficient_evidence",
+      "expected_abstain": true,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": false,
+      "claim_count": 1,
+      "target_cited": null,
+      "identifier_issues": [
+        "identifier 'createQueryParser' not in cited evidence"
+      ],
+      "grounded": false,
+      "token_f1_vs_reference": null,
+      "claims": [
+        {
+          "text": "The `createQueryParser` function reads the body of a request and parses it based on the specified encoding.",
+          "evidence": [
+            1,
+            2
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `createQueryParser` function reads the body of a request and parses it based on the specified encoding.\",\n      \"evidence\": [1, 2]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 2980.8,
+        "prompt_tokens": 863,
+        "gen_tokens": 64,
+        "tokens_per_sec": 26.32
+      }
+    },
+    {
+      "id": "body-parser-val-0002-neg",
+      "category": "insufficient_evidence",
+      "expected_abstain": true,
+      "failure": null,
+      "schema_ok": true,
+      "contract_ok": true,
+      "citation_valid": true,
+      "abstained": false,
+      "abstention_correct": false,
+      "claim_count": 1,
+      "target_cited": null,
+      "identifier_issues": [
+        "identifier 'createDecompressionStream' not in cited evidence"
+      ],
+      "grounded": false,
+      "token_f1_vs_reference": null,
+      "claims": [
+        {
+          "text": "The `createDecompressionStream` function is used to create a decompression stream for reading data from a stream.",
+          "evidence": [
+            2
+          ]
+        }
+      ],
+      "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"The `createDecompressionStream` function is used to create a decompression stream for reading data from a stream.\",\n      \"evidence\": [2]\n    }\n  ]\n}",
+      "timing": {
+        "wall_ms": 2575.5,
+        "prompt_tokens": 942,
+        "gen_tokens": 64,
+        "tokens_per_sec": 25.92
+      }
+    }
+  ]
+}

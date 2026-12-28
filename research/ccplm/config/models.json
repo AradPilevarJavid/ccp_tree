@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "hardware": {
+    "name": "RTX 3050 laptop GPU",
+    "vram_gb": 6,
+    "gpu": "NVIDIA GeForce RTX 3050",
+    "driver": "620.85.02",
+    "os": "Linux",
+    "cuda": "13.5",
+    "onnxruntime": "/usr/lib/libonnxruntime.so (1.32.0)",
+    "ram_gb": 15,
+    "cpu": "16 logical cores",
+    "ollama": "0.40.25",
+    "ollama_gpu_backend": "absent: installed Ollama 0.40.25 Arch package provides CPU backends only (no CUDA/ROCm libs); all Ollama timings are CPU-only and /api/ps reports size_vram=0"
+  },
+  "models": {
+    "ccplm-base-15b": {
+      "base": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
+      "revision": "f86cb2c1fa58255f8052cc32aeede1b7482d4361",
+      "file": "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+      "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+      "license": "Apache-2.0",
+      "parameters": {
+        "temperature": 0,
+        "seed": 42,
+        "num_ctx": 4096
+      },
+      "role": "small baseline and starting student candidate"
+    },
+    "ccplm-base-3b": {
+      "base": "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF",
+      "revision": "f74adce6aa16316c625447af059dbebe4983757c",
+      "file": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "license": "Apache-2.0",
+      "parameters": {
+        "temperature": 0,
+        "seed": 42,
+        "num_ctx": 4096
+      },
+      "role": "small baseline"
+    },
+    "ccplm-base-7b": {
+      "base": "qwen2.5-coder:7b (Ollama library, Q4_K_M)",
+      "revision": "dae161e27b0e / blob sha256-60e05f2100071479f596b964f89f510f057ce397ea22f2833a0cfe029bfc2463",
+      "license": "Apache-2.0",
+      "parameters": {
+        "temperature": 0,
+        "seed": 42,
+        "num_ctx": 4096
+      },
+      "role": "7B reference baseline and local teacher proxy for pilot data generation"
+    }
+  },
+  "notes": [
+    "Model aliases are created from the pinned GGUF files with temperature 0, seed 42 and num_ctx 4096 so that the ccp explain Ollama path is repeatable.",
+    "Qwen3-Coder-Next was not available on the 6 GB reference GPU; qwen2.5-coder:7b is used as a local teacher proxy and is not treated as ground truth."
+  ]
+}

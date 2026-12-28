@@ -1,0 +1,25 @@
+{
+  "started_at": "2026-12-28T16:06:39Z",
+  "merge": {
+    "base": "/home/arad/myprojects/ccp/research/ccplm/work/base-model",
+    "adapter": "/home/arad/myprojects/ccp/research/ccplm/results/student/adapter",
+    "merged_dir": "/home/arad/myprojects/ccp/research/ccplm/work/student-merged",
+    "files": [
+      "added_tokens.json",
+      "config.json",
+      "generation_config.json",
+      "merges.txt",
+      "model.safetensors",
+      "special_tokens_map.json",
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "vocab.json"
+    ]
+  },
+  "llama_cpp_commit": "fb64e154a6a6a0615c3520a5c24559a80794fd2d",
+  "f16_gguf": "/home/arad/myprojects/ccp/research/ccplm/work/gguf/student-f16.gguf",
+  "quantize_bin": "/home/arad/myprojects/ccp/research/ccplm/work/llama.cpp/build/bin/llama-quantize",
+  "quantized_gguf": "/home/arad/myprojects/ccp/research/ccplm/work/gguf/ccplm-student-15b-Q4_K_M.gguf",
+  "ollama_model": "ccplm-student-15b",
+  "finished_at": "2026-12-28T16:09:27Z"
+}

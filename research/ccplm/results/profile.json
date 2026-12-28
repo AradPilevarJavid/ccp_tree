@@ -1,0 +1,623 @@
+{
+  "hardware": {
+    "name": "RTX 3050 laptop GPU",
+    "vram_gb": 6,
+    "gpu": "NVIDIA GeForce RTX 3050",
+    "driver": "620.85.02",
+    "os": "Linux",
+    "cuda": "13.5",
+    "onnxruntime": "/usr/lib/libonnxruntime.so (1.32.0)",
+    "ram_gb": 15,
+    "cpu": "16 logical cores",
+    "ollama": "0.40.25"
+  },
+  "question": "ccp-context-new",
+  "sample_question": "How does Context::new decide which retrieved chunks fit into the explanation prompt?",
+  "budgets": {
+    "ccplm-base-15b": {
+      "1024": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 6186.4,
+          "total_ms": 6185.567689,
+          "load_ms": 2083.428381,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 1730.767,
+          "gen_tokens": 69,
+          "eval_ms": 2366.107,
+          "tokens_per_sec": 29.16,
+          "memory": {
+            "name": "ccplm-base-15b:latest",
+            "size_bytes": 1213181459,
+            "vram_bytes": 0,
+            "context_length": 1024
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2377.2,
+            "total_ms": 2376.559988,
+            "load_ms": 0.669062,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 37.263,
+            "gen_tokens": 69,
+            "eval_ms": 2332.681,
+            "tokens_per_sec": 29.58,
+            "memory": {
+              "name": "ccplm-base-15b:latest",
+              "size_bytes": 1213181459,
+              "vram_bytes": 0,
+              "context_length": 1024
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2376.4,
+            "total_ms": 2375.686213,
+            "load_ms": 0.608394,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 33.366,
+            "gen_tokens": 69,
+            "eval_ms": 2336.004,
+            "tokens_per_sec": 29.54,
+            "memory": {
+              "name": "ccplm-base-15b:latest",
+              "size_bytes": 1213181459,
+              "vram_bytes": 0,
+              "context_length": 1024
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2376.8,
+          "total_ms": 2376.1231005,
+          "load_ms": 0.638728,
+          "prompt_eval_ms": 35.314499999999995,
+          "eval_ms": 2334.3424999999997,
+          "tokens_per_sec": 29.56
+        }
+      },
+      "4096": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 5841.4,
+          "total_ms": 5840.779114,
+          "load_ms": 1835.516799,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 1669.863,
+          "gen_tokens": 69,
+          "eval_ms": 2327.304,
+          "tokens_per_sec": 29.65,
+          "memory": {
+            "name": "ccplm-base-15b:latest",
+            "size_bytes": 1304407571,
+            "vram_bytes": 0,
+            "context_length": 4096
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2388.3,
+            "total_ms": 2387.59215,
+            "load_ms": 0.698967,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 34.245,
+            "gen_tokens": 69,
+            "eval_ms": 2347.236,
+            "tokens_per_sec": 29.4,
+            "memory": {
+              "name": "ccplm-base-15b:latest",
+              "size_bytes": 1304407571,
+              "vram_bytes": 0,
+              "context_length": 4096
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2478.0,
+            "total_ms": 2477.267176,
+            "load_ms": 0.645225,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 34.195,
+            "gen_tokens": 69,
+            "eval_ms": 2436.866,
+            "tokens_per_sec": 28.32,
+            "memory": {
+              "name": "ccplm-base-15b:latest",
+              "size_bytes": 1304407571,
+              "vram_bytes": 0,
+              "context_length": 4096
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2433.15,
+          "total_ms": 2432.429663,
+          "load_ms": 0.672096,
+          "prompt_eval_ms": 34.22,
+          "eval_ms": 2392.051,
+          "tokens_per_sec": 28.86
+        }
+      },
+      "8192": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 6066.4,
+          "total_ms": 6065.749407,
+          "load_ms": 1835.636342,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 1771.485,
+          "gen_tokens": 69,
+          "eval_ms": 2452.377,
+          "tokens_per_sec": 28.14,
+          "memory": {
+            "name": "ccplm-base-15b:latest",
+            "size_bytes": 1505230847,
+            "vram_bytes": 0,
+            "context_length": 8192
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2254.9,
+            "total_ms": 2254.381676,
+            "load_ms": 0.627187,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 32.898,
+            "gen_tokens": 69,
+            "eval_ms": 2215.225,
+            "tokens_per_sec": 31.15,
+            "memory": {
+              "name": "ccplm-base-15b:latest",
+              "size_bytes": 1505230847,
+              "vram_bytes": 0,
+              "context_length": 8192
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2272.1,
+            "total_ms": 2271.41836,
+            "load_ms": 0.655327,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 32.702,
+            "gen_tokens": 69,
+            "eval_ms": 2232.76,
+            "tokens_per_sec": 30.9,
+            "memory": {
+              "name": "ccplm-base-15b:latest",
+              "size_bytes": 1505230847,
+              "vram_bytes": 0,
+              "context_length": 8192
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2263.5,
+          "total_ms": 2262.9000180000003,
+          "load_ms": 0.641257,
+          "prompt_eval_ms": 32.8,
+          "eval_ms": 2223.9925000000003,
+          "tokens_per_sec": 31.025
+        }
+      }
+    },
+    "ccplm-base-3b": {
+      "1024": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 12171.6,
+          "total_ms": 12170.7846,
+          "load_ms": 4575.153529,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 4831.817,
+          "gen_tokens": 44,
+          "eval_ms": 2758.3,
+          "tokens_per_sec": 15.95,
+          "memory": {
+            "name": "ccplm-base-3b:latest",
+            "size_bytes": 2227007651,
+            "vram_bytes": 0,
+            "context_length": 1024
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2757.3,
+            "total_ms": 2756.589245,
+            "load_ms": 0.645118,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 62.372,
+            "gen_tokens": 44,
+            "eval_ms": 2688.039,
+            "tokens_per_sec": 16.37,
+            "memory": {
+              "name": "ccplm-base-3b:latest",
+              "size_bytes": 2227007651,
+              "vram_bytes": 0,
+              "context_length": 1024
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2795.7,
+            "total_ms": 2795.020716,
+            "load_ms": 0.702504,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 68.257,
+            "gen_tokens": 44,
+            "eval_ms": 2720.398,
+            "tokens_per_sec": 16.17,
+            "memory": {
+              "name": "ccplm-base-3b:latest",
+              "size_bytes": 2227007651,
+              "vram_bytes": 0,
+              "context_length": 1024
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2776.5,
+          "total_ms": 2775.8049805,
+          "load_ms": 0.6738109999999999,
+          "prompt_eval_ms": 65.31450000000001,
+          "eval_ms": 2704.2185,
+          "tokens_per_sec": 16.270000000000003
+        }
+      },
+      "4096": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 9194.5,
+          "total_ms": 9193.71074,
+          "load_ms": 3118.331727,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 3377.209,
+          "gen_tokens": 44,
+          "eval_ms": 2692.787,
+          "tokens_per_sec": 16.34,
+          "memory": {
+            "name": "ccplm-base-3b:latest",
+            "size_bytes": 2343399587,
+            "vram_bytes": 0,
+            "context_length": 4096
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2740.5,
+            "total_ms": 2739.810639,
+            "load_ms": 0.62728,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 64.83,
+            "gen_tokens": 44,
+            "eval_ms": 2668.599,
+            "tokens_per_sec": 16.49,
+            "memory": {
+              "name": "ccplm-base-3b:latest",
+              "size_bytes": 2343399587,
+              "vram_bytes": 0,
+              "context_length": 4096
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2776.7,
+            "total_ms": 2776.042284,
+            "load_ms": 0.570481,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 61.301,
+            "gen_tokens": 44,
+            "eval_ms": 2709.161,
+            "tokens_per_sec": 16.24,
+            "memory": {
+              "name": "ccplm-base-3b:latest",
+              "size_bytes": 2343399587,
+              "vram_bytes": 0,
+              "context_length": 4096
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2758.6,
+          "total_ms": 2757.9264615,
+          "load_ms": 0.5988804999999999,
+          "prompt_eval_ms": 63.0655,
+          "eval_ms": 2688.88,
+          "tokens_per_sec": 16.365
+        }
+      },
+      "8192": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 9325.4,
+          "total_ms": 9324.779569,
+          "load_ms": 3133.557177,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 3469.365,
+          "gen_tokens": 44,
+          "eval_ms": 2716.294,
+          "tokens_per_sec": 16.2,
+          "memory": {
+            "name": "ccplm-base-3b:latest",
+            "size_bytes": 2595603087,
+            "vram_bytes": 0,
+            "context_length": 8192
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2768.5,
+            "total_ms": 2767.86473,
+            "load_ms": 0.616342,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 61.254,
+            "gen_tokens": 44,
+            "eval_ms": 2700.507,
+            "tokens_per_sec": 16.29,
+            "memory": {
+              "name": "ccplm-base-3b:latest",
+              "size_bytes": 2595603087,
+              "vram_bytes": 0,
+              "context_length": 8192
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2793.5,
+            "total_ms": 2792.909335,
+            "load_ms": 0.70652,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 62.36,
+            "gen_tokens": 44,
+            "eval_ms": 2724.4,
+            "tokens_per_sec": 16.15,
+            "memory": {
+              "name": "ccplm-base-3b:latest",
+              "size_bytes": 2595603087,
+              "vram_bytes": 0,
+              "context_length": 8192
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2781.0,
+          "total_ms": 2780.3870325,
+          "load_ms": 0.661431,
+          "prompt_eval_ms": 61.807,
+          "eval_ms": 2712.4535,
+          "tokens_per_sec": 16.22
+        }
+      }
+    },
+    "ccplm-base-7b": {
+      "1024": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 18322.5,
+          "total_ms": 18321.859971,
+          "load_ms": 7319.412812,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 8343.503,
+          "gen_tokens": 17,
+          "eval_ms": 2652.761,
+          "tokens_per_sec": 6.41,
+          "memory": {
+            "name": "ccplm-base-7b:latest",
+            "size_bytes": 4890610892,
+            "vram_bytes": 0,
+            "context_length": 1024
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2871.4,
+            "total_ms": 2870.830897,
+            "load_ms": 0.568544,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 181.093,
+            "gen_tokens": 17,
+            "eval_ms": 2683.501,
+            "tokens_per_sec": 6.34,
+            "memory": {
+              "name": "ccplm-base-7b:latest",
+              "size_bytes": 4890610892,
+              "vram_bytes": 0,
+              "context_length": 1024
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2867.5,
+            "total_ms": 2866.788278,
+            "load_ms": 0.725064,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 164.632,
+            "gen_tokens": 17,
+            "eval_ms": 2695.668,
+            "tokens_per_sec": 6.31,
+            "memory": {
+              "name": "ccplm-base-7b:latest",
+              "size_bytes": 4890610892,
+              "vram_bytes": 0,
+              "context_length": 1024
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2869.45,
+          "total_ms": 2868.8095875,
+          "load_ms": 0.646804,
+          "prompt_eval_ms": 172.8625,
+          "eval_ms": 2689.5845,
+          "tokens_per_sec": 6.324999999999999
+        }
+      },
+      "4096": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 18020.8,
+          "total_ms": 18020.1516,
+          "load_ms": 7703.868113,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 8105.235,
+          "gen_tokens": 17,
+          "eval_ms": 2205.423,
+          "tokens_per_sec": 7.71,
+          "memory": {
+            "name": "ccplm-base-7b:latest",
+            "size_bytes": 5069917388,
+            "vram_bytes": 0,
+            "context_length": 4096
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2663.5,
+            "total_ms": 2662.877737,
+            "load_ms": 1.398118,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 132.876,
+            "gen_tokens": 17,
+            "eval_ms": 2523.945,
+            "tokens_per_sec": 6.74,
+            "memory": {
+              "name": "ccplm-base-7b:latest",
+              "size_bytes": 5069917388,
+              "vram_bytes": 0,
+              "context_length": 4096
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2373.6,
+            "total_ms": 2373.040715,
+            "load_ms": 37.439738,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 142.974,
+            "gen_tokens": 17,
+            "eval_ms": 2183.547,
+            "tokens_per_sec": 7.79,
+            "memory": {
+              "name": "ccplm-base-7b:latest",
+              "size_bytes": 5069917388,
+              "vram_bytes": 0,
+              "context_length": 4096
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2518.55,
+          "total_ms": 2517.959226,
+          "load_ms": 19.418927999999998,
+          "prompt_eval_ms": 137.925,
+          "eval_ms": 2353.746,
+          "tokens_per_sec": 7.265000000000001
+        }
+      },
+      "8192": {
+        "estimated_prompt_tokens": 606,
+        "evidence_chunks": 1,
+        "cold": {
+          "ok": true,
+          "wall_ms": 17942.4,
+          "total_ms": 17941.729459,
+          "load_ms": 7111.284035,
+          "prompt_tokens": 619,
+          "prompt_eval_ms": 8186.423,
+          "gen_tokens": 17,
+          "eval_ms": 2639.504,
+          "tokens_per_sec": 6.44,
+          "memory": {
+            "name": "ccplm-base-7b:latest",
+            "size_bytes": 5470494392,
+            "vram_bytes": 0,
+            "context_length": 8192
+          }
+        },
+        "warm": [
+          {
+            "ok": true,
+            "wall_ms": 2792.8,
+            "total_ms": 2792.089793,
+            "load_ms": 0.633877,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 162.807,
+            "gen_tokens": 17,
+            "eval_ms": 2625.146,
+            "tokens_per_sec": 6.48,
+            "memory": {
+              "name": "ccplm-base-7b:latest",
+              "size_bytes": 5470494392,
+              "vram_bytes": 0,
+              "context_length": 8192
+            }
+          },
+          {
+            "ok": true,
+            "wall_ms": 2803.9,
+            "total_ms": 2803.227512,
+            "load_ms": 0.645687,
+            "prompt_tokens": 619,
+            "prompt_eval_ms": 164.571,
+            "gen_tokens": 17,
+            "eval_ms": 2633.228,
+            "tokens_per_sec": 6.46,
+            "memory": {
+              "name": "ccplm-base-7b:latest",
+              "size_bytes": 5470494392,
+              "vram_bytes": 0,
+              "context_length": 8192
+            }
+          }
+        ],
+        "warm_median": {
+          "wall_ms": 2798.3500000000004,
+          "total_ms": 2797.6586525000002,
+          "load_ms": 0.6397820000000001,
+          "prompt_eval_ms": 163.689,
+          "eval_ms": 2629.187,
+          "tokens_per_sec": 6.470000000000001
+        }
+      }
+    }
+  },
+  "provider_overhead": {
+    "ccplm-base-15b": {
+      "command": "ccp explain (Ollama provider, hybrid retrieval)",
+      "exit_code": 0,
+      "wall_ms": 13630.6,
+      "model_total_ms": 12385.3,
+      "overhead_ms": 1245.3,
+      "overhead_fraction": 0.0914,
+      "prompt_tokens": 2410,
+      "gen_tokens": 44,
+      "stdout": "- One supported observation\n  Source: src/explain.rs:65-103 (Context<'a>::new)\n",
+      "stderr": ""
+    }
+  }
+}

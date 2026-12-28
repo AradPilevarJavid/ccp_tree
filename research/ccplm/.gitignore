@@ -1,0 +1,11 @@
+.venv/
+repos/
+indexes/
+index-build.log
+*.gguf
+__pycache__/
+*.pyc
+work/
+.venv-train/
+results/student/checkpoint-*/
+results/student/adapter/

@@ -1,0 +1,33 @@
+hexyl-val-0001 failure=None abst_ok=True target=True grounded=True f1=0.0952
+hexyl-val-0002 failure=None abst_ok=True target=True grounded=True f1=0.7368
+hexyl-val-0003 failure=None abst_ok=True target=True grounded=True f1=0.359
+hexyl-val-0004 failure=None abst_ok=True target=True grounded=False f1=0.25
+hexyl-val-0001-neg failure=None abst_ok=False target=None grounded=False f1=None
+hexyl-val-0002-neg failure=None abst_ok=False target=None grounded=False f1=None
+itsdangerous-val-0001 failure=None abst_ok=True target=True grounded=True f1=0.8
+itsdangerous-val-0002 failure=None abst_ok=True target=True grounded=True f1=0.3333
+itsdangerous-val-0003 failure=None abst_ok=True target=True grounded=False f1=0.5185
+itsdangerous-val-0004 failure=None abst_ok=True target=False grounded=False f1=0.25
+itsdangerous-val-0001-neg failure=None abst_ok=False target=None grounded=True f1=None
+itsdangerous-val-0002-neg failure=None abst_ok=False target=None grounded=True f1=None
+body-parser-val-0001 failure=None abst_ok=True target=True grounded=True f1=0.1081
+body-parser-val-0002 failure=None abst_ok=True target=True grounded=True f1=0.4615
+body-parser-val-0003 failure=None abst_ok=True target=True grounded=False f1=0.3636
+body-parser-val-0004 failure=None abst_ok=True target=True grounded=True f1=0.3333
+body-parser-val-0001-neg failure=None abst_ok=False target=None grounded=True f1=None
+body-parser-val-0002-neg failure=None abst_ok=False target=None grounded=True f1=None
+{
+  "n": 18,
+  "positives": 12,
+  "negatives": 6,
+  "schema_valid_rate": 1.0,
+  "contract_valid_rate": 1.0,
+  "citation_valid_rate": 1.0,
+  "abstention_accuracy": 0.6667,
+  "abstention_accuracy_negatives": 0.0,
+  "abstention_accuracy_positives": 1.0,
+  "target_citation_rate": 0.9167,
+  "grounded_claim_rate": 0.6667,
+  "token_f1_vs_reference": 0.3841,
+  "mean_claims": 2.3333
+}

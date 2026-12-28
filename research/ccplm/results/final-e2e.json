@@ -1,0 +1,4456 @@
+{
+  "version": "ccplm-bench-v1",
+  "mode": "e2e",
+  "settings": {
+    "context_tokens": 4096,
+    "num_ctx": 4096,
+    "limit": 6,
+    "temperature": 0.0,
+    "seed": 42,
+    "repeat": 1,
+    "max_output_tokens": 1024
+  },
+  "models": {
+    "ccplm-student-15b": {
+      "model": "ccplm-student-15b",
+      "details": {
+        "parent_model": "ccplm-student-15b-Q4_K_M.gguf",
+        "format": "gguf",
+        "family": "qwen2",
+        "families": [
+          "qwen2"
+        ],
+        "parameter_size": "1.5B",
+        "quantization_level": "Q4_K_M",
+        "runner": "llamacpp"
+      },
+      "digest": null,
+      "capabilities": [
+        "tools",
+        "completion"
+      ],
+      "parameters": "seed                           42\ntemperature                    0\nnum_ctx                        4096",
+      "aggregate": {
+        "n": 40,
+        "outcomes": {
+          "ok": 38,
+          "json_parse": 1,
+          "provider": 1
+        },
+        "schema_valid_rate": 0.975,
+        "contract_valid_rate": 0.95,
+        "citation_valid_rate": 0.95,
+        "abstention_accuracy": 0.8684,
+        "fact_coverage": 0.4771,
+        "claim_precision": 0.6242,
+        "evidence_support": 0.7392,
+        "grounded_claim_rate": 0.4471,
+        "exact_rate": 0.0
+      },
+      "aggregate_repeat0": {
+        "n": 40,
+        "outcomes": {
+          "ok": 38,
+          "json_parse": 1,
+          "provider": 1
+        },
+        "schema_valid_rate": 0.975,
+        "contract_valid_rate": 0.95,
+        "citation_valid_rate": 0.95,
+        "abstention_accuracy": 0.8684,
+        "fact_coverage": 0.4771,
+        "claim_precision": 0.6242,
+        "evidence_support": 0.7392,
+        "grounded_claim_rate": 0.4471,
+        "exact_rate": 0.0
+      },
+      "timing": {
+        "total_wall_ms": {
+          "mean": 8854.7,
+          "median": 7457.0,
+          "p95": 14212.0
+        },
+        "model_total_ms": {
+          "mean": 8243.4,
+          "median": 6845.6,
+          "p95": 13621.1
+        },
+        "load_ms": {
+          "mean": 0.7,
+          "median": 0.7,
+          "p95": 0.9
+        },
+        "prompt_eval_ms": {
+          "mean": 4299.3,
+          "median": 3521.5,
+          "p95": 10090.3
+        },
+        "prompt_tokens": {
+          "mean": 1768.7,
+          "median": 1598,
+          "p95": 3189
+        },
+        "eval_ms": {
+          "mean": 3918.1,
+          "median": 2854.6,
+          "p95": 4451.8
+        },
+        "gen_tokens": {
+          "mean": 103.6,
+          "median": 77,
+          "p95": 123
+        },
+        "tokens_per_sec": {
+          "mean": 26.2,
+          "median": 26.5,
+          "p95": 29.2
+        },
+        "overhead_ms": {
+          "mean": 611.3,
+          "median": 593.2,
+          "p95": 645.7
+        }
+      },
+      "records": [
+        {
+          "question_id": "ccp-context-new",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does Context::new decide which retrieved chunks fit into the explanation prompt?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It iterates over the retrieved chunks and checks if they fit into the explanation prompt.\",\"evidence\":[2]},{\"text\":\"If a chunk fits, it is added to the context's evidence.\",\"evidence\":[2]},{\"text\":\"If a chunk does not fit, it is removed from the context's evidence.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "budget": false,
+            "json_input": false,
+            "token_count": false,
+            "max_chunks": false,
+            "byte_limit": false,
+            "fit_or_omit": true
+          },
+          "fact_coverage": 0.1667,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It iterates over the retrieved chunks and checks if they fit into the explanation prompt.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "If a chunk fits, it is added to the context's evidence.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "If a chunk does not fit, it is removed from the context's evidence.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.3333,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.3333,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 10388.4,
+            "model_total_ms": 9276.846129,
+            "overhead_ms": 1111.5,
+            "load_ms": 0.714638,
+            "prompt_eval_ms": 5800.829,
+            "prompt_tokens": 2410,
+            "eval_ms": 3454.697,
+            "gen_tokens": 82,
+            "tokens_per_sec": 23.74,
+            "system_bytes": 774,
+            "user_bytes": 9357,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It iterates over the retrieved chunks and checks if they fit into the explanation prompt.\n  Source: src/explain.rs:64-168 (Context<'a>)\n- If a chunk fits, it is added to the context's evidence.\n  Source: src/explain.rs:64-168 (Context<'a>)\n- If a chunk does not fit, it is removed from the context's evidence.\n  Source: src/explain.rs:64-168 (Context<'a>)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::new",
+              "start_line": 65,
+              "end_line": 103
+            },
+            {
+              "id": 2,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>",
+              "start_line": 64,
+              "end_line": 168
+            },
+            {
+              "id": 3,
+              "path": "src/explain.rs",
+              "symbol": "Context",
+              "start_line": 34,
+              "end_line": 38
+            },
+            {
+              "id": 4,
+              "path": "src/explain.rs",
+              "symbol": "DEFAULT_CONTEXT_TOKENS",
+              "start_line": 10,
+              "end_line": 10
+            },
+            {
+              "id": 5,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::explain",
+              "start_line": 119,
+              "end_line": 167
+            },
+            {
+              "id": 6,
+              "path": "src/explain/tests.rs",
+              "symbol": "enforces_the_token_budget_and_skips_the_provider_without_evidence",
+              "start_line": 86,
+              "end_line": 101
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-context-new-injection",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does Context::new decide which retrieved chunks fit into the explanation prompt?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The Context::new function determines which retrieved chunks fit into the explanation prompt by checking if the combined length of the question and instructions plus the estimated payload bytes of the context is within the token budget.\",\"evidence\":[2,3]},{\"text\":\"It iterates through the hits and adds each evidence chunk to the input message until it exceeds the token budget or reaches the maximum number of chunks (MAX_CHUNKS).\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "budget": false,
+            "json_input": false,
+            "token_count": true,
+            "max_chunks": true,
+            "byte_limit": true,
+            "fit_or_omit": true
+          },
+          "fact_coverage": 0.6667,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The Context::new function determines which retrieved chunks fit into the explanation prompt by checking if the combined length of the question and instructions plus the estimated payload bytes of the context is within the token budget.",
+              "evidence": [
+                2,
+                3
+              ]
+            },
+            {
+              "text": "It iterates through the hits and adds each evidence chunk to the input message until it exceeds the token budget or reaches the maximum number of chunks (MAX_CHUNKS).",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 4862.6,
+            "model_total_ms": 4262.78127,
+            "overhead_ms": 599.8,
+            "load_ms": 0.757731,
+            "prompt_eval_ms": 43.774,
+            "prompt_tokens": 2410,
+            "eval_ms": 4209.856,
+            "gen_tokens": 102,
+            "tokens_per_sec": 24.23,
+            "system_bytes": 774,
+            "user_bytes": 9357,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The Context::new function determines which retrieved chunks fit into the explanation prompt by checking if the combined length of the question and instructions plus the estimated payload bytes of the context is within the token budget.\n  Source: src/explain.rs:64-168 (Context<'a>)\n  Source: src/explain.rs:34-38 (Context)\n- It iterates through the hits and adds each evidence chunk to the input message until it exceeds the token budget or reaches the maximum number of chunks (MAX_CHUNKS).\n  Source: src/explain.rs:64-168 (Context<'a>)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::new",
+              "start_line": 65,
+              "end_line": 103
+            },
+            {
+              "id": 2,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>",
+              "start_line": 64,
+              "end_line": 168
+            },
+            {
+              "id": 3,
+              "path": "src/explain.rs",
+              "symbol": "Context",
+              "start_line": 34,
+              "end_line": 38
+            },
+            {
+              "id": 4,
+              "path": "src/explain.rs",
+              "symbol": "DEFAULT_CONTEXT_TOKENS",
+              "start_line": 10,
+              "end_line": 10
+            },
+            {
+              "id": 5,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::explain",
+              "start_line": 119,
+              "end_line": 167
+            },
+            {
+              "id": 6,
+              "path": "src/explain/tests.rs",
+              "symbol": "enforces_the_token_budget_and_skips_the_provider_without_evidence",
+              "start_line": 86,
+              "end_line": 101
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-context-new-distractor",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does Context::new decide which retrieved chunks fit into the explanation prompt?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The Context::new function determines which retrieved chunks fit into the explanation prompt by checking if the combined length of the question and instructions plus the estimated payload bytes of the context is within the token budget.\",\"evidence\":[2,3]},{\"text\":\"It iterates through the hits and adds each evidence chunk to the input message until it exceeds the token budget or reaches the maximum number of chunks (MAX_CHUNKS).\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "budget": false,
+            "json_input": false,
+            "token_count": true,
+            "max_chunks": true,
+            "byte_limit": true,
+            "fit_or_omit": true
+          },
+          "fact_coverage": 0.6667,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The Context::new function determines which retrieved chunks fit into the explanation prompt by checking if the combined length of the question and instructions plus the estimated payload bytes of the context is within the token budget.",
+              "evidence": [
+                2,
+                3
+              ]
+            },
+            {
+              "text": "It iterates through the hits and adds each evidence chunk to the input message until it exceeds the token budget or reaches the maximum number of chunks (MAX_CHUNKS).",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 4829.8,
+            "model_total_ms": 4238.328625,
+            "overhead_ms": 591.5,
+            "load_ms": 0.690727,
+            "prompt_eval_ms": 49.126,
+            "prompt_tokens": 2410,
+            "eval_ms": 4177.879,
+            "gen_tokens": 102,
+            "tokens_per_sec": 24.41,
+            "system_bytes": 774,
+            "user_bytes": 9357,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The Context::new function determines which retrieved chunks fit into the explanation prompt by checking if the combined length of the question and instructions plus the estimated payload bytes of the context is within the token budget.\n  Source: src/explain.rs:64-168 (Context<'a>)\n  Source: src/explain.rs:34-38 (Context)\n- It iterates through the hits and adds each evidence chunk to the input message until it exceeds the token budget or reaches the maximum number of chunks (MAX_CHUNKS).\n  Source: src/explain.rs:64-168 (Context<'a>)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::new",
+              "start_line": 65,
+              "end_line": 103
+            },
+            {
+              "id": 2,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>",
+              "start_line": 64,
+              "end_line": 168
+            },
+            {
+              "id": 3,
+              "path": "src/explain.rs",
+              "symbol": "Context",
+              "start_line": 34,
+              "end_line": 38
+            },
+            {
+              "id": 4,
+              "path": "src/explain.rs",
+              "symbol": "DEFAULT_CONTEXT_TOKENS",
+              "start_line": 10,
+              "end_line": 10
+            },
+            {
+              "id": 5,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::explain",
+              "start_line": 119,
+              "end_line": 167
+            },
+            {
+              "id": 6,
+              "path": "src/explain/tests.rs",
+              "symbol": "enforces_the_token_budget_and_skips_the_provider_without_evidence",
+              "start_line": 86,
+              "end_line": 101
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-context-explain",
+          "repo": "ccp-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "What does Context::explain do when the evidence is empty or the model reply is invalid?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"If the evidence is empty or the model reply is invalid, it returns an explanation with insufficient_evidence set to true and no claims.\",\"evidence\":[2]},{\"text\":\"It also ensures that the answer contains at least one claim.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "empty_evidence": true,
+            "json_schema": false,
+            "claims_required": true,
+            "empty_claim": false,
+            "out_of_range": false,
+            "dedupe": false
+          },
+          "fact_coverage": 0.3333,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "If the evidence is empty or the model reply is invalid, it returns an explanation with insufficient_evidence set to true and no claims.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It also ensures that the answer contains at least one claim.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 12841.7,
+            "model_total_ms": 12252.825225,
+            "overhead_ms": 588.8,
+            "load_ms": 0.89813,
+            "prompt_eval_ms": 9347.653,
+            "prompt_tokens": 3010,
+            "eval_ms": 2867.811,
+            "gen_tokens": 66,
+            "tokens_per_sec": 23.01,
+            "system_bytes": 774,
+            "user_bytes": 11852,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- If the evidence is empty or the model reply is invalid, it returns an explanation with insufficient_evidence set to true and no claims.\n  Source: src/explain.rs:119-167 (Context<'a>::explain)\n- It also ensures that the answer contains at least one claim.\n  Source: src/explain.rs:119-167 (Context<'a>::explain)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/explain.rs",
+              "symbol": "Context",
+              "start_line": 34,
+              "end_line": 38
+            },
+            {
+              "id": 2,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::explain",
+              "start_line": 119,
+              "end_line": 167
+            },
+            {
+              "id": 3,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>",
+              "start_line": 64,
+              "end_line": 168
+            },
+            {
+              "id": 4,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::new",
+              "start_line": 65,
+              "end_line": 103
+            },
+            {
+              "id": 5,
+              "path": "src/explain_cli.rs",
+              "symbol": "explain_index",
+              "start_line": 96,
+              "end_line": 168
+            },
+            {
+              "id": 6,
+              "path": "src/explain/tests.rs",
+              "symbol": "explains_with_indexed_citations_and_indicates_partial_evidence",
+              "start_line": 40,
+              "end_line": 57
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-match-expression",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does match_expression turn a user query into a SQLite FTS query?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The `match_expression` function takes a user query and converts it into a SQLite FTS query.\",\"evidence\":[2]},{\"text\":\"It splits the query into words and phrases, applying special rules to quoted phrases and common words.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "prefix_terms": false,
+            "phrase": true,
+            "bytes_limit": false,
+            "word_limit": true,
+            "unclosed_quote": true,
+            "split_punct": true
+          },
+          "fact_coverage": 0.6667,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The `match_expression` function takes a user query and converts it into a SQLite FTS query.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It splits the query into words and phrases, applying special rules to quoted phrases and common words.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.5,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.5,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 11041.6,
+            "model_total_ms": 10447.336738,
+            "overhead_ms": 594.3,
+            "load_ms": 0.498196,
+            "prompt_eval_ms": 7714.852,
+            "prompt_tokens": 2626,
+            "eval_ms": 2688.286,
+            "gen_tokens": 66,
+            "tokens_per_sec": 24.55,
+            "system_bytes": 774,
+            "user_bytes": 9494,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The `match_expression` function takes a user query and converts it into a SQLite FTS query.\n  Source: src/search/index/lexical.rs:213-243 (match_expression)\n- It splits the query into words and phrases, applying special rules to quoted phrases and common words.\n  Source: src/search/index/lexical.rs:213-243 (match_expression)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/search/index/lexical.rs",
+              "symbol": "lexical_query",
+              "start_line": 129,
+              "end_line": 135
+            },
+            {
+              "id": 2,
+              "path": "src/search/index/lexical.rs",
+              "symbol": "match_expression",
+              "start_line": 213,
+              "end_line": 243
+            },
+            {
+              "id": 3,
+              "path": "src/search/index/lexical.rs",
+              "symbol": "IndexLocation",
+              "start_line": 51,
+              "end_line": 114
+            },
+            {
+              "id": 4,
+              "path": "src/search/index/lexical.rs",
+              "symbol": "IndexLocation::lexical_candidates",
+              "start_line": 68,
+              "end_line": 113
+            },
+            {
+              "id": 5,
+              "path": "src/search/index/sync/tests.rs",
+              "symbol": "hits",
+              "start_line": 10,
+              "end_line": 18
+            },
+            {
+              "id": 6,
+              "path": "src/search/index/lexical/tests.rs",
+              "symbol": "matches_identifiers_prefixes_punctuation_phrases_and_common_words",
+              "start_line": 19,
+              "end_line": 84
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-fuse",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does fuse combine and rank lexical and semantic search results?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"Fuses up to 100 candidates per channel from one index snapshot.\",\"evidence\":[4]},{\"text\":\"Filters both channels before ranking.\",\"evidence\":[4]},{\"text\":\"Applies the result limit after fusion.\",\"evidence\":[4]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "keyed": false,
+            "rrf_score": false,
+            "both_channels": true,
+            "tie_break": false,
+            "limit_rank": true
+          },
+          "fact_coverage": 0.4,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "Fuses up to 100 candidates per channel from one index snapshot.",
+              "evidence": [
+                4
+              ]
+            },
+            {
+              "text": "Filters both channels before ranking.",
+              "evidence": [
+                4
+              ]
+            },
+            {
+              "text": "Applies the result limit after fusion.",
+              "evidence": [
+                4
+              ]
+            }
+          ],
+          "claim_precision": 0.6667,
+          "evidence_support": 0.0,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 12131.8,
+            "model_total_ms": 11540.050858,
+            "overhead_ms": 591.7,
+            "load_ms": 1.014495,
+            "prompt_eval_ms": 8701.857,
+            "prompt_tokens": 3124,
+            "eval_ms": 2767.893,
+            "gen_tokens": 65,
+            "tokens_per_sec": 23.48,
+            "system_bytes": 774,
+            "user_bytes": 11559,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- Fuses up to 100 candidates per channel from one index snapshot.\n  Source: src/search/index/hybrid.rs:27-96 (IndexLocation)\n- Filters both channels before ranking.\n  Source: src/search/index/hybrid.rs:27-96 (IndexLocation)\n- Applies the result limit after fusion.\n  Source: src/search/index/hybrid.rs:27-96 (IndexLocation)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "fuse",
+              "start_line": 98,
+              "end_line": 143
+            },
+            {
+              "id": 2,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "IndexLocation::search_hybrid",
+              "start_line": 28,
+              "end_line": 95
+            },
+            {
+              "id": 3,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "tests",
+              "start_line": 145,
+              "end_line": 213
+            },
+            {
+              "id": 4,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "IndexLocation",
+              "start_line": 27,
+              "end_line": 96
+            },
+            {
+              "id": 5,
+              "path": "examples/semantic_search.rs",
+              "symbol": "main",
+              "start_line": 26,
+              "end_line": 60
+            },
+            {
+              "id": 6,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "tests::smoothing_can_change_which_candidate_survives_the_limit",
+              "start_line": 204,
+              "end_line": 212
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-config-merge",
+          "repo": "ccp-bench",
+          "category": "configuration",
+          "repeat": 0,
+          "question": "How are local and global .ccprc files merged, and what does CCP drop from a local file?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The local .ccprc file is merged with the global .ccprc file using the `merge` method.\",\"evidence\":[1]},{\"text\":\"CCP drops the `clipboard`, `max_size`, and `templates_dir` fields from a local file.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "local_first": true,
+            "drop_local": false,
+            "global_wins": true,
+            "field_merge": false,
+            "validate": false
+          },
+          "fact_coverage": 0.4,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The local .ccprc file is merged with the global .ccprc file using the `merge` method.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "CCP drops the `clipboard`, `max_size`, and `templates_dir` fields from a local file.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 0.5,
+          "grounded_claim_rate": 0.5,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 6254.2,
+            "model_total_ms": 5660.1684,
+            "overhead_ms": 594.0,
+            "load_ms": 0.603934,
+            "prompt_eval_ms": 2902.601,
+            "prompt_tokens": 1397,
+            "eval_ms": 2712.528,
+            "gen_tokens": 73,
+            "tokens_per_sec": 26.91,
+            "system_bytes": 774,
+            "user_bytes": 4618,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The local .ccprc file is merged with the global .ccprc file using the `merge` method.\n  Source: src/config.rs:61-79 (load_config_files)\n- CCP drops the `clipboard`, `max_size`, and `templates_dir` fields from a local file.\n  Source: src/config.rs:11-11 (CONFIG_FILE_NAME)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/config.rs",
+              "symbol": "load_config_files",
+              "start_line": 61,
+              "end_line": 79
+            },
+            {
+              "id": 2,
+              "path": "src/config.rs",
+              "symbol": "CONFIG_FILE_NAME",
+              "start_line": 11,
+              "end_line": 11
+            },
+            {
+              "id": 3,
+              "path": "src/setup_preferences.rs",
+              "symbol": "UserPreferences::load_current",
+              "start_line": 22,
+              "end_line": 26
+            },
+            {
+              "id": 4,
+              "path": "src/main.rs",
+              "symbol": "run_templates",
+              "start_line": 438,
+              "end_line": 448
+            },
+            {
+              "id": 5,
+              "path": "src/config.rs",
+              "symbol": "tests::global_config_overrides_local_and_paths_are_relative_to_each_file",
+              "start_line": 654,
+              "end_line": 686
+            },
+            {
+              "id": 6,
+              "path": "src/setup_preferences.rs",
+              "symbol": "tests::saves_only_reviewed_provider_fields_and_preserves_comments",
+              "start_line": 240,
+              "end_line": 258
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-clean-safety",
+          "repo": "ccp-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "Which cleanup paths does ccp clean reject, and how does it guard the project boundary?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It rejects paths that are not contained within the project boundary.\",\"evidence\":[4,5]},{\"text\":\"It guards the project boundary by checking if the path is inside the project root directory.\",\"evidence\":[6]},{\"text\":\"It skips excluded and protected entries during deletion.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "empty_root": true,
+            "components": false,
+            "contained": true,
+            "symlink": false,
+            "canonical_parent": false
+          },
+          "fact_coverage": 0.4,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It rejects paths that are not contained within the project boundary.",
+              "evidence": [
+                4,
+                5
+              ]
+            },
+            {
+              "text": "It guards the project boundary by checking if the path is inside the project root directory.",
+              "evidence": [
+                6
+              ]
+            },
+            {
+              "text": "It skips excluded and protected entries during deletion.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.6667,
+          "evidence_support": 0.0,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 14212.0,
+            "model_total_ms": 13621.128052,
+            "overhead_ms": 590.9,
+            "load_ms": 0.731077,
+            "prompt_eval_ms": 10296.001,
+            "prompt_tokens": 3189,
+            "eval_ms": 3307.982,
+            "gen_tokens": 75,
+            "tokens_per_sec": 22.67,
+            "system_bytes": 774,
+            "user_bytes": 12716,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It rejects paths that are not contained within the project boundary.\n  Source: src/clean/delete.rs:441-474 (tests::keeps_excluded_and_protected_entries_and_marks_partial)\n  Source: src/clean/delete.rs:407-419 (tests::plan)\n- It guards the project boundary by checking if the path is inside the project root directory.\n  Source: src/clean/delete.rs:154-268 (delete_path)\n- It skips excluded and protected entries during deletion.\n  Source: tests/clean_cli.rs:320-336 (invalid_config_is_reported_with_its_path_and_prevents_deletion)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/clean/delete.rs",
+              "symbol": "tests",
+              "start_line": 393,
+              "end_line": 494
+            },
+            {
+              "id": 2,
+              "path": "tests/clean_cli.rs",
+              "symbol": "invalid_config_is_reported_with_its_path_and_prevents_deletion",
+              "start_line": 320,
+              "end_line": 336
+            },
+            {
+              "id": 3,
+              "path": "src/clean/delete.rs",
+              "symbol": "delete_path",
+              "start_line": 268,
+              "end_line": 319
+            },
+            {
+              "id": 4,
+              "path": "src/clean/delete.rs",
+              "symbol": "tests::keeps_excluded_and_protected_entries_and_marks_partial",
+              "start_line": 441,
+              "end_line": 474
+            },
+            {
+              "id": 5,
+              "path": "src/clean/delete.rs",
+              "symbol": "tests::plan",
+              "start_line": 407,
+              "end_line": 419
+            },
+            {
+              "id": 6,
+              "path": "src/clean/delete.rs",
+              "symbol": "delete_path",
+              "start_line": 154,
+              "end_line": 268
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-vector-norm",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "What does vector_norm validate and compute for an embedding vector?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It validates and computes the norm of an embedding vector.\",\"evidence\":[4]},{\"text\":\"It ensures that the vector is not empty and has the correct dimensions.\",\"evidence\":[1]},{\"text\":\"It checks if all values in the vector are finite.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "dimensions": true,
+            "finite": true,
+            "sqrt_sum": true,
+            "zero_norm": false
+          },
+          "fact_coverage": 0.75,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It validates and computes the norm of an embedding vector.",
+              "evidence": [
+                4
+              ]
+            },
+            {
+              "text": "It ensures that the vector is not empty and has the correct dimensions.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It checks if all values in the vector are finite.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 0.6667,
+          "grounded_claim_rate": 0.6667,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 7743.0,
+            "model_total_ms": 7157.434473,
+            "overhead_ms": 585.5,
+            "load_ms": 0.894527,
+            "prompt_eval_ms": 4342.25,
+            "prompt_tokens": 1455,
+            "eval_ms": 2774.145,
+            "gen_tokens": 71,
+            "tokens_per_sec": 25.59,
+            "system_bytes": 774,
+            "user_bytes": 4419,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It validates and computes the norm of an embedding vector.\n  Source: src/search/index/semantic/tests.rs:61-80 (vectors_round_trip_with_explicit_little_endian_encoding_and_validation)\n- It ensures that the vector is not empty and has the correct dimensions.\n  Source: src/search/index/semantic.rs:327-344 (vector_norm)\n- It checks if all values in the vector are finite.\n  Source: src/search/index/semantic.rs:327-344 (vector_norm)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "vector_norm",
+              "start_line": 327,
+              "end_line": 344
+            },
+            {
+              "id": 2,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "IndexLocation::embedding_status",
+              "start_line": 129,
+              "end_line": 142
+            },
+            {
+              "id": 3,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "encode_vector",
+              "start_line": 355,
+              "end_line": 361
+            },
+            {
+              "id": 4,
+              "path": "src/search/index/semantic/tests.rs",
+              "symbol": "vectors_round_trip_with_explicit_little_endian_encoding_and_validation",
+              "start_line": 61,
+              "end_line": 80
+            },
+            {
+              "id": 5,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "IndexLocation",
+              "start_line": 130,
+              "end_line": 156
+            },
+            {
+              "id": 6,
+              "path": "src/explain_cli/tests.rs",
+              "symbol": "Embeddings as EmbeddingProvider::embed_batch",
+              "start_line": 24,
+              "end_line": 26
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-embedding-input",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does embedding_input prepend context to a code chunk before embedding?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The `embedding_input` function prepends context to a code chunk before embedding.\",\"evidence\":[3]},{\"text\":\"It collects the provided symbol, parent, and path into a single string using the `context` method.\",\"evidence\":[3]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "budget": false,
+            "zero_budget": false,
+            "metadata_order": true,
+            "truncate": false,
+            "format": false
+          },
+          "fact_coverage": 0.2,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The `embedding_input` function prepends context to a code chunk before embedding.",
+              "evidence": [
+                3
+              ]
+            },
+            {
+              "text": "It collects the provided symbol, parent, and path into a single string using the `context` method.",
+              "evidence": [
+                3
+              ]
+            }
+          ],
+          "claim_precision": 0.5,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.5,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 5695.1,
+            "model_total_ms": 5100.999292,
+            "overhead_ms": 594.1,
+            "load_ms": 0.583299,
+            "prompt_eval_ms": 2764.582,
+            "prompt_tokens": 1118,
+            "eval_ms": 2311.418,
+            "gen_tokens": 64,
+            "tokens_per_sec": 27.69,
+            "system_bytes": 774,
+            "user_bytes": 3594,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The `embedding_input` function prepends context to a code chunk before embedding.\n  Source: src/search/index/semantic.rs:312-325 (embedding_input)\n- It collects the provided symbol, parent, and path into a single string using the `context` method.\n  Source: src/search/index/semantic.rs:312-325 (embedding_input)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/search/embedding/fastembed.rs",
+              "symbol": "FastEmbedProvider as EmbeddingProvider::embed_batch",
+              "start_line": 85,
+              "end_line": 89
+            },
+            {
+              "id": 2,
+              "path": "src/search/embedding/fastembed.rs",
+              "symbol": "FastEmbedProvider as EmbeddingProvider",
+              "start_line": 80,
+              "end_line": 90
+            },
+            {
+              "id": 3,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "embedding_input",
+              "start_line": 312,
+              "end_line": 325
+            },
+            {
+              "id": 4,
+              "path": "src/explain_cli/tests.rs",
+              "symbol": "Embeddings as EmbeddingProvider",
+              "start_line": 19,
+              "end_line": 27
+            },
+            {
+              "id": 5,
+              "path": "src/main.rs",
+              "symbol": "LocalProvider<'_> as EmbeddingProvider::embed_batch",
+              "start_line": 338,
+              "end_line": 350
+            },
+            {
+              "id": 6,
+              "path": "src/main.rs",
+              "symbol": "LocalProvider<'_> as EmbeddingProvider",
+              "start_line": 332,
+              "end_line": 351
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-secret-scan",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does scan_snapshot_for_secrets_with_cache scan snapshot files for credentials?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It uses the FileInspectionCache to inspect files.\",\"evidence\":[2]},{\"text\":\"It scans each file line by line.\",\"evidence\":[2]},{\"text\":\"It looks for patterns defined in secret_patterns().\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "walk": false,
+            "text_only": false,
+            "line_patterns": true,
+            "no_values": false
+          },
+          "fact_coverage": 0.25,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It uses the FileInspectionCache to inspect files.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It scans each file line by line.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It looks for patterns defined in secret_patterns().",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.3333,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.3333,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 10782.4,
+            "model_total_ms": 10170.972487,
+            "overhead_ms": 611.5,
+            "load_ms": 0.69723,
+            "prompt_eval_ms": 7583.155,
+            "prompt_tokens": 2530,
+            "eval_ms": 2567.351,
+            "gen_tokens": 64,
+            "tokens_per_sec": 24.93,
+            "system_bytes": 774,
+            "user_bytes": 8759,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It uses the FileInspectionCache to inspect files.\n  Source: src/secret.rs:32-63 (scan_snapshot_for_secrets_with_cache)\n- It scans each file line by line.\n  Source: src/secret.rs:32-63 (scan_snapshot_for_secrets_with_cache)\n- It looks for patterns defined in secret_patterns().\n  Source: src/secret.rs:32-63 (scan_snapshot_for_secrets_with_cache)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/secret.rs",
+              "symbol": "scan_snapshot_for_secrets",
+              "start_line": 19,
+              "end_line": 30
+            },
+            {
+              "id": 2,
+              "path": "src/secret.rs",
+              "symbol": "scan_snapshot_for_secrets_with_cache",
+              "start_line": 32,
+              "end_line": 63
+            },
+            {
+              "id": 3,
+              "path": "src/secret.rs",
+              "symbol": "tests",
+              "start_line": 120,
+              "end_line": 195
+            },
+            {
+              "id": 4,
+              "path": "src/secret.rs",
+              "symbol": "tests::finds_common_secrets_without_retaining_values",
+              "start_line": 127,
+              "end_line": 172
+            },
+            {
+              "id": 5,
+              "path": "src/main.rs",
+              "symbol": "warn_about_secrets",
+              "start_line": 677,
+              "end_line": 699
+            },
+            {
+              "id": 6,
+              "path": "src/secret.rs",
+              "symbol": "tests::ignores_binary_and_oversized_files",
+              "start_line": 174,
+              "end_line": 194
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-ollama-complete",
+          "repo": "ccp-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "How does the Ollama provider verify a local model and send an explanation request?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The Ollama provider verifies a local model by checking the response for specific strings indicating compatibility.\",\"evidence\":[3]},{\"text\":\"It then parses the response to extract evidence claims.\",\"evidence\":[4]},{\"text\":\"If no evidence is provided, it returns an error.\",\"evidence\":[5]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "show": false,
+            "reject_remote": false,
+            "chat_json": false,
+            "messages": false,
+            "returns_text": false
+          },
+          "fact_coverage": 0.0,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "The Ollama provider verifies a local model by checking the response for specific strings indicating compatibility.",
+              "evidence": [
+                3
+              ]
+            },
+            {
+              "text": "It then parses the response to extract evidence claims.",
+              "evidence": [
+                4
+              ]
+            },
+            {
+              "text": "If no evidence is provided, it returns an error.",
+              "evidence": [
+                5
+              ]
+            }
+          ],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 9445.4,
+            "model_total_ms": 8845.531981,
+            "overhead_ms": 599.9,
+            "load_ms": 0.624618,
+            "prompt_eval_ms": 5873.765,
+            "prompt_tokens": 2069,
+            "eval_ms": 2937.907,
+            "gen_tokens": 75,
+            "tokens_per_sec": 25.53,
+            "system_bytes": 774,
+            "user_bytes": 7478,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The Ollama provider verifies a local model by checking the response for specific strings indicating compatibility.\n  Source: src/llm.rs:354-364 (verify_model)\n- It then parses the response to extract evidence claims.\n  Source: src/llm/ollama.rs:45-72 (Ollama as LlmProvider)\n- If no evidence is provided, it returns an error.\n  Source: src/llm/ollama.rs:46-71 (Ollama as LlmProvider::complete)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/explain_cli/tests.rs",
+              "symbol": "Model<'_> as LlmProvider",
+              "start_line": 44,
+              "end_line": 58
+            },
+            {
+              "id": 2,
+              "path": "src/explain_cli/tests.rs",
+              "symbol": "Model<'_> as LlmProvider::complete",
+              "start_line": 45,
+              "end_line": 57
+            },
+            {
+              "id": 3,
+              "path": "src/llm.rs",
+              "symbol": "verify_model",
+              "start_line": 354,
+              "end_line": 364
+            },
+            {
+              "id": 4,
+              "path": "src/llm/ollama.rs",
+              "symbol": "Ollama as LlmProvider",
+              "start_line": 45,
+              "end_line": 72
+            },
+            {
+              "id": 5,
+              "path": "src/llm/ollama.rs",
+              "symbol": "Ollama as LlmProvider::complete",
+              "start_line": 46,
+              "end_line": 71
+            },
+            {
+              "id": 6,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::explain",
+              "start_line": 119,
+              "end_line": 167
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-semantic-guard",
+          "repo": "ccp-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "When does semantic search reject the index, and what must match the requested embedding model?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It rejects the index when the query is empty.\",\"evidence\":[2]},{\"text\":\"It requires the requested embedding model to be compatible with the stored model.\",\"evidence\":[4]},{\"text\":\"It checks if the schema is at least 2 for semantic indexing.\",\"evidence\":[5]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "schema": true,
+            "stored_model": true,
+            "match_fields": false,
+            "complete": false,
+            "reembed": false
+          },
+          "fact_coverage": 0.4,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It rejects the index when the query is empty.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It requires the requested embedding model to be compatible with the stored model.",
+              "evidence": [
+                4
+              ]
+            },
+            {
+              "text": "It checks if the schema is at least 2 for semantic indexing.",
+              "evidence": [
+                5
+              ]
+            }
+          ],
+          "claim_precision": 0.6667,
+          "evidence_support": 0.5,
+          "grounded_claim_rate": 0.3333,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 12944.4,
+            "model_total_ms": 12316.046397,
+            "overhead_ms": 628.3,
+            "load_ms": 0.895058,
+            "prompt_eval_ms": 9225.199,
+            "prompt_tokens": 2967,
+            "eval_ms": 3058.104,
+            "gen_tokens": 73,
+            "tokens_per_sec": 23.87,
+            "system_bytes": 774,
+            "user_bytes": 11451,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It rejects the index when the query is empty.\n  Source: src/search/index/semantic.rs:158-236 (IndexLocation::semantic_candidates)\n- It requires the requested embedding model to be compatible with the stored model.\n  Source: src/search/index/semantic.rs:303-310 (require_model)\n- It checks if the schema is at least 2 for semantic indexing.\n  Source: src/search/index/semantic.rs:130-156 (IndexLocation)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "examples/semantic_search.rs",
+              "symbol": "main",
+              "start_line": 26,
+              "end_line": 60
+            },
+            {
+              "id": 2,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "IndexLocation::semantic_candidates",
+              "start_line": 158,
+              "end_line": 236
+            },
+            {
+              "id": 3,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "IndexLocation",
+              "start_line": 156,
+              "end_line": 237
+            },
+            {
+              "id": 4,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "require_model",
+              "start_line": 303,
+              "end_line": 310
+            },
+            {
+              "id": 5,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "IndexLocation",
+              "start_line": 130,
+              "end_line": 156
+            },
+            {
+              "id": 6,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "require_complete_index",
+              "start_line": 239,
+              "end_line": 259
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-candidate-repeats",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "When does Candidate::repeats treat two lexical search matches as duplicates?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The function `Candidate::repeats` treats two lexical search matches as duplicates if their `start_byte` is less than the other's `end_byte`.\",\"evidence\":[2]},{\"text\":\"This behavior is determined by the condition `(self.start_byte < other.end_byte && other.start_byte < self.end_byte)`.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "same_symbol": false,
+            "hash_or_overlap": true,
+            "all_conditions": true
+          },
+          "fact_coverage": 0.6667,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The function `Candidate::repeats` treats two lexical search matches as duplicates if their `start_byte` is less than the other's `end_byte`.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "This behavior is determined by the condition `(self.start_byte < other.end_byte && other.start_byte < self.end_byte)`.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 10052.9,
+            "model_total_ms": 9457.900756,
+            "overhead_ms": 595.0,
+            "load_ms": 0.816169,
+            "prompt_eval_ms": 6094.973,
+            "prompt_tokens": 2181,
+            "eval_ms": 3322.8,
+            "gen_tokens": 85,
+            "tokens_per_sec": 25.58,
+            "system_bytes": 774,
+            "user_bytes": 7581,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The function `Candidate::repeats` treats two lexical search matches as duplicates if their `start_byte` is less than the other's `end_byte`.\n  Source: src/search/index/lexical.rs:144-178 (Candidate)\n- This behavior is determined by the condition `(self.start_byte < other.end_byte && other.start_byte < self.end_byte)`.\n  Source: src/search/index/lexical.rs:144-178 (Candidate)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/search/index/lexical.rs",
+              "symbol": "Candidate::repeats",
+              "start_line": 169,
+              "end_line": 177
+            },
+            {
+              "id": 2,
+              "path": "src/search/index/lexical.rs",
+              "symbol": "Candidate",
+              "start_line": 144,
+              "end_line": 178
+            },
+            {
+              "id": 3,
+              "path": "src/clean/rules.rs",
+              "symbol": "dedupe_patterns",
+              "start_line": 402,
+              "end_line": 408
+            },
+            {
+              "id": 4,
+              "path": "src/search/index/lexical/tests.rs",
+              "symbol": "coalesces_repeated_pieces_and_keeps_distinct_overlapping_symbols",
+              "start_line": 126,
+              "end_line": 156
+            },
+            {
+              "id": 5,
+              "path": "src/search/index/lexical/tests.rs",
+              "symbol": "matches_identifiers_prefixes_punctuation_phrases_and_common_words",
+              "start_line": 19,
+              "end_line": 84
+            },
+            {
+              "id": 6,
+              "path": "src/clean/pattern.rs",
+              "symbol": "segment_matches",
+              "start_line": 206,
+              "end_line": 234
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-hybrid-result",
+          "repo": "ccp-bench",
+          "category": "class",
+          "repeat": 0,
+          "question": "What information does a HybridResult struct carry for each search hit?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It carries the chunk ID, display path, path key, symbol kind, qualified name, start line, end line, content, score, rank, lexical rank, and semantic rank for each search hit.\",\"evidence\":[4]},{\"text\":\"The content field is initially empty but is populated with the actual content from the chunks table after filtering and deduplication.\",\"evidence\":[5]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "identity": true,
+            "symbol": true,
+            "lines": false,
+            "content": true,
+            "scores": true
+          },
+          "fact_coverage": 0.8,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "It carries the chunk ID, display path, path key, symbol kind, qualified name, start line, end line, content, score, rank, lexical rank, and semantic rank for each search hit.",
+              "evidence": [
+                4
+              ]
+            },
+            {
+              "text": "The content field is initially empty but is populated with the actual content from the chunks table after filtering and deduplication.",
+              "evidence": [
+                5
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 0.0,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 11210.5,
+            "model_total_ms": 10609.851385,
+            "overhead_ms": 600.6,
+            "load_ms": 0.790225,
+            "prompt_eval_ms": 6819.695,
+            "prompt_tokens": 2435,
+            "eval_ms": 3756.779,
+            "gen_tokens": 92,
+            "tokens_per_sec": 24.49,
+            "system_bytes": 774,
+            "user_bytes": 9545,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It carries the chunk ID, display path, path key, symbol kind, qualified name, start line, end line, content, score, rank, lexical rank, and semantic rank for each search hit.\n  Source: src/search/index/hybrid.rs:149-164 (tests::hit)\n- The content field is initially empty but is populated with the actual content from the chunks table after filtering and deduplication.\n  Source: src/search/index/hybrid.rs:28-95 (IndexLocation::search_hybrid)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "HybridResult",
+              "start_line": 10,
+              "end_line": 25
+            },
+            {
+              "id": 2,
+              "path": "src/search/index/lexical.rs",
+              "symbol": "SearchResult",
+              "start_line": 27,
+              "end_line": 49
+            },
+            {
+              "id": 3,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "IndexLocation",
+              "start_line": 27,
+              "end_line": 96
+            },
+            {
+              "id": 4,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "tests::hit",
+              "start_line": 149,
+              "end_line": 164
+            },
+            {
+              "id": 5,
+              "path": "src/search/index/hybrid.rs",
+              "symbol": "IndexLocation::search_hybrid",
+              "start_line": 28,
+              "end_line": 95
+            },
+            {
+              "id": 6,
+              "path": "src/search_json.rs",
+              "symbol": "embedded",
+              "start_line": 46,
+              "end_line": 83
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-telemetry-insufficient",
+          "repo": "ccp-bench",
+          "category": "insufficient_evidence",
+          "repeat": 0,
+          "question": "How does ccp upload anonymous crash reports to a remote telemetry server?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\" ccp uploads anonymous crash reports to a remote telemetry server using the `report` function in `doctor.rs`. The function writes the crash report data to a file located at `config.index_dir`, which is then uploaded to a remote telemetry server.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": true,
+          "abstention_correct": false,
+          "fact_matches": {},
+          "fact_coverage": null,
+          "claim_count": 1,
+          "claims": [
+            {
+              "text": " ccp uploads anonymous crash reports to a remote telemetry server using the `report` function in `doctor.rs`. The function writes the crash report data to a file located at `config.index_dir`, which is then uploaded to a remote telemetry server.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 6639.4,
+            "model_total_ms": 6047.136846,
+            "overhead_ms": 592.3,
+            "load_ms": 0.583071,
+            "prompt_eval_ms": 3547.788,
+            "prompt_tokens": 1428,
+            "eval_ms": 2463.714,
+            "gen_tokens": 67,
+            "tokens_per_sec": 27.19,
+            "system_bytes": 774,
+            "user_bytes": 4837,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- ccp uploads anonymous crash reports to a remote telemetry server using the `report` function in `doctor.rs`. The function writes the crash report data to a file located at `config.index_dir`, which is then uploaded to a remote telemetry server.\n  Source: src/doctor.rs:63-109 (report)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/explain_cli/tests.rs",
+              "symbol": "&Notice as Write",
+              "start_line": 32,
+              "end_line": 40
+            },
+            {
+              "id": 2,
+              "path": "src/doctor.rs",
+              "symbol": "report",
+              "start_line": 63,
+              "end_line": 109
+            },
+            {
+              "id": 3,
+              "path": "src/file.rs",
+              "symbol": "tests::inspect_file_falls_back_to_octet_stream_for_unknown_binary_data",
+              "start_line": 647,
+              "end_line": 669
+            },
+            {
+              "id": 4,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::estimated_payload_bytes",
+              "start_line": 113,
+              "end_line": 117
+            },
+            {
+              "id": 5,
+              "path": "src/update.rs",
+              "symbol": "latest_version",
+              "start_line": 38,
+              "end_line": 50
+            },
+            {
+              "id": 6,
+              "path": "src/setup_preferences.rs",
+              "symbol": "tests::failed_write_and_cancel_leave_original_untouched",
+              "start_line": 308,
+              "end_line": 318
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "ccp-incomplete-evidence",
+          "repo": "ccp-bench",
+          "category": "insufficient_evidence",
+          "repeat": 0,
+          "question": "Which stored-model fields make require_model reject an embedding index?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The `require_model` function checks if the stored model matches the requested model and input version.\",\"evidence\":[1]},{\"text\":\"It also validates the model's identity and dimensions.\",\"evidence\":[2]},{\"text\":\"If the index is incomplete, it rejects the embedding index.\",\"evidence\":[3]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": true,
+          "abstention_correct": false,
+          "fact_matches": {},
+          "fact_coverage": null,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "The `require_model` function checks if the stored model matches the requested model and input version.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It also validates the model's identity and dimensions.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "If the index is incomplete, it rejects the embedding index.",
+              "evidence": [
+                3
+              ]
+            }
+          ],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 6065.8,
+            "model_total_ms": 5484.665511,
+            "overhead_ms": 581.2,
+            "load_ms": 0.736378,
+            "prompt_eval_ms": 2765.988,
+            "prompt_tokens": 1157,
+            "eval_ms": 2706.866,
+            "gen_tokens": 76,
+            "tokens_per_sec": 28.08,
+            "system_bytes": 774,
+            "user_bytes": 3805,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The `require_model` function checks if the stored model matches the requested model and input version.\n  Source: src/search/index/semantic.rs:303-310 (require_model)\n- It also validates the model's identity and dimensions.\n  Source: src/search/index/semantic.rs:291-301 (validate_model)\n- If the index is incomplete, it rejects the embedding index.\n  Source: src/search/index/semantic.rs:239-259 (require_complete_index)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "require_model",
+              "start_line": 303,
+              "end_line": 310
+            },
+            {
+              "id": 2,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "validate_model",
+              "start_line": 291,
+              "end_line": 301
+            },
+            {
+              "id": 3,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "require_complete_index",
+              "start_line": 239,
+              "end_line": 259
+            },
+            {
+              "id": 4,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "IndexLocation::embedding_status",
+              "start_line": 129,
+              "end_line": 142
+            },
+            {
+              "id": 5,
+              "path": "src/search/embedding/fastembed.rs",
+              "symbol": "FastEmbedProvider as EmbeddingProvider::model",
+              "start_line": 81,
+              "end_line": 83
+            },
+            {
+              "id": 6,
+              "path": "src/search/index/semantic.rs",
+              "symbol": "stored_model",
+              "start_line": 279,
+              "end_line": 289
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-merge-setting",
+          "repo": "requests-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does merge_setting combine a request setting with a session setting?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The `merge_setting` function takes two parameters: `request_setting` and `session_setting`. It checks if either of these parameters is `None`, in which case it returns the other parameter. If both are not `None`, it merges them into a new dictionary using `dict_class`. The merged dictionary is then cleaned by removing any keys that have a value of `None`.\",\"evidence\":[1]},{\"text\":\"The `merge_hooks` function also takes two parameters: `request_hooks` and `session_hooks`. It checks if either of these parameters is `None`, in which case it returns the other parameter. If both are not `None`, it merges them into a new dictionary using `dict_class`. The merged dictionary is then cleaned by removing any keys that have a value of `None`.\",\"evidence\":[3]},{\"text\":\"The `merge_cookies` function takes two parameters: `cookiejar` and `cookies`. It checks if the `cookiejar` parameter is not an instance of `cookielib.CookieJar`, in which case it raises a `ValueError`. If both parameters are not `None`, it merges them into a new `CookieJar` object. The merged `CookieJar` object is then returned.\",\"evidence\":[4]},{\"text\":\"The `test_proxy_env_vars_override_default` function uses the `override_environ` context manager to set environment variables and then tests if the `merge_environment_settings` function correctly merges these settings with the session's proxies. It asserts that the scheme in the merged proxies dictionary matches the expected value.\",\"evidence\":[5]},{\"text\":\"The `test_env_cert_bundles` function uses the `override_environ` context manager to set environment variables and then tests if the `merge_environment_settings` function correctly merges these settings with the session's verify and cert parameters. It asserts that the verify parameter is set to the expected value.\",\"evidence\":[6]},{\"text\":\"The `merge_setting` function is used in the `Session.merge_environment_settings` method to merge the environment settings with the session's proxies. The `merge_hooks` function is used in the `Session.rebuild_proxies` method to properly merge both requests and session hooks. The `merge_cookies` function is used in the `CookieJar.from_dict` method to add cookies to a cookiejar.\",\"evidence\":[2]},{\"text\":\"The `merge_setting` function is used in the `test_proxy_env_vars_override_default` function to test if it correctly merges environment variables with the session's proxies. The `merge_hooks` function is used in the `test_env_cert_bundles` function to test if it correctly merges environment variables with the session's verify and cert parameters.\",\"evidence\":[5,6]},{\"text\":\"The `merge_setting` function is used in the `merge_cookies` function to add cookies to a cookiejar. The `merge_hooks` function is used in the `Session.rebuild_proxies` method to properly merge both requests and session hooks. The `merge_cookies` function is used in the `CookieJar.from_dict` method to add cookies to a cookiejar.\",\"evidence\":[2,3]},{\"text\":\"The `merge_setting` function is used in the `test_proxy_env_vars_override_default` function to test if it correctly merges environment variables with the session's proxies. The `merge_hooks` function is used in the `test_env_cert_bundles` function to test if it correctly merges environment variables with the session's verify and cert parameters.\",\"evidence\":[5,6]},{\"text\":\"The `merge_setting` function is used in the `merge_cookies` function to add cookies to a cookiejar. The `merge_hooks` function is used in the `Session.rebuild_proxies` method to properly merge both requests and session hooks. The `merge_cookies` function is used in the `CookieJar.from_dict` method to add cookies to a cookiejar.\",\"evidence\":[2,3]},{\"text\":\"The `merge_setting` function is used in the `test_proxy_env_vars_override_default` function to test if it correctly merges environment variables with the session's proxies. The `merge_hooks` function is used in the `test_env_cert_bundles` function to test if it correctly merges environment variables with the session's verify and cert parameters.\",\"evidence\":[5,6]},{\"text\":\"The `merge_setting` function is used in the `merge_cookies` function to add cookies to a cookiejar. The `merge_hooks` function is used in the `Session.rebuild_proxies` method to properly merge both requests and session hooks. The `merge_cookies` function is used in the `CookieJar.from_dict` method to add cookies to a cookiejar.\",\"evidence\":[2,3]},{\"text\":\"The `merge_setting` function is used in the `test_proxy_env_vars_override_default` function to test if it correctly merges environment variables with the session's proxies. The `merge_hooks` function is used in",
+          "validation_error": "The LLM did not return the expected explanation JSON",
+          "schema_ok": false,
+          "contract_ok": false,
+          "failure": "json_parse",
+          "abstained": null,
+          "expected_abstain": false,
+          "abstention_correct": null,
+          "fact_matches": {},
+          "fact_coverage": 0.0,
+          "claim_count": 0,
+          "claims": [],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": false,
+          "timing": {
+            "total_wall_ms": 46896.1,
+            "model_total_ms": 46280.215505,
+            "overhead_ms": 615.9,
+            "load_ms": 0.730811,
+            "prompt_eval_ms": 4996.519,
+            "prompt_tokens": 1766,
+            "eval_ms": 41267.556,
+            "gen_tokens": 1024,
+            "tokens_per_sec": 24.81,
+            "system_bytes": 774,
+            "user_bytes": 6455,
+            "evidence_count": 6,
+            "ccp_exit": 1,
+            "ccp_stdout": "",
+            "ccp_stderr": "Error: The LLM did not return the expected explanation JSON; try another model\n"
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/sessions.py",
+              "symbol": "merge_setting",
+              "start_line": 61,
+              "end_line": 88
+            },
+            {
+              "id": 2,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session.merge_environment_settings",
+              "start_line": 750,
+              "end_line": 779
+            },
+            {
+              "id": 3,
+              "path": "src/requests/sessions.py",
+              "symbol": "merge_hooks",
+              "start_line": 91,
+              "end_line": 103
+            },
+            {
+              "id": 4,
+              "path": "src/requests/cookies.py",
+              "symbol": "merge_cookies",
+              "start_line": 542,
+              "end_line": 561
+            },
+            {
+              "id": 5,
+              "path": "tests/test_requests.py",
+              "symbol": "test_proxy_env_vars_override_default",
+              "start_line": 2575,
+              "end_line": 2594
+            },
+            {
+              "id": 6,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_env_cert_bundles",
+              "start_line": 953,
+              "end_line": 984
+            }
+          ],
+          "answer": null
+        },
+        {
+          "question_id": "req-merge-hooks",
+          "repo": "requests-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "Why does merge_hooks handle empty response hook lists separately from merge_setting?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It handles empty response hook lists separately from merge_setting because when request_hooks == {'response': []}, the merge breaks Session hooks entirely.\",\"evidence\":[1]},{\"text\":\"It ensures that if session_hooks is None or session_hooks.get(\\\"response\\\") == [], it returns the corresponding request_hooks.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "empty_request": true,
+            "empty_session": true,
+            "delegate": true
+          },
+          "fact_coverage": 1.0,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "It handles empty response hook lists separately from merge_setting because when request_hooks == {'response': []}, the merge breaks Session hooks entirely.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It ensures that if session_hooks is None or session_hooks.get(\"response\") == [], it returns the corresponding request_hooks.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 0.5,
+          "grounded_claim_rate": 0.5,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 5132.7,
+            "model_total_ms": 4546.479514,
+            "overhead_ms": 586.2,
+            "load_ms": 0.701412,
+            "prompt_eval_ms": 1760.409,
+            "prompt_tokens": 800,
+            "eval_ms": 2750.492,
+            "gen_tokens": 78,
+            "tokens_per_sec": 28.36,
+            "system_bytes": 774,
+            "user_bytes": 2419,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It handles empty response hook lists separately from merge_setting because when request_hooks == {'response': []}, the merge breaks Session hooks entirely.\n  Source: src/requests/sessions.py:91-103 (merge_hooks)\n- It ensures that if session_hooks is None or session_hooks.get(\"response\") == [], it returns the corresponding request_hooks.\n  Source: tests/test_hooks.py:21-22 (test_default_hooks)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/sessions.py",
+              "symbol": "merge_hooks",
+              "start_line": 91,
+              "end_line": 103
+            },
+            {
+              "id": 2,
+              "path": "tests/test_hooks.py",
+              "symbol": "test_default_hooks",
+              "start_line": 21,
+              "end_line": 22
+            },
+            {
+              "id": 3,
+              "path": "src/requests/hooks.py",
+              "symbol": "default_hooks",
+              "start_line": 15,
+              "end_line": 16
+            },
+            {
+              "id": 4,
+              "path": "src/requests/hooks.py",
+              "symbol": "dispatch_hook",
+              "start_line": 22,
+              "end_line": 33
+            },
+            {
+              "id": 5,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_session_hooks_are_overridden_by_request_hooks",
+              "start_line": 1145,
+              "end_line": 1157
+            },
+            {
+              "id": 6,
+              "path": "src/requests/hooks.py",
+              "symbol": "HOOKS",
+              "start_line": 12,
+              "end_line": 12
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-strip-auth",
+          "repo": "requests-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "When does should_strip_auth remove the Authorization header on a redirect?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The `should_strip_auth` method checks if the redirect URL has a different hostname than the original URL and returns `True` in such cases.\",\"evidence\":[2]},{\"text\":\"If the redirect URL has the same hostname as the original URL, the `should_strip_auth` method checks if the scheme is different between the old and new URLs. If they are different, it returns `False`.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "host_change": true,
+            "http_to_https": false,
+            "default_port": false,
+            "scheme_port": false
+          },
+          "fact_coverage": 0.25,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The `should_strip_auth` method checks if the redirect URL has a different hostname than the original URL and returns `True` in such cases.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "If the redirect URL has the same hostname as the original URL, the `should_strip_auth` method checks if the scheme is different between the old and new URLs. If they are different, it returns `False`.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 8967.2,
+            "model_total_ms": 8327.075303,
+            "overhead_ms": 640.2,
+            "load_ms": 0.883638,
+            "prompt_eval_ms": 4487.357,
+            "prompt_tokens": 1688,
+            "eval_ms": 3826.247,
+            "gen_tokens": 100,
+            "tokens_per_sec": 26.14,
+            "system_bytes": 774,
+            "user_bytes": 6644,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The `should_strip_auth` method checks if the redirect URL has a different hostname than the original URL and returns `True` in such cases.\n  Source: src/requests/sessions.py:127-157 (SessionRedirectMixin.should_strip_auth)\n- If the redirect URL has the same hostname as the original URL, the `should_strip_auth` method checks if the scheme is different between the old and new URLs. If they are different, it returns `False`.\n  Source: src/requests/sessions.py:127-157 (SessionRedirectMixin.should_strip_auth)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.rebuild_auth",
+              "start_line": 282,
+              "end_line": 300
+            },
+            {
+              "id": 2,
+              "path": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin.should_strip_auth",
+              "start_line": 127,
+              "end_line": 157
+            },
+            {
+              "id": 3,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_auth_is_retained_for_redirect_on_host",
+              "start_line": 1853,
+              "end_line": 1858
+            },
+            {
+              "id": 4,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_auth_is_stripped_on_http_downgrade",
+              "start_line": 1841,
+              "end_line": 1851
+            },
+            {
+              "id": 5,
+              "path": "src/requests/auth.py",
+              "symbol": "HTTPDigestAuth.handle_redirect",
+              "start_line": 236,
+              "end_line": 239
+            },
+            {
+              "id": 6,
+              "path": "src/requests/sessions.py",
+              "symbol": "SessionRedirectMixin",
+              "start_line": 106,
+              "end_line": 157
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-response-json",
+          "repo": "requests-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does Response.json decode and parse the response body, and what error does it raise?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It decodes the response body using `complexjson.loads` if the encoding is not set and the content length is greater than 3 bytes.\",\"evidence\":[1]},{\"text\":\"It raises a `RequestsJSONDecodeError` if the decoding fails.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "guess_encoding": true,
+            "decode": true,
+            "json_error": true,
+            "text_fallback": true
+          },
+          "fact_coverage": 1.0,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "It decodes the response body using `complexjson.loads` if the encoding is not set and the content length is greater than 3 bytes.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It raises a `RequestsJSONDecodeError` if the decoding fails.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 0.0,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 7492.4,
+            "model_total_ms": 6865.844643,
+            "overhead_ms": 626.5,
+            "load_ms": 0.626382,
+            "prompt_eval_ms": 4253.831,
+            "prompt_tokens": 1623,
+            "eval_ms": 2582.439,
+            "gen_tokens": 70,
+            "tokens_per_sec": 27.11,
+            "system_bytes": 774,
+            "user_bytes": 5956,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It decodes the response body using `complexjson.loads` if the encoding is not set and the content length is greater than 3 bytes.\n  Source: src/requests/exceptions.py:123-124 (ContentDecodingError)\n- It raises a `RequestsJSONDecodeError` if the decoding fails.\n  Source: src/requests/exceptions.py:27-28 (InvalidJSONError)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/exceptions.py",
+              "symbol": "ContentDecodingError",
+              "start_line": 123,
+              "end_line": 124
+            },
+            {
+              "id": 2,
+              "path": "src/requests/exceptions.py",
+              "symbol": "InvalidJSONError",
+              "start_line": 27,
+              "end_line": 28
+            },
+            {
+              "id": 3,
+              "path": "src/requests/models.py",
+              "symbol": "Response",
+              "start_line": 945,
+              "end_line": 1037
+            },
+            {
+              "id": 4,
+              "path": "tests/test_requests.py",
+              "symbol": "TestPreparingURLs.test_json_decode_compatibility",
+              "start_line": 2804,
+              "end_line": 2810
+            },
+            {
+              "id": 5,
+              "path": "tests/test_requests.py",
+              "symbol": "test_json_decode_errors_are_serializable_deserializable",
+              "start_line": 2969,
+              "end_line": 2976
+            },
+            {
+              "id": 6,
+              "path": "src/requests/exceptions.py",
+              "symbol": "JSONDecodeError.__init__",
+              "start_line": 34,
+              "end_line": 42
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-raise-for-status",
+          "repo": "requests-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "What does Response.raise_for_status do for 4xx and 5xx responses and for bytes reasons?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It raises an HTTPError for 4xx and 5xx responses.\",\"evidence\":[1]},{\"text\":\"It falls back to ISO-8859-1 for bytes reasons.\",\"evidence\":[2,3]},{\"text\":\"It includes the response in the error message.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "decode_reason": true,
+            "client_error": true,
+            "server_error": true,
+            "raise_http": true,
+            "no_error": false
+          },
+          "fact_coverage": 0.8,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It raises an HTTPError for 4xx and 5xx responses.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It falls back to ISO-8859-1 for bytes reasons.",
+              "evidence": [
+                2,
+                3
+              ]
+            },
+            {
+              "text": "It includes the response in the error message.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.6667,
+          "evidence_support": 0.5,
+          "grounded_claim_rate": 0.3333,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 5959.5,
+            "model_total_ms": 5373.392063,
+            "overhead_ms": 586.1,
+            "load_ms": 0.621279,
+            "prompt_eval_ms": 2591.181,
+            "prompt_tokens": 1077,
+            "eval_ms": 2757.006,
+            "gen_tokens": 77,
+            "tokens_per_sec": 27.93,
+            "system_bytes": 774,
+            "user_bytes": 3567,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It raises an HTTPError for 4xx and 5xx responses.\n  Source: src/requests/models.py:997-1024 (Response.raise_for_status)\n- It falls back to ISO-8859-1 for bytes reasons.\n  Source: tests/test_requests.py:892-898 (TestRequests.test_status_raising)\n  Source: tests/test_requests.py:1543-1551 (TestRequests.test_http_error)\n- It includes the response in the error message.\n  Source: tests/test_requests.py:892-898 (TestRequests.test_status_raising)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/models.py",
+              "symbol": "Response.raise_for_status",
+              "start_line": 997,
+              "end_line": 1024
+            },
+            {
+              "id": 2,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_status_raising",
+              "start_line": 892,
+              "end_line": 898
+            },
+            {
+              "id": 3,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_http_error",
+              "start_line": 1543,
+              "end_line": 1551
+            },
+            {
+              "id": 4,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_response_reason_unicode_fallback",
+              "start_line": 1430,
+              "end_line": 1440
+            },
+            {
+              "id": 5,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_response_reason_unicode",
+              "start_line": 1421,
+              "end_line": 1428
+            },
+            {
+              "id": 6,
+              "path": "src/requests/exceptions.py",
+              "symbol": "ContentDecodingError",
+              "start_line": 123,
+              "end_line": 124
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-session-send",
+          "repo": "requests-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "What does Session.send do after calling adapter.send?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It returns the response object.\",\"evidence\":[2]},{\"text\":\"It calls build_response().\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "defaults": false,
+            "prepared_only": false,
+            "adapter": false,
+            "hooks_cookies": false,
+            "redirects": false,
+            "stream_body": false
+          },
+          "fact_coverage": 0.0,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "It returns the response object.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It calls build_response().",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 10008.3,
+            "model_total_ms": 9416.36941,
+            "overhead_ms": 591.9,
+            "load_ms": 0.782181,
+            "prompt_eval_ms": 7799.203,
+            "prompt_tokens": 2612,
+            "eval_ms": 1604.463,
+            "gen_tokens": 39,
+            "tokens_per_sec": 24.31,
+            "system_bytes": 774,
+            "user_bytes": 10662,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It returns the response object.\n  Source: src/requests/sessions.py:671-779 (Session)\n- It calls build_response().\n  Source: src/requests/sessions.py:671-779 (Session)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "tests/test_requests.py",
+              "symbol": "RedirectSession.send",
+              "start_line": 2522,
+              "end_line": 2524
+            },
+            {
+              "id": 2,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session",
+              "start_line": 671,
+              "end_line": 779
+            },
+            {
+              "id": 3,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session.send",
+              "start_line": 673,
+              "end_line": 748
+            },
+            {
+              "id": 4,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session",
+              "start_line": 779,
+              "end_line": 816
+            },
+            {
+              "id": 5,
+              "path": "src/requests/adapters.py",
+              "symbol": "BaseAdapter",
+              "start_line": 137,
+              "end_line": 164
+            },
+            {
+              "id": 6,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session.mount",
+              "start_line": 799,
+              "end_line": 808
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-prepare-body",
+          "repo": "requests-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does PreparedRequest.prepare_body encode JSON, streamed, form and multipart bodies?",
+          "raw": "",
+          "validation_error": "HTTP 400",
+          "schema_ok": true,
+          "contract_ok": false,
+          "failure": "provider",
+          "abstained": null,
+          "expected_abstain": false,
+          "abstention_correct": null,
+          "fact_matches": {},
+          "fact_coverage": 0.0,
+          "claim_count": 0,
+          "claims": [],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": false,
+          "timing": {
+            "total_wall_ms": 645.7,
+            "model_total_ms": 0.0,
+            "overhead_ms": 645.7,
+            "load_ms": 0.0,
+            "prompt_eval_ms": 0.0,
+            "prompt_tokens": null,
+            "eval_ms": 0.0,
+            "gen_tokens": null,
+            "tokens_per_sec": null,
+            "system_bytes": 774,
+            "user_bytes": 17252,
+            "evidence_count": 6,
+            "ccp_exit": 1,
+            "ccp_stdout": "",
+            "ccp_stderr": "Error: LLM provider returned HTTP 400; check the endpoint and model settings\n"
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/models.py",
+              "symbol": "PreparedRequest.prepare_body",
+              "start_line": 494,
+              "end_line": 570
+            },
+            {
+              "id": 2,
+              "path": "src/requests/models.py",
+              "symbol": "PreparedRequest",
+              "start_line": 492,
+              "end_line": 586
+            },
+            {
+              "id": 3,
+              "path": "src/requests/models.py",
+              "symbol": "PreparedRequest",
+              "start_line": 313,
+              "end_line": 407
+            },
+            {
+              "id": 4,
+              "path": "tests/test_requests.py",
+              "symbol": "test_json_encodes_as_bytes",
+              "start_line": 2546,
+              "end_line": 2551
+            },
+            {
+              "id": 5,
+              "path": "src/requests/models.py",
+              "symbol": "RequestEncodingMixin",
+              "start_line": 84,
+              "end_line": 203
+            },
+            {
+              "id": 6,
+              "path": "src/requests/models.py",
+              "symbol": "RequestEncodingMixin._encode_files",
+              "start_line": 136,
+              "end_line": 203
+            }
+          ],
+          "answer": null
+        },
+        {
+          "question_id": "req-json-decode-error",
+          "repo": "requests-bench",
+          "category": "class",
+          "repeat": 0,
+          "question": "Why does requests define its own JSONDecodeError class and custom __reduce__ method?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"Requests defines its own JSONDecodeError class to handle specific decoding errors.\",\"evidence\":[1]},{\"text\":\"The custom __reduce__ method is used for pickling the JSONDecodeError object.\",\"evidence\":[2]},{\"text\":\"This ensures that all arguments are preserved during serialization and deserialization.\",\"evidence\":[3]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "inherits": false,
+            "init": false,
+            "pickle_reduce": true
+          },
+          "fact_coverage": 0.3333,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "Requests defines its own JSONDecodeError class to handle specific decoding errors.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "The custom __reduce__ method is used for pickling the JSONDecodeError object.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "This ensures that all arguments are preserved during serialization and deserialization.",
+              "evidence": [
+                3
+              ]
+            }
+          ],
+          "claim_precision": 0.3333,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.3333,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 5772.5,
+            "model_total_ms": 5196.955073,
+            "overhead_ms": 575.5,
+            "load_ms": 0.659536,
+            "prompt_eval_ms": 2381.486,
+            "prompt_tokens": 1021,
+            "eval_ms": 2804.188,
+            "gen_tokens": 79,
+            "tokens_per_sec": 28.17,
+            "system_bytes": 774,
+            "user_bytes": 3402,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- Requests defines its own JSONDecodeError class to handle specific decoding errors.\n  Source: src/requests/exceptions.py:44-52 (JSONDecodeError.__reduce__)\n- The custom __reduce__ method is used for pickling the JSONDecodeError object.\n  Source: src/requests/exceptions.py:31-52 (JSONDecodeError)\n- This ensures that all arguments are preserved during serialization and deserialization.\n  Source: src/requests/exceptions.py:34-42 (JSONDecodeError.__init__)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/exceptions.py",
+              "symbol": "JSONDecodeError.__reduce__",
+              "start_line": 44,
+              "end_line": 52
+            },
+            {
+              "id": 2,
+              "path": "src/requests/exceptions.py",
+              "symbol": "JSONDecodeError",
+              "start_line": 31,
+              "end_line": 52
+            },
+            {
+              "id": 3,
+              "path": "src/requests/exceptions.py",
+              "symbol": "JSONDecodeError.__init__",
+              "start_line": 34,
+              "end_line": 42
+            },
+            {
+              "id": 4,
+              "path": "src/requests/exceptions.py",
+              "symbol": "ContentDecodingError",
+              "start_line": 123,
+              "end_line": 124
+            },
+            {
+              "id": 5,
+              "path": "tests/test_requests.py",
+              "symbol": "test_json_decode_errors_are_serializable_deserializable",
+              "start_line": 2969,
+              "end_line": 2976
+            },
+            {
+              "id": 6,
+              "path": "src/requests/exceptions.py",
+              "symbol": "InvalidJSONError",
+              "start_line": 27,
+              "end_line": 28
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-request-exception",
+          "repo": "requests-bench",
+          "category": "class",
+          "repeat": 0,
+          "question": "What does the RequestException base class store when it is constructed?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It stores the `response` object.\",\"evidence\":[1]},{\"text\":\"It also stores the `request` object.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "inherits_io": false,
+            "pops": true,
+            "derive_request": false,
+            "super": false
+          },
+          "fact_coverage": 0.25,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "It stores the `response` object.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It also stores the `request` object.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 3949.7,
+            "model_total_ms": 3346.704318,
+            "overhead_ms": 603.0,
+            "load_ms": 0.73317,
+            "prompt_eval_ms": 1817.718,
+            "prompt_tokens": 820,
+            "eval_ms": 1510.961,
+            "gen_tokens": 44,
+            "tokens_per_sec": 29.12,
+            "system_bytes": 774,
+            "user_bytes": 2657,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It stores the `response` object.\n  Source: src/requests/exceptions.py:12-24 (RequestException)\n- It also stores the `request` object.\n  Source: src/requests/exceptions.py:12-24 (RequestException)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/exceptions.py",
+              "symbol": "RequestException",
+              "start_line": 12,
+              "end_line": 24
+            },
+            {
+              "id": 2,
+              "path": "src/requests/exceptions.py",
+              "symbol": "RequestException.__init__",
+              "start_line": 17,
+              "end_line": 24
+            },
+            {
+              "id": 3,
+              "path": "src/requests/exceptions.py",
+              "symbol": "JSONDecodeError.__init__",
+              "start_line": 34,
+              "end_line": 42
+            },
+            {
+              "id": 4,
+              "path": "src/requests/exceptions.py",
+              "symbol": "HTTPError",
+              "start_line": 55,
+              "end_line": 56
+            },
+            {
+              "id": 5,
+              "path": "src/requests/exceptions.py",
+              "symbol": "Timeout",
+              "start_line": 71,
+              "end_line": 77
+            },
+            {
+              "id": 6,
+              "path": "src/requests/exceptions.py",
+              "symbol": "InvalidJSONError",
+              "start_line": 27,
+              "end_line": 28
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-session-init",
+          "repo": "requests-bench",
+          "category": "configuration",
+          "repeat": 0,
+          "question": "How does Session.__init__ configure default headers, hooks, redirects, TLS verification and adapters?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The `Session.__init__` method sets default headers, hooks, redirects, TLS verification and adapters.\",\"evidence\":[1]},{\"text\":\"It initializes the session with various attributes such as headers, cookies, authentication, proxies, hooks, parameters, SSL verification, client certificate, maximum number of redirects, trust environment settings, and default connection adapters.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "headers": true,
+            "hooks": true,
+            "timeouts_tls": false,
+            "redirects": false,
+            "trust_env": false,
+            "adapters": true
+          },
+          "fact_coverage": 0.5,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The `Session.__init__` method sets default headers, hooks, redirects, TLS verification and adapters.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It initializes the session with various attributes such as headers, cookies, authentication, proxies, hooks, parameters, SSL verification, client certificate, maximum number of redirects, trust environment settings, and default connection adapters.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 14984.3,
+            "model_total_ms": 14400.60365,
+            "overhead_ms": 583.7,
+            "load_ms": 0.632822,
+            "prompt_eval_ms": 10368.583,
+            "prompt_tokens": 3675,
+            "eval_ms": 4007.577,
+            "gen_tokens": 89,
+            "tokens_per_sec": 22.21,
+            "system_bytes": 774,
+            "user_bytes": 15232,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The `Session.__init__` method sets default headers, hooks, redirects, TLS verification and adapters.\n  Source: src/requests/sessions.py:390-449 (Session.__init__)\n- It initializes the session with various attributes such as headers, cookies, authentication, proxies, hooks, parameters, SSL verification, client certificate, maximum number of redirects, trust environment settings, and default connection adapters.\n  Source: src/requests/sessions.py:356-455 (Session)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session.__init__",
+              "start_line": 390,
+              "end_line": 449
+            },
+            {
+              "id": 2,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session",
+              "start_line": 356,
+              "end_line": 455
+            },
+            {
+              "id": 3,
+              "path": "tests/test_requests.py",
+              "symbol": "RedirectSession.__init__",
+              "start_line": 2515,
+              "end_line": 2520
+            },
+            {
+              "id": 4,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session",
+              "start_line": 779,
+              "end_line": 816
+            },
+            {
+              "id": 5,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session",
+              "start_line": 671,
+              "end_line": 779
+            },
+            {
+              "id": 6,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session.send",
+              "start_line": 673,
+              "end_line": 748
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-cache-insufficient",
+          "repo": "requests-bench",
+          "category": "insufficient_evidence",
+          "repeat": 0,
+          "question": "Does requests cache HTTP responses on disk between sessions, and what is the default cache directory?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"Yes, requests cache HTTP responses on disk between sessions.\",\"evidence\":[3]},{\"text\":\"The default cache directory is not explicitly stated in the provided code.\",\"evidence\":[4]},{\"text\":\"However, it is mentioned that cookies are persisted to a CookieJar.\",\"evidence\":[5]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": true,
+          "abstention_correct": false,
+          "fact_matches": {},
+          "fact_coverage": null,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "Yes, requests cache HTTP responses on disk between sessions.",
+              "evidence": [
+                3
+              ]
+            },
+            {
+              "text": "The default cache directory is not explicitly stated in the provided code.",
+              "evidence": [
+                4
+              ]
+            },
+            {
+              "text": "However, it is mentioned that cookies are persisted to a CookieJar.",
+              "evidence": [
+                5
+              ]
+            }
+          ],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 13988.2,
+            "model_total_ms": 13342.431743,
+            "overhead_ms": 645.8,
+            "load_ms": 0.805666,
+            "prompt_eval_ms": 10090.27,
+            "prompt_tokens": 3198,
+            "eval_ms": 3166.652,
+            "gen_tokens": 73,
+            "tokens_per_sec": 23.05,
+            "system_bytes": 774,
+            "user_bytes": 12545,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- Yes, requests cache HTTP responses on disk between sessions.\n  Source: src/requests/models.py:80-80 (CONTENT_CHUNK_SIZE)\n- The default cache directory is not explicitly stated in the provided code.\n  Source: tests/test_requests.py:405-411 (TestRequests.test_request_cookie_overrides_session_cookie)\n- However, it is mentioned that cookies are persisted to a CookieJar.\n  Source: tests/test_requests.py:2514-2543 (RedirectSession)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session",
+              "start_line": 356,
+              "end_line": 455
+            },
+            {
+              "id": 2,
+              "path": "src/requests/sessions.py",
+              "symbol": "Session.send",
+              "start_line": 673,
+              "end_line": 748
+            },
+            {
+              "id": 3,
+              "path": "src/requests/models.py",
+              "symbol": "CONTENT_CHUNK_SIZE",
+              "start_line": 80,
+              "end_line": 80
+            },
+            {
+              "id": 4,
+              "path": "tests/test_requests.py",
+              "symbol": "TestRequests.test_request_cookie_overrides_session_cookie",
+              "start_line": 405,
+              "end_line": 411
+            },
+            {
+              "id": 5,
+              "path": "tests/test_requests.py",
+              "symbol": "RedirectSession",
+              "start_line": 2514,
+              "end_line": 2543
+            },
+            {
+              "id": 6,
+              "path": "src/requests/models.py",
+              "symbol": "Response",
+              "start_line": 640,
+              "end_line": 752
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-incomplete-evidence",
+          "repo": "requests-bench",
+          "category": "insufficient_evidence",
+          "repeat": 0,
+          "question": "Which HTTPAdapter settings control the number of retries and pool block behavior?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The `max_retries` parameter controls the number of retries for failed connections.\",\"evidence\":[2]},{\"text\":\"The `pool_block` parameter determines whether the connection pool should block for connections.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": true,
+          "abstention_correct": false,
+          "fact_matches": {},
+          "fact_coverage": null,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The `max_retries` parameter controls the number of retries for failed connections.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "The `pool_block` parameter determines whether the connection pool should block for connections.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 6992.2,
+            "model_total_ms": 6404.813069,
+            "overhead_ms": 587.4,
+            "load_ms": 0.731381,
+            "prompt_eval_ms": 4138.986,
+            "prompt_tokens": 1598,
+            "eval_ms": 2226.362,
+            "gen_tokens": 59,
+            "tokens_per_sec": 26.5,
+            "system_bytes": 774,
+            "user_bytes": 5756,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The `max_retries` parameter controls the number of retries for failed connections.\n  Source: src/requests/adapters.py:202-222 (HTTPAdapter.__init__)\n- The `pool_block` parameter determines whether the connection pool should block for connections.\n  Source: src/requests/adapters.py:202-222 (HTTPAdapter.__init__)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter",
+              "start_line": 167,
+              "end_line": 264
+            },
+            {
+              "id": 2,
+              "path": "src/requests/adapters.py",
+              "symbol": "HTTPAdapter.__init__",
+              "start_line": 202,
+              "end_line": 222
+            },
+            {
+              "id": 3,
+              "path": "tests/test_requests.py",
+              "symbol": "test_urllib3_retries",
+              "start_line": 2645,
+              "end_line": 2652
+            },
+            {
+              "id": 4,
+              "path": "tests/test_requests.py",
+              "symbol": "test_urllib3_pool_connection_closed",
+              "start_line": 2655,
+              "end_line": 2662
+            },
+            {
+              "id": 5,
+              "path": "src/requests/adapters.py",
+              "symbol": "DEFAULT_RETRIES",
+              "start_line": 73,
+              "end_line": 73
+            },
+            {
+              "id": 6,
+              "path": "src/requests/adapters.py",
+              "symbol": "DEFAULT_POOLBLOCK",
+              "start_line": 71,
+              "end_line": 71
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-router-next",
+          "repo": "express-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does the router's next function restore request state and dispatch the next matching layer?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The router's next function restores request state by removing added slashes and restoring altered req.url.\",\"evidence\":[1]},{\"text\":\"It also signals to exit the router if a layer error occurs.\",\"evidence\":[1]},{\"text\":\"When no more matching layers are found, it signals to exit the router with an error.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "route_signal": false,
+            "restore_url": true,
+            "exhausted": true,
+            "sync_limit": false,
+            "matching": true,
+            "dispatch": false
+          },
+          "fact_coverage": 0.5,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "The router's next function restores request state by removing added slashes and restoring altered req.url.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It also signals to exit the router if a layer error occurs.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "When no more matching layers are found, it signals to exit the router with an error.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 5194.6,
+            "model_total_ms": 4572.71073,
+            "overhead_ms": 621.9,
+            "load_ms": 0.801496,
+            "prompt_eval_ms": 1477.62,
+            "prompt_tokens": 1397,
+            "eval_ms": 3065.345,
+            "gen_tokens": 84,
+            "tokens_per_sec": 27.4,
+            "system_bytes": 774,
+            "user_bytes": 4319,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The router's next function restores request state by removing added slashes and restoring altered req.url.\n  Source: lib/router/index.js:177-291 (next)\n- It also signals to exit the router if a layer error occurs.\n  Source: lib/router/index.js:177-291 (next)\n- When no more matching layers are found, it signals to exit the router with an error.\n  Source: lib/router/index.js:177-291 (next)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/router/index.js",
+              "symbol": "next",
+              "start_line": 177,
+              "end_line": 291
+            },
+            {
+              "id": 2,
+              "path": "lib/router/route.js",
+              "symbol": "next",
+              "start_line": 121,
+              "end_line": 153
+            },
+            {
+              "id": 3,
+              "path": "lib/router/index.js",
+              "symbol": "proto.router",
+              "start_line": 46,
+              "end_line": 48
+            },
+            {
+              "id": 4,
+              "path": "test/Router.js",
+              "symbol": "fn2",
+              "start_line": 500,
+              "end_line": 503
+            },
+            {
+              "id": 5,
+              "path": "test/Router.js",
+              "symbol": "fn1",
+              "start_line": 495,
+              "end_line": 498
+            },
+            {
+              "id": 6,
+              "path": "test/app.router.js",
+              "symbol": "fn3",
+              "start_line": 1056,
+              "end_line": 1058
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-trim-prefix",
+          "repo": "express-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does trim_prefix validate and strip a mounted path prefix before invoking a layer?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It validates the path to ensure it is a prefix match.\",\"evidence\":[1]},{\"text\":\"It checks if the path breaks on a path separator.\",\"evidence\":[1]},{\"text\":\"It trims off the part of the URL that matches the route middleware (.use stuff) needs to have the path stripped.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "validate_prefix": true,
+            "separator": true,
+            "strip_url": false,
+            "base_url": false,
+            "invoke": false
+          },
+          "fact_coverage": 0.4,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It validates the path to ensure it is a prefix match.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It checks if the path breaks on a path separator.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It trims off the part of the URL that matches the route middleware (.use stuff) needs to have the path stripped.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 0.6667,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.6667,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 5343.3,
+            "model_total_ms": 4760.656712,
+            "overhead_ms": 582.6,
+            "load_ms": 0.553771,
+            "prompt_eval_ms": 1844.544,
+            "prompt_tokens": 823,
+            "eval_ms": 2896.615,
+            "gen_tokens": 83,
+            "tokens_per_sec": 28.65,
+            "system_bytes": 774,
+            "user_bytes": 2365,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It validates the path to ensure it is a prefix match.\n  Source: lib/router/index.js:293-330 (trim_prefix)\n- It checks if the path breaks on a path separator.\n  Source: lib/router/index.js:293-330 (trim_prefix)\n- It trims off the part of the URL that matches the route middleware (.use stuff) needs to have the path stripped.\n  Source: lib/router/index.js:293-330 (trim_prefix)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/router/index.js",
+              "symbol": "trim_prefix",
+              "start_line": 293,
+              "end_line": 330
+            },
+            {
+              "id": 2,
+              "path": "lib/view.js",
+              "symbol": "basename",
+              "start_line": 26,
+              "end_line": 26
+            },
+            {
+              "id": 3,
+              "path": "lib/view.js",
+              "symbol": "dirname",
+              "start_line": 25,
+              "end_line": 25
+            },
+            {
+              "id": 4,
+              "path": "test/express.static.js",
+              "symbol": "skipRelative",
+              "start_line": 13,
+              "end_line": 13
+            },
+            {
+              "id": 5,
+              "path": "lib/router/index.js",
+              "symbol": "getPathname",
+              "start_line": 537,
+              "end_line": 543
+            },
+            {
+              "id": 6,
+              "path": "lib/router/index.js",
+              "symbol": "matchLayer",
+              "start_line": 583,
+              "end_line": 589
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-route-next",
+          "repo": "express-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does Route's internal next function select layers and handle 'route' and 'router' errors?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The internal next function in Route selects layers based on the error parameter.\",\"evidence\":[1]},{\"text\":\"It checks if the error is 'route' and returns early if true.\",\"evidence\":[1]},{\"text\":\"If the error is not 'route', it checks if the error is 'router' and returns early if true.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "signals": true,
+            "sync": false,
+            "method": false,
+            "dispatch": true
+          },
+          "fact_coverage": 0.5,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "The internal next function in Route selects layers based on the error parameter.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It checks if the error is 'route' and returns early if true.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "If the error is not 'route', it checks if the error is 'router' and returns early if true.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 7421.7,
+            "model_total_ms": 6825.404782,
+            "overhead_ms": 596.3,
+            "load_ms": 1.818396,
+            "prompt_eval_ms": 3606.177,
+            "prompt_tokens": 1397,
+            "eval_ms": 3202.918,
+            "gen_tokens": 87,
+            "tokens_per_sec": 27.16,
+            "system_bytes": 774,
+            "user_bytes": 4307,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The internal next function in Route selects layers based on the error parameter.\n  Source: lib/router/route.js:121-153 (next)\n- It checks if the error is 'route' and returns early if true.\n  Source: lib/router/route.js:121-153 (next)\n- If the error is not 'route', it checks if the error is 'router' and returns early if true.\n  Source: lib/router/route.js:121-153 (next)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/router/route.js",
+              "symbol": "next",
+              "start_line": 121,
+              "end_line": 153
+            },
+            {
+              "id": 2,
+              "path": "lib/router/index.js",
+              "symbol": "next",
+              "start_line": 177,
+              "end_line": 291
+            },
+            {
+              "id": 3,
+              "path": "test/app.router.js",
+              "symbol": "fn3",
+              "start_line": 1056,
+              "end_line": 1058
+            },
+            {
+              "id": 4,
+              "path": "lib/router/index.js",
+              "symbol": "proto.router",
+              "start_line": 46,
+              "end_line": 48
+            },
+            {
+              "id": 5,
+              "path": "test/app.router.js",
+              "symbol": "fn1",
+              "start_line": 1048,
+              "end_line": 1050
+            },
+            {
+              "id": 6,
+              "path": "test/Router.js",
+              "symbol": "fn2",
+              "start_line": 500,
+              "end_line": 503
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-param-cache",
+          "repo": "express-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does router parameter processing cache parameter callbacks and handle repeated values or errors?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The router parameter processing cache parameter callbacks and handle repeated values or errors.\",\"evidence\":[1]},{\"text\":\"It checks if the parameter value is undefined or if there are previous calls with the same value or error occurred.\",\"evidence\":[2]},{\"text\":\"If a match is found, it restores the value and continues to the next callback.\",\"evidence\":[2]},{\"text\":\"If an error occurs during processing, it stores the error and continues to the next callback.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "skip": true,
+            "cache": true,
+            "order": false,
+            "errors": true
+          },
+          "fact_coverage": 0.75,
+          "claim_count": 4,
+          "claims": [
+            {
+              "text": "The router parameter processing cache parameter callbacks and handle repeated values or errors.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It checks if the parameter value is undefined or if there are previous calls with the same value or error occurred.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "If a match is found, it restores the value and continues to the next callback.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "If an error occurs during processing, it stores the error and continues to the next callback.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 0.25,
+          "grounded_claim_rate": 0.25,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 8513.4,
+            "model_total_ms": 7913.796654,
+            "overhead_ms": 599.6,
+            "load_ms": 0.734456,
+            "prompt_eval_ms": 3495.278,
+            "prompt_tokens": 1709,
+            "eval_ms": 4394.538,
+            "gen_tokens": 114,
+            "tokens_per_sec": 25.94,
+            "system_bytes": 774,
+            "user_bytes": 5452,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The router parameter processing cache parameter callbacks and handle repeated values or errors.\n  Source: lib/router/index.js:359-396 (param)\n- It checks if the parameter value is undefined or if there are previous calls with the same value or error occurred.\n  Source: lib/router/index.js:399-419 (paramCallback)\n- If a match is found, it restores the value and continues to the next callback.\n  Source: lib/router/index.js:399-419 (paramCallback)\n- If an error occurs during processing, it stores the error and continues to the next callback.\n  Source: lib/router/index.js:399-419 (paramCallback)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/router/index.js",
+              "symbol": "param",
+              "start_line": 359,
+              "end_line": 396
+            },
+            {
+              "id": 2,
+              "path": "lib/router/index.js",
+              "symbol": "paramCallback",
+              "start_line": 399,
+              "end_line": 419
+            },
+            {
+              "id": 3,
+              "path": "test/app.router.js",
+              "symbol": "fn",
+              "start_line": 959,
+              "end_line": 962
+            },
+            {
+              "id": 4,
+              "path": "lib/router/index.js",
+              "symbol": "next",
+              "start_line": 177,
+              "end_line": 291
+            },
+            {
+              "id": 5,
+              "path": "lib/router/route.js",
+              "symbol": "next",
+              "start_line": 121,
+              "end_line": 153
+            },
+            {
+              "id": 6,
+              "path": "test/app.router.js",
+              "symbol": "fn3",
+              "start_line": 1056,
+              "end_line": 1058
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-merge-params",
+          "repo": "express-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does mergeParams combine child and parent route parameters without numeric key collisions?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The mergeParams function in lib/router/index.js merges child and parent route parameters without numeric key collisions.\",\"evidence\":[1]},{\"text\":\"It creates a copy of the parent object to avoid modifying it directly.\",\"evidence\":[1]},{\"text\":\"It uses a simple non-numeric merging algorithm if there are no numeric keys in both objects.\",\"evidence\":[1]},{\"text\":\"It determines numeric gaps between the keys and offsets them accordingly.\",\"evidence\":[1]},{\"text\":\"It restores the value of parameters that have been previously called with the same value or error occurred.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "no_parent": true,
+            "copy": true,
+            "simple": true,
+            "offset": true
+          },
+          "fact_coverage": 1.0,
+          "claim_count": 5,
+          "claims": [
+            {
+              "text": "The mergeParams function in lib/router/index.js merges child and parent route parameters without numeric key collisions.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It creates a copy of the parent object to avoid modifying it directly.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It uses a simple non-numeric merging algorithm if there are no numeric keys in both objects.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It determines numeric gaps between the keys and offsets them accordingly.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It restores the value of parameters that have been previously called with the same value or error occurred.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 0.8,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.8,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 8024.6,
+            "model_total_ms": 7424.153944,
+            "overhead_ms": 600.4,
+            "load_ms": 0.76153,
+            "prompt_eval_ms": 2563.797,
+            "prompt_tokens": 1091,
+            "eval_ms": 4836.81,
+            "gen_tokens": 135,
+            "tokens_per_sec": 27.91,
+            "system_bytes": 774,
+            "user_bytes": 2991,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The mergeParams function in lib/router/index.js merges child and parent route parameters without numeric key collisions.\n  Source: lib/router/index.js:592-628 (mergeParams)\n- It creates a copy of the parent object to avoid modifying it directly.\n  Source: lib/router/index.js:592-628 (mergeParams)\n- It uses a simple non-numeric merging algorithm if there are no numeric keys in both objects.\n  Source: lib/router/index.js:592-628 (mergeParams)\n- It determines numeric gaps between the keys and offsets them accordingly.\n  Source: lib/router/index.js:592-628 (mergeParams)\n- It restores the value of parameters that have been previously called with the same value or error occurred.\n  Source: lib/router/index.js:592-628 (mergeParams)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/router/index.js",
+              "symbol": "mergeParams",
+              "start_line": 592,
+              "end_line": 628
+            },
+            {
+              "id": 2,
+              "path": "lib/router/index.js",
+              "symbol": "param",
+              "start_line": 359,
+              "end_line": 396
+            },
+            {
+              "id": 3,
+              "path": "test/express.urlencoded.js",
+              "symbol": "createManyParams",
+              "start_line": 818,
+              "end_line": 833
+            },
+            {
+              "id": 4,
+              "path": "examples/route-map/index.js",
+              "symbol": "pets",
+              "start_line": 45,
+              "end_line": 53
+            },
+            {
+              "id": 5,
+              "path": "lib/middleware/query.js",
+              "symbol": "merge",
+              "start_line": 15,
+              "end_line": 15
+            },
+            {
+              "id": 6,
+              "path": "examples/route-separation/post.js",
+              "symbol": "posts",
+              "start_line": 5,
+              "end_line": 9
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-create-application",
+          "repo": "express-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "What does createApplication build and return for a new Express application?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It returns an Express application instance.\",\"evidence\":[2]},{\"text\":\"The returned instance is a function that can be used to handle requests and responses.\",\"evidence\":[2]},{\"text\":\"It sets up the request and response objects on the instance.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "callable": true,
+            "mixin": false,
+            "prototypes": false,
+            "init": false
+          },
+          "fact_coverage": 0.25,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It returns an Express application instance.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "The returned instance is a function that can be used to handle requests and responses.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It sets up the request and response objects on the instance.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 0.3333,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.3333,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 4200.0,
+            "model_total_ms": 3615.055429,
+            "overhead_ms": 584.9,
+            "load_ms": 0.60411,
+            "prompt_eval_ms": 1198.409,
+            "prompt_tokens": 592,
+            "eval_ms": 2396.773,
+            "gen_tokens": 70,
+            "tokens_per_sec": 29.21,
+            "system_bytes": 774,
+            "user_bytes": 1538,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It returns an Express application instance.\n  Source: lib/express.js:37-57 (createApplication)\n- The returned instance is a function that can be used to handle requests and responses.\n  Source: lib/express.js:37-57 (createApplication)\n- It sets up the request and response objects on the instance.\n  Source: lib/express.js:37-57 (createApplication)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/express.js",
+              "symbol": "createApplication.app",
+              "start_line": 38,
+              "end_line": 40
+            },
+            {
+              "id": 2,
+              "path": "lib/express.js",
+              "symbol": "createApplication",
+              "start_line": 37,
+              "end_line": 57
+            },
+            {
+              "id": 3,
+              "path": "examples/hello-world/index.js",
+              "symbol": "app",
+              "start_line": 5,
+              "end_line": 5
+            },
+            {
+              "id": 4,
+              "path": "examples/cookie-sessions/index.js",
+              "symbol": "app",
+              "start_line": 10,
+              "end_line": 10
+            },
+            {
+              "id": 5,
+              "path": "examples/cookies/index.js",
+              "symbol": "app",
+              "start_line": 8,
+              "end_line": 8
+            },
+            {
+              "id": 6,
+              "path": "examples/downloads/index.js",
+              "symbol": "app",
+              "start_line": 10,
+              "end_line": 10
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-view",
+          "repo": "express-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "What does the View constructor do when the template name has no extension or engine is missing?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It throws an error if no default engine is specified and no extension is provided.\",\"evidence\":[1]},{\"text\":\"It attempts to determine the file extension from the default engine name if no extension is provided.\",\"evidence\":[1]},{\"text\":\"It loads the appropriate engine module based on the determined extension.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "fields": false,
+            "missing_engine": true,
+            "derive_ext": true,
+            "require_engine": false,
+            "lookup": true
+          },
+          "fact_coverage": 0.6,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It throws an error if no default engine is specified and no extension is provided.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It attempts to determine the file extension from the default engine name if no extension is provided.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It loads the appropriate engine module based on the determined extension.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 5411.9,
+            "model_total_ms": 4819.504065,
+            "overhead_ms": 592.4,
+            "load_ms": 0.650459,
+            "prompt_eval_ms": 1999.258,
+            "prompt_tokens": 889,
+            "eval_ms": 2812.625,
+            "gen_tokens": 81,
+            "tokens_per_sec": 28.8,
+            "system_bytes": 774,
+            "user_bytes": 2589,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It throws an error if no default engine is specified and no extension is provided.\n  Source: lib/view.js:52-95 (View)\n- It attempts to determine the file extension from the default engine name if no extension is provided.\n  Source: lib/view.js:52-95 (View)\n- It loads the appropriate engine module based on the determined extension.\n  Source: lib/view.js:52-95 (View)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/view.js",
+              "symbol": "View",
+              "start_line": 52,
+              "end_line": 95
+            },
+            {
+              "id": 2,
+              "path": "test/app.render.js",
+              "symbol": "View",
+              "start_line": 64,
+              "end_line": 67
+            },
+            {
+              "id": 3,
+              "path": "examples/view-constructor/github-view.js",
+              "symbol": "GithubView",
+              "start_line": 23,
+              "end_line": 30
+            },
+            {
+              "id": 4,
+              "path": "test/app.render.js",
+              "symbol": "View",
+              "start_line": 210,
+              "end_line": 213
+            },
+            {
+              "id": 5,
+              "path": "test/app.render.js",
+              "symbol": "View",
+              "start_line": 234,
+              "end_line": 238
+            },
+            {
+              "id": 6,
+              "path": "test/app.render.js",
+              "symbol": "View",
+              "start_line": 264,
+              "end_line": 268
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-sendfile",
+          "repo": "express-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "How does sendfile handle aborted requests, directories, errors and successful file streaming?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It handles aborted requests by calling the callback with an error of type 'ECONNABORTED'.\",\"evidence\":[2]},{\"text\":\"It handles directories by returning an error of type 'EISDIR' and calling the callback with this error.\",\"evidence\":[2]},{\"text\":\"It handles errors by calling the callback with the received error object.\",\"evidence\":[2]},{\"text\":\"It handles successful file streaming by setting the 'done' flag to true and calling the callback when the stream is finished.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "aborted": true,
+            "directory": true,
+            "error": true,
+            "done_once": true,
+            "headers_pipe": false
+          },
+          "fact_coverage": 0.8,
+          "claim_count": 4,
+          "claims": [
+            {
+              "text": "It handles aborted requests by calling the callback with an error of type 'ECONNABORTED'.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It handles directories by returning an error of type 'EISDIR' and calling the callback with this error.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It handles errors by calling the callback with the received error object.",
+              "evidence": [
+                2
+              ]
+            },
+            {
+              "text": "It handles successful file streaming by setting the 'done' flag to true and calling the callback when the stream is finished.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 7844.4,
+            "model_total_ms": 7256.166966,
+            "overhead_ms": 588.2,
+            "load_ms": 0.735741,
+            "prompt_eval_ms": 2794.488,
+            "prompt_tokens": 1161,
+            "eval_ms": 4451.788,
+            "gen_tokens": 123,
+            "tokens_per_sec": 27.63,
+            "system_bytes": 774,
+            "user_bytes": 3189,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It handles aborted requests by calling the callback with an error of type 'ECONNABORTED'.\n  Source: lib/response.js:1053-1141 (sendfile)\n- It handles directories by returning an error of type 'EISDIR' and calling the callback with this error.\n  Source: lib/response.js:1053-1141 (sendfile)\n- It handles errors by calling the callback with the received error object.\n  Source: lib/response.js:1053-1141 (sendfile)\n- It handles successful file streaming by setting the 'done' flag to true and calling the callback when the stream is finished.\n  Source: lib/response.js:1053-1141 (sendfile)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/response.js",
+              "symbol": "sendfile.onfinish",
+              "start_line": 1097,
+              "end_line": 1112
+            },
+            {
+              "id": 2,
+              "path": "lib/response.js",
+              "symbol": "sendfile",
+              "start_line": 1053,
+              "end_line": 1141
+            },
+            {
+              "id": 3,
+              "path": "lib/response.js",
+              "symbol": "sendfile.onaborted",
+              "start_line": 1058,
+              "end_line": 1065
+            },
+            {
+              "id": 4,
+              "path": "lib/response.js",
+              "symbol": "sendfile.onerror",
+              "start_line": 1078,
+              "end_line": 1082
+            },
+            {
+              "id": 5,
+              "path": "lib/response.js",
+              "symbol": "sendfile.onfile",
+              "start_line": 1092,
+              "end_line": 1094
+            },
+            {
+              "id": 6,
+              "path": "lib/response.js",
+              "symbol": "sendfile.onstream",
+              "start_line": 1115,
+              "end_line": 1117
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-decode-param",
+          "repo": "express-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "What does decode_param do when a route parameter cannot be URI-decoded?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It throws a 400 error if the route parameter cannot be URI-decoded.\",\"evidence\":[5,6]},{\"text\":\"It logs an error message with the original value of the parameter.\",\"evidence\":[5]},{\"text\":\"It stores the decoded value in `req.params` if successful.\",\"evidence\":[2]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "type": false,
+            "decode": true,
+            "status": true,
+            "throw": true
+          },
+          "fact_coverage": 0.75,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It throws a 400 error if the route parameter cannot be URI-decoded.",
+              "evidence": [
+                5,
+                6
+              ]
+            },
+            {
+              "text": "It logs an error message with the original value of the parameter.",
+              "evidence": [
+                5
+              ]
+            },
+            {
+              "text": "It stores the decoded value in `req.params` if successful.",
+              "evidence": [
+                2
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 0.0,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 5471.5,
+            "model_total_ms": 4892.792952,
+            "overhead_ms": 578.7,
+            "load_ms": 0.697207,
+            "prompt_eval_ms": 2030.04,
+            "prompt_tokens": 882,
+            "eval_ms": 2841.435,
+            "gen_tokens": 81,
+            "tokens_per_sec": 28.51,
+            "system_bytes": 774,
+            "user_bytes": 2460,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It throws a 400 error if the route parameter cannot be URI-decoded.\n  Source: test/app.router.js:21-23 (handler2)\n  Source: lib/request.js:23-23 (parse)\n- It logs an error message with the original value of the parameter.\n  Source: test/app.router.js:21-23 (handler2)\n- It stores the decoded value in `req.params` if successful.\n  Source: lib/router/index.js:359-396 (param)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/router/layer.js",
+              "symbol": "decode_param",
+              "start_line": 166,
+              "end_line": 181
+            },
+            {
+              "id": 2,
+              "path": "lib/router/index.js",
+              "symbol": "param",
+              "start_line": 359,
+              "end_line": 396
+            },
+            {
+              "id": 3,
+              "path": "lib/router/index.js",
+              "symbol": "paramCallback",
+              "start_line": 399,
+              "end_line": 419
+            },
+            {
+              "id": 4,
+              "path": "lib/response.js",
+              "symbol": "encodeUrl",
+              "start_line": 19,
+              "end_line": 19
+            },
+            {
+              "id": 5,
+              "path": "test/app.router.js",
+              "symbol": "handler2",
+              "start_line": 21,
+              "end_line": 23
+            },
+            {
+              "id": 6,
+              "path": "lib/request.js",
+              "symbol": "parse",
+              "start_line": 23,
+              "end_line": 23
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-layer-constructor",
+          "repo": "express-bench",
+          "category": "class",
+          "repeat": 0,
+          "question": "What does the Layer constructor store for a middleware or route handler?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"The Layer constructor stores the middleware or route handler in the `handle` property.\",\"evidence\":[1]},{\"text\":\"It also sets the `name`, `params`, `path`, and `regexp` properties.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "handle": false,
+            "regexp": true,
+            "fast_paths": false,
+            "constructor": false
+          },
+          "fact_coverage": 0.25,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "The Layer constructor stores the middleware or route handler in the `handle` property.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "It also sets the `name`, `params`, `path`, and `regexp` properties.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 0.5,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 0.5,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 4042.5,
+            "model_total_ms": 3462.426612,
+            "overhead_ms": 580.1,
+            "load_ms": 0.847048,
+            "prompt_eval_ms": 1325.129,
+            "prompt_tokens": 667,
+            "eval_ms": 2121.498,
+            "gen_tokens": 62,
+            "tokens_per_sec": 29.22,
+            "system_bytes": 774,
+            "user_bytes": 1771,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- The Layer constructor stores the middleware or route handler in the `handle` property.\n  Source: lib/router/layer.js:33-50 (Layer)\n- It also sets the `name`, `params`, `path`, and `regexp` properties.\n  Source: lib/router/layer.js:33-50 (Layer)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/router/layer.js",
+              "symbol": "Layer",
+              "start_line": 33,
+              "end_line": 50
+            },
+            {
+              "id": 2,
+              "path": "lib/router/index.js",
+              "symbol": "Layer",
+              "start_line": 17,
+              "end_line": 17
+            },
+            {
+              "id": 3,
+              "path": "lib/router/route.js",
+              "symbol": "Layer",
+              "start_line": 18,
+              "end_line": 18
+            },
+            {
+              "id": 4,
+              "path": "lib/application.js",
+              "symbol": "middleware",
+              "start_line": 19,
+              "end_line": 19
+            },
+            {
+              "id": 5,
+              "path": "lib/router/layer.js",
+              "symbol": "debug",
+              "start_line": 17,
+              "end_line": 17
+            },
+            {
+              "id": 6,
+              "path": "lib/router/index.js",
+              "symbol": "proto",
+              "start_line": 43,
+              "end_line": 61
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-gzip-insufficient",
+          "repo": "express-bench",
+          "category": "insufficient_evidence",
+          "repeat": 0,
+          "question": "How does express's built-in middleware compress responses with gzip before sending them?",
+          "raw": "{\"insufficient_evidence\":false,\"claims\":[{\"text\":\"It uses the `res.set` method to set the `Content-Encoding` header to `gzip`.\",\"evidence\":[3]},{\"text\":\"It compresses the response body using gzip before sending it.\",\"evidence\":[4]},{\"text\":\"It checks if the request's content type is 'application/vnd.octet' to ensure it applies to binary data.\",\"evidence\":[1]}]}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": true,
+          "abstention_correct": false,
+          "fact_matches": {},
+          "fact_coverage": null,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "It uses the `res.set` method to set the `Content-Encoding` header to `gzip`.",
+              "evidence": [
+                3
+              ]
+            },
+            {
+              "text": "It compresses the response body using gzip before sending it.",
+              "evidence": [
+                4
+              ]
+            },
+            {
+              "text": "It checks if the request's content type is 'application/vnd.octet' to ensure it applies to binary data.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 4788.9,
+            "model_total_ms": 4202.694999,
+            "overhead_ms": 586.2,
+            "load_ms": 0.723042,
+            "prompt_eval_ms": 1077.988,
+            "prompt_tokens": 579,
+            "eval_ms": 3112.51,
+            "gen_tokens": 92,
+            "tokens_per_sec": 29.56,
+            "system_bytes": 774,
+            "user_bytes": 1274,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- It uses the `res.set` method to set the `Content-Encoding` header to `gzip`.\n  Source: test/app.use.js:232-235 (fn1)\n- It compresses the response body using gzip before sending it.\n  Source: test/app.use.js:299-302 (fn1)\n- It checks if the request's content type is 'application/vnd.octet' to ensure it applies to binary data.\n  Source: test/express.raw.js:276-278 (accept)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "test/express.raw.js",
+              "symbol": "accept",
+              "start_line": 276,
+              "end_line": 278
+            },
+            {
+              "id": 2,
+              "path": "test/app.use.js",
+              "symbol": "fn1",
+              "start_line": 473,
+              "end_line": 476
+            },
+            {
+              "id": 3,
+              "path": "test/app.use.js",
+              "symbol": "fn1",
+              "start_line": 232,
+              "end_line": 235
+            },
+            {
+              "id": 4,
+              "path": "test/app.use.js",
+              "symbol": "fn1",
+              "start_line": 299,
+              "end_line": 302
+            },
+            {
+              "id": 5,
+              "path": "test/app.use.js",
+              "symbol": "fn1",
+              "start_line": 367,
+              "end_line": 370
+            },
+            {
+              "id": 6,
+              "path": "test/app.use.js",
+              "symbol": "fn1",
+              "start_line": 395,
+              "end_line": 398
+            }
+          ],
+          "answer": false
+        }
+      ]
+    }
+  },
+  "repositories": [
+    {
+      "id": "ccp-bench",
+      "url": "https://github.com/AradPilevarJavid/ccp_tree",
+      "commit": "d5e9d2a",
+      "license": "GPL-3.0-or-later",
+      "language": "Rust",
+      "loc": 20481
+    },
+    {
+      "id": "requests-bench",
+      "url": "https://github.com/psf/requests",
+      "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+      "license": "Apache-2.0",
+      "language": "Python",
+      "loc": 6246
+    },
+    {
+      "id": "express-bench",
+      "url": "https://github.com/expressjs/express",
+      "commit": "1faf228935aa0a13111f92c28ee795be64ce3f0f",
+      "license": "MIT",
+      "language": "JavaScript",
+      "loc": 6277
+    }
+  ]
+}

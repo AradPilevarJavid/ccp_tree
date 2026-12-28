@@ -1,0 +1,362 @@
+{
+  "version": "ccplm-bench-v1",
+  "mode": "fixed",
+  "settings": {
+    "context_tokens": 4096,
+    "num_ctx": 4096,
+    "limit": 6,
+    "temperature": 0.0,
+    "seed": 42,
+    "repeat": 1,
+    "max_output_tokens": 1024
+  },
+  "models": {
+    "qwen2.5-coder:7b": {
+      "model": "qwen2.5-coder:7b",
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "qwen2",
+        "families": [
+          "qwen2"
+        ],
+        "parameter_size": "7.6B",
+        "quantization_level": "Q4_K_M"
+      },
+      "digest": "Qwen2.5-Coder",
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ],
+      "parameters": null,
+      "aggregate": {
+        "n": 3,
+        "outcomes": {
+          "ok": 3
+        },
+        "schema_valid_rate": 1.0,
+        "contract_valid_rate": 1.0,
+        "citation_valid_rate": 1.0,
+        "abstention_accuracy": 1.0,
+        "fact_coverage": 0.2611,
+        "claim_precision": 1.0,
+        "evidence_support": 1.0,
+        "grounded_claim_rate": 1.0,
+        "exact_rate": 0.0
+      },
+      "aggregate_repeat0": {
+        "n": 3,
+        "outcomes": {
+          "ok": 3
+        },
+        "schema_valid_rate": 1.0,
+        "contract_valid_rate": 1.0,
+        "citation_valid_rate": 1.0,
+        "abstention_accuracy": 1.0,
+        "fact_coverage": 0.2611,
+        "claim_precision": 1.0,
+        "evidence_support": 1.0,
+        "grounded_claim_rate": 1.0,
+        "exact_rate": 0.0
+      },
+      "timing": {
+        "total_wall_ms": {
+          "mean": 25421.1,
+          "median": 24365.6,
+          "p95": 29885.9
+        },
+        "model_total_ms": {
+          "mean": 25420.5,
+          "median": 24365.0,
+          "p95": 29885.2
+        },
+        "load_ms": {
+          "mean": 1.1,
+          "median": 0.8,
+          "p95": 2.0
+        },
+        "prompt_eval_ms": {
+          "mean": 5167.6,
+          "median": 5086.6,
+          "p95": 6499.9
+        },
+        "prompt_tokens": {
+          "mean": 562.7,
+          "median": 564,
+          "p95": 659
+        },
+        "eval_ms": {
+          "mean": 20221.7,
+          "median": 20425.2,
+          "p95": 24744.8
+        },
+        "gen_tokens": {
+          "mean": 136.0,
+          "median": 138,
+          "p95": 166
+        },
+        "tokens_per_sec": {
+          "mean": 6.7,
+          "median": 6.7,
+          "p95": 6.8
+        },
+        "overhead_ms": {
+          "mean": null,
+          "median": null,
+          "p95": null
+        }
+      },
+      "records": [
+        {
+          "question_id": "ccp-context-explain",
+          "repo": "ccp-bench",
+          "category": "error_handling",
+          "repeat": 0,
+          "question": "What does Context::explain do when the evidence is empty or the model reply is invalid?",
+          "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"When the evidence is empty, Context::explain returns an Explanation with insufficient_evidence set to true and an empty claims array.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"When the model reply is invalid, Context::explain returns an error indicating that the LLM did not return the expected explanation JSON.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "empty_evidence": true,
+            "json_schema": true,
+            "claims_required": false,
+            "empty_claim": false,
+            "out_of_range": false,
+            "dedupe": false
+          },
+          "fact_coverage": 0.3333,
+          "claim_count": 2,
+          "claims": [
+            {
+              "text": "When the evidence is empty, Context::explain returns an Explanation with insufficient_evidence set to true and an empty claims array.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "When the model reply is invalid, Context::explain returns an error indicating that the LLM did not return the expected explanation JSON.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 22011.9,
+            "model_total_ms": 22011.088916,
+            "load_ms": 1.962245,
+            "prompt_eval_ms": 6499.911,
+            "prompt_tokens": 659,
+            "eval_ms": 15495.059,
+            "gen_tokens": 104,
+            "tokens_per_sec": 6.71,
+            "omitted": 0,
+            "estimated_prompt_tokens": 645
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::explain",
+              "start_line": 119,
+              "end_line": 167
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "req-merge-setting",
+          "repo": "requests-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does merge_setting combine a request setting with a session setting?",
+          "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"merge_setting combines a request setting with a session setting by checking if either setting is None and returning the other setting if so.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"If both settings are not None and are dictionaries, merge_setting merges them using the provided dict_class, updating the session setting with the request setting.\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"merge_setting removes keys from the merged setting that are set to None.\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "none_cases": false,
+            "non_mapping": false,
+            "request_wins": false,
+            "remove_none": true
+          },
+          "fact_coverage": 0.25,
+          "claim_count": 3,
+          "claims": [
+            {
+              "text": "merge_setting combines a request setting with a session setting by checking if either setting is None and returning the other setting if so.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "If both settings are not None and are dictionaries, merge_setting merges them using the provided dict_class, updating the session setting with the request setting.",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "merge_setting removes keys from the merged setting that are set to None.",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 24365.6,
+            "model_total_ms": 24365.022773,
+            "load_ms": 0.633483,
+            "prompt_eval_ms": 3916.286,
+            "prompt_tokens": 465,
+            "eval_ms": 20425.224,
+            "gen_tokens": 138,
+            "tokens_per_sec": 6.76,
+            "omitted": 0,
+            "estimated_prompt_tokens": 452
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/requests/sessions.py",
+              "symbol": "merge_setting",
+              "start_line": 61,
+              "end_line": 88
+            }
+          ],
+          "answer": false
+        },
+        {
+          "question_id": "exp-trim-prefix",
+          "repo": "express-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does trim_prefix validate and strip a mounted path prefix before invoking a layer?",
+          "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"trim_prefix validates that the path is a prefix match of the layerPath\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"trim_prefix checks if the path breaks on a path separator\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"trim_prefix removes the part of the URL that matches the route\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"trim_prefix ensures that the leading slash is present\",\n      \"evidence\": [1]\n    },\n    {\n      \"text\": \"trim_prefix sets up the base URL without a trailing slash\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "validate_prefix": true,
+            "separator": false,
+            "strip_url": false,
+            "base_url": false,
+            "invoke": false
+          },
+          "fact_coverage": 0.2,
+          "claim_count": 5,
+          "claims": [
+            {
+              "text": "trim_prefix validates that the path is a prefix match of the layerPath",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "trim_prefix checks if the path breaks on a path separator",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "trim_prefix removes the part of the URL that matches the route",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "trim_prefix ensures that the leading slash is present",
+              "evidence": [
+                1
+              ]
+            },
+            {
+              "text": "trim_prefix sets up the base URL without a trailing slash",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 1.0,
+          "evidence_support": 1.0,
+          "grounded_claim_rate": 1.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 29885.9,
+            "model_total_ms": 29885.240579,
+            "load_ms": 0.77668,
+            "prompt_eval_ms": 5086.606,
+            "prompt_tokens": 564,
+            "eval_ms": 24744.78,
+            "gen_tokens": 166,
+            "tokens_per_sec": 6.71,
+            "omitted": 0,
+            "estimated_prompt_tokens": 549
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "lib/router/index.js",
+              "symbol": "trim_prefix",
+              "start_line": 293,
+              "end_line": 330
+            }
+          ],
+          "answer": false
+        }
+      ]
+    }
+  },
+  "repositories": [
+    {
+      "id": "ccp-bench",
+      "url": "https://github.com/AradPilevarJavid/ccp_tree",
+      "commit": "d5e9d2a",
+      "license": "GPL-3.0-or-later",
+      "language": "Rust",
+      "loc": 20481
+    },
+    {
+      "id": "requests-bench",
+      "url": "https://github.com/psf/requests",
+      "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+      "license": "Apache-2.0",
+      "language": "Python",
+      "loc": 6246
+    },
+    {
+      "id": "express-bench",
+      "url": "https://github.com/expressjs/express",
+      "commit": "1faf228935aa0a13111f92c28ee795be64ce3f0f",
+      "license": "MIT",
+      "language": "JavaScript",
+      "loc": 6277
+    }
+  ]
+}

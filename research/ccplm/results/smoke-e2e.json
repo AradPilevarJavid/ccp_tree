@@ -1,0 +1,240 @@
+{
+  "version": "ccplm-bench-v1",
+  "mode": "e2e",
+  "settings": {
+    "context_tokens": 4096,
+    "num_ctx": 4096,
+    "limit": 6,
+    "temperature": 0.0,
+    "seed": 42,
+    "repeat": 1,
+    "max_output_tokens": 1024
+  },
+  "models": {
+    "ccplm-base-15b": {
+      "model": "ccplm-base-15b",
+      "details": {
+        "parent_model": "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "format": "gguf",
+        "family": "qwen2",
+        "families": [
+          "qwen2"
+        ],
+        "parameter_size": "1.8B",
+        "quantization_level": "Q4_K_M",
+        "runner": "llamacpp"
+      },
+      "digest": "Qwen2.5-Coder",
+      "capabilities": [
+        "tools",
+        "completion"
+      ],
+      "parameters": "num_ctx                        4096\nseed                           42\ntemperature                    0",
+      "aggregate": {
+        "n": 1,
+        "outcomes": {
+          "ok": 1
+        },
+        "schema_valid_rate": 1.0,
+        "contract_valid_rate": 1.0,
+        "citation_valid_rate": 1.0,
+        "abstention_accuracy": 1.0,
+        "fact_coverage": 0.0,
+        "claim_precision": 0.0,
+        "evidence_support": null,
+        "grounded_claim_rate": 0.0,
+        "exact_rate": 0.0
+      },
+      "aggregate_repeat0": {
+        "n": 1,
+        "outcomes": {
+          "ok": 1
+        },
+        "schema_valid_rate": 1.0,
+        "contract_valid_rate": 1.0,
+        "citation_valid_rate": 1.0,
+        "abstention_accuracy": 1.0,
+        "fact_coverage": 0.0,
+        "claim_precision": 0.0,
+        "evidence_support": null,
+        "grounded_claim_rate": 0.0,
+        "exact_rate": 0.0
+      },
+      "timing": {
+        "total_wall_ms": {
+          "mean": 13436.8,
+          "median": 13436.8,
+          "p95": 13436.8
+        },
+        "model_total_ms": {
+          "mean": 12291.5,
+          "median": 12291.5,
+          "p95": 12291.5
+        },
+        "load_ms": {
+          "mean": 2035.6,
+          "median": 2035.6,
+          "p95": 2035.6
+        },
+        "prompt_eval_ms": {
+          "mean": 8342.9,
+          "median": 8342.9,
+          "p95": 8342.9
+        },
+        "prompt_tokens": {
+          "mean": 2410.0,
+          "median": 2410,
+          "p95": 2410
+        },
+        "eval_ms": {
+          "mean": 1901.8,
+          "median": 1901.8,
+          "p95": 1901.8
+        },
+        "gen_tokens": {
+          "mean": 44.0,
+          "median": 44,
+          "p95": 44
+        },
+        "tokens_per_sec": {
+          "mean": 23.1,
+          "median": 23.1,
+          "p95": 23.1
+        },
+        "overhead_ms": {
+          "mean": null,
+          "median": null,
+          "p95": null
+        }
+      },
+      "records": [
+        {
+          "question_id": "ccp-context-new",
+          "repo": "ccp-bench",
+          "category": "function",
+          "repeat": 0,
+          "question": "How does Context::new decide which retrieved chunks fit into the explanation prompt?",
+          "raw": "{\n  \"insufficient_evidence\": false,\n  \"claims\": [\n    {\n      \"text\": \"One supported observation\",\n      \"evidence\": [1]\n    }\n  ]\n}",
+          "validation_error": null,
+          "schema_ok": true,
+          "contract_ok": true,
+          "failure": null,
+          "abstained": false,
+          "expected_abstain": false,
+          "abstention_correct": true,
+          "fact_matches": {
+            "budget": false,
+            "json_input": false,
+            "token_count": false,
+            "max_chunks": false,
+            "byte_limit": false,
+            "fit_or_omit": false
+          },
+          "fact_coverage": 0.0,
+          "claim_count": 1,
+          "claims": [
+            {
+              "text": "One supported observation",
+              "evidence": [
+                1
+              ]
+            }
+          ],
+          "claim_precision": 0.0,
+          "evidence_support": null,
+          "grounded_claim_rate": 0.0,
+          "forbidden_hits": [],
+          "exact": false,
+          "citation_valid": true,
+          "timing": {
+            "total_wall_ms": 13436.8,
+            "model_total_ms": 12291.468273,
+            "load_ms": 2035.562569,
+            "prompt_eval_ms": 8342.852999,
+            "prompt_tokens": 2410,
+            "eval_ms": 1901.752,
+            "gen_tokens": 44,
+            "tokens_per_sec": 23.14,
+            "system_bytes": 774,
+            "user_bytes": 9357,
+            "evidence_count": 6,
+            "ccp_exit": 0,
+            "ccp_stdout": "- One supported observation\n  Source: src/explain.rs:65-103 (Context<'a>::new)\n",
+            "ccp_stderr": ""
+          },
+          "evidence": [
+            {
+              "id": 1,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::new",
+              "start_line": 65,
+              "end_line": 103
+            },
+            {
+              "id": 2,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>",
+              "start_line": 64,
+              "end_line": 168
+            },
+            {
+              "id": 3,
+              "path": "src/explain.rs",
+              "symbol": "Context",
+              "start_line": 34,
+              "end_line": 38
+            },
+            {
+              "id": 4,
+              "path": "src/explain.rs",
+              "symbol": "DEFAULT_CONTEXT_TOKENS",
+              "start_line": 10,
+              "end_line": 10
+            },
+            {
+              "id": 5,
+              "path": "src/explain.rs",
+              "symbol": "Context<'a>::explain",
+              "start_line": 119,
+              "end_line": 167
+            },
+            {
+              "id": 6,
+              "path": "src/explain/tests.rs",
+              "symbol": "enforces_the_token_budget_and_skips_the_provider_without_evidence",
+              "start_line": 86,
+              "end_line": 101
+            }
+          ],
+          "answer": false
+        }
+      ]
+    }
+  },
+  "repositories": [
+    {
+      "id": "ccp-bench",
+      "url": "https://github.com/AradPilevarJavid/ccp_tree",
+      "commit": "d5e9d2a",
+      "license": "GPL-3.0-or-later",
+      "language": "Rust",
+      "loc": 20481
+    },
+    {
+      "id": "requests-bench",
+      "url": "https://github.com/psf/requests",
+      "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+      "license": "Apache-2.0",
+      "language": "Python",
+      "loc": 6246
+    },
+    {
+      "id": "express-bench",
+      "url": "https://github.com/expressjs/express",
+      "commit": "1faf228935aa0a13111f92c28ee795be64ce3f0f",
+      "license": "MIT",
+      "language": "JavaScript",
+      "loc": 6277
+    }
+  ]
+}

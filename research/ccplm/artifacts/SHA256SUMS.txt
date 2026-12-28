@@ -1,0 +1,1 @@
+61cc0859bd9db9a03791add6beb3901f30d48f8240eecba4467272548b7f1e80  ccplm-student-15b-Q4_K_M.gguf

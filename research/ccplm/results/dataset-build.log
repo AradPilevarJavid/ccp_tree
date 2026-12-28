@@ -1,0 +1,46 @@
+accept fd-train-0001 (function) What does the function `broken_symlink_from_err` do when it encounters an error related to
+accept fd-train-0002 (function) What does the `parse_threads` function do?
+accept fd-train-0003 (function) What does the `is_empty` function check for in a directory entry?
+accept fd-train-0004 (function) What does the `normalize_path` function do with paths that start with '-'?
+accept fd-train-0005 (function) What does the `search_str_for_entry` function do in the `walk.rs` file?
+accept fd-train-0006 (function) What does the `absolute_path_preserves_non_utf8_paths` test in `src/filesystem.rs` demonst
+accept fd-train-0007 (function) What does the `ExitCode::exit` function do when the process is killed by SIGINT?
+accept fd-train-0008 (class) What does the `ReceiverBuffer` struct in `src/walk.rs` do?
+accept fd-train-0009 (function) What does the `CommandBuilder::push` method do when the limit is reached?
+accept fd-train-0010 (function) What does the `scan` function in `src/walk.rs` do?
+accept click-train-0001 (function) What does the `to_info_dict` method return when the `default` attribute is not set?
+accept click-train-0002 (function) What does the `_NumberRangeBase.convert` method do?
+accept click-train-0003 (class) What is the purpose of the `Command` class in the Click library?
+accept click-train-0004 (function) What does the `spec` property of an `Argument` object return?
+accept click-train-0005 (function) What does the `_pick_type` method in `Option` do?
+accept click-train-0006 (function) What does the `get_pager_file` function return?
+accept click-train-0007 (function) What does the `Context.to_info_dict` method return?
+accept click-train-0008 (error_handling) What does the `add_command` method in the `Group` class do?
+accept click-train-0009 (function) What does the `_find_binary_writer` function in `src/click/_compat.py` do?
+accept click-train-0010 (function) What does the `_get_windows_console_stream` function check before returning a console stre
+accept axios-train-0001 (function) What does the `fromDataURI` function do?
+accept axios-train-0002 (function) What does the `wrapAsync` function do?
+accept axios-train-0003 (function) What does the `formatAllSponsorData` function do?
+accept axios-train-0004 (function) What does the `throwIfCancellationRequested` function do?
+accept axios-train-0005 (function) What does the `AxiosTransformStream._transform.pushChunk` method do?
+accept axios-train-0006 (function) What does the `matchHeaderValue` function do?
+accept axios-train-0007 (function) What does the `composeSignals.onabort` function do when an abort reason is provided?
+accept axios-train-0008 (function) What does the `agentLabel` function return when the constructor name is not usable?
+accept axios-train-0009 (error_handling) What does the `enforceMaxContentLength` function do?
+accept axios-train-0010 (function) What does the `removeSession` function in `Http2Sessions.js` do?
+accept hexyl-val-0001 (function) What does the `BorderStyle::header_elems` function return for the `BorderStyle::Unicode` c
+accept hexyl-val-0002 (function) What does the `main` function do when an `io::Error` with a `BrokenPipe` kind is encounter
+reject hexyl-val attempt 3: identifier 'little_endian_format' not in cited evidence
+accept hexyl-val-0003 (function) What is the purpose of the `multiple_panels` test function in the code evidence?
+accept hexyl-val-0004 (function) What character is returned by `Byte::as_char` for the ASCII whitespace character ' ' (spac
+accept itsdangerous-val-0001 (error_handling) What is the purpose of the `get_signature` method in the `SigningAlgorithm` class?
+reject itsdangerous-val attempt 2: no claim cites the target evidence
+accept itsdangerous-val-0002 (class) What does the `_CompactJSON` class do?
+accept itsdangerous-val-0003 (function) What does the `Serializer.__init__` method accept as parameters?
+accept itsdangerous-val-0004 (function) What does the `iter_unsigners` method yield in the `Serializer` class?
+accept body-parser-val-0001 (function) What does the `createQueryParser` function do?
+accept body-parser-val-0002 (function) What does the `createDecompressionStream` function do?
+accept body-parser-val-0003 (function) What does the `json` function in `lib/types/json.js` do?
+accept body-parser-val-0004 (function) What is the purpose of the `raw` function in the `lib/types/raw.js` file?
+Wrote 42 records to /home/arad/myprojects/ccp/research/ccplm/dataset/train.jsonl
+Wrote 18 records to /home/arad/myprojects/ccp/research/ccplm/dataset/validation.jsonl

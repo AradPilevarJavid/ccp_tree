@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "declared_at": "2026-12-28T19:22:00Z",
+  "declared_before": "student training and final held-out evaluation",
+  "development_baseline": "untouched ccplm-base-15b on dataset/validation.jsonl (schema 1.0, contract 1.0, citation 1.0, abstention 0.6667, negatives 0.0, target citation 0.8333, grounded 0.8333, token F1 vs teacher reference 0.3626, mean claims 1.3333)",
+  "validation": {
+    "schema_valid_rate": 0.95,
+    "contract_valid_rate": 0.95,
+    "citation_valid_rate": 0.95,
+    "abstention_accuracy": 0.85,
+    "abstention_accuracy_negatives": 0.8,
+    "grounded_claim_rate": 0.9,
+    "target_citation_rate": 0.85,
+    "token_f1_vs_reference": 0.45
+  },
+  "held_out": {
+    "schema_valid_rate": 0.95,
+    "contract_valid_rate": 0.95,
+    "citation_valid_rate": 0.95,
+    "abstention_accuracy": 0.8,
+    "fact_coverage": 0.32,
+    "claim_precision": 0.85,
+    "evidence_support": 0.95,
+    "exact_rate": 0.2
+  },
+  "resources": {
+    "artifact_size_gb_max": 1.5,
+    "median_wall_vs_7b_max": 0.5,
+    "tokens_per_sec_vs_7b_min": 2.0,
+    "training_peak_vram_gb_max": 6.0
+  },
+  "note": "Gates are fixed before training and before the final held-out evaluation. Passing the held-out gates is required before recommending the student as an optional model; missing them keeps the experiment report only."
+}
