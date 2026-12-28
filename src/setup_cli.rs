@@ -109,11 +109,9 @@ enum Credential {
     Keyring(String),
 }
 
-enum MenuChoice {
-    Provider,
-    Search,
-    Exit,
-}
+const AUTOMATIC_SETUP: &str = "Set up automatically (Recommended)";
+const MANUAL_SETUP: &str = "Configure manually";
+const SKIP_SETUP: &str = "Skip for now";
 
 enum FlowExit {
     Ready(Selection),
@@ -122,7 +120,6 @@ enum FlowExit {
 }
 
 trait SetupUi {
-    fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<MenuChoice>>;
     fn provider(&mut self, current: Option<ProviderKind>) -> Result<Prompt<Option<ProviderKind>>>;
     fn text(&mut self, label: &str, initial: &str) -> Result<Prompt<String>>;
     fn credential(&mut self, draft: &Draft) -> Result<Prompt<Credential>> {
@@ -153,7 +150,6 @@ struct TerminalUi {
     verification: &'static str,
     listed: Option<(String, String)>,
     staged_key: Option<(String, String, String)>,
-    search_status: &'static str,
 }
 
 enum CredentialSaveError {
@@ -345,24 +341,6 @@ fn map_prompt<T>(result: inquire::error::InquireResult<T>) -> Result<Prompt<T>> 
 }
 
 impl SetupUi for TerminalUi {
-    fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<MenuChoice>> {
-        let provider = format!("Connect a model ({})", provider_label(current));
-        let search = format!("Set up local search ({})", self.search_status);
-        let result = map_prompt(
-            Select::new(
-                "CCP setup",
-                vec![provider.as_str(), search.as_str(), "Exit"],
-            )
-            .prompt(),
-        )?;
-        Ok(match result {
-            Prompt::Value(choice) if choice == provider => Prompt::Value(MenuChoice::Provider),
-            Prompt::Value(choice) if choice == search => Prompt::Value(MenuChoice::Search),
-            Prompt::Value(_) => Prompt::Value(MenuChoice::Exit),
-            Prompt::Back | Prompt::Cancel => Prompt::Cancel,
-        })
-    }
-
     fn provider(&mut self, current: Option<ProviderKind>) -> Result<Prompt<Option<ProviderKind>>> {
         println!("Current provider: {}", provider_label(current));
         let providers = [
@@ -802,58 +780,173 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         bail!("ccp setup needs an interactive terminal; run it without redirected input or output");
     }
-    let preferences = UserPreferences::load_current()?;
-    let mut ui = TerminalUi {
-        path: preferences.path().to_owned(),
-        verification: "not tested",
-        listed: None,
-        staged_key: None,
-        search_status: if !cfg!(feature = "semantic-fastembed") {
-            "lexical only"
-        } else if preferences.search().runtime.is_some() {
-            "runtime path saved"
-        } else {
-            "runtime path needed"
-        },
-    };
-    if matches!(command.action, Some(SetupAction::Search)) {
-        return setup_search(&preferences);
-    }
-    let draft = Draft::from(preferences.llm());
-    if matches!(command.action, Some(SetupAction::Llm)) {
-        if let FlowExit::Ready(mut selection) = run_flow(&mut ui, draft)? {
-            if !ui.save(&preferences, &mut selection)? {
-                return Ok(());
-            }
-            print_saved(&preferences, &selection, ui.verification)?;
-        }
+    if let Some(action) = &command.action {
+        let preferences = UserPreferences::load_current()?;
+        match action {
+            SetupAction::Llm => setup_provider(&preferences)?,
+            SetupAction::Search => setup_search(&preferences)?,
+        };
         return Ok(());
     }
+
     loop {
-        match ui.menu(draft.provider)? {
-            Prompt::Value(MenuChoice::Search) => return setup_search(&preferences),
-            Prompt::Value(MenuChoice::Provider) => match run_flow(&mut ui, draft.clone())? {
-                FlowExit::Ready(mut selection) => {
-                    if !ui.save(&preferences, &mut selection)? {
-                        return Ok(());
-                    }
-                    print_saved(&preferences, &selection, ui.verification)?;
-                    return Ok(());
-                }
-                FlowExit::Back => continue,
-                FlowExit::Done => return Ok(()),
-            },
+        let choice = map_prompt(
+            Select::new("CCP setup", vec![AUTOMATIC_SETUP, MANUAL_SETUP, SKIP_SETUP])
+                .with_help_message("Automatic setup checks local Ollama for installed models.")
+                .prompt(),
+        )?;
+        let action: fn(&UserPreferences) -> Result<Prompt<()>> = match choice {
+            Prompt::Value(AUTOMATIC_SETUP) => setup_automatically,
+            Prompt::Value(MANUAL_SETUP) => setup_manually,
             _ => return Ok(()),
+        };
+        let preferences = match UserPreferences::load_current() {
+            Ok(preferences) => preferences,
+            Err(error) => {
+                eprintln!("{}", escape_controls(&error.to_string()));
+                continue;
+            }
+        };
+        if !matches!(action(&preferences)?, Prompt::Back) {
+            return Ok(());
         }
     }
 }
 
-fn setup_search(preferences: &UserPreferences) -> Result<()> {
+fn setup_manually(preferences: &UserPreferences) -> Result<Prompt<()>> {
+    let search_status = if !cfg!(feature = "semantic-fastembed") {
+        "lexical only"
+    } else if preferences.search().runtime.is_some() {
+        "runtime path saved"
+    } else {
+        "runtime path needed"
+    };
+    let provider = format!(
+        "Connect a model ({})",
+        provider_label(preferences.llm().provider)
+    );
+    let search = format!("Set up local search ({search_status})");
+    match map_prompt(Select::new(MANUAL_SETUP, vec![provider.as_str(), search.as_str()]).prompt())?
+    {
+        Prompt::Value(choice) if choice == provider => setup_provider(preferences),
+        Prompt::Value(_) => setup_search(preferences),
+        Prompt::Back => Ok(Prompt::Back),
+        Prompt::Cancel => Ok(Prompt::Cancel),
+    }
+}
+
+impl TerminalUi {
+    fn new(preferences: &UserPreferences) -> Self {
+        Self {
+            path: preferences.path().to_owned(),
+            verification: "not tested",
+            listed: None,
+            staged_key: None,
+        }
+    }
+
+    fn save_reviewed(
+        &mut self,
+        preferences: &UserPreferences,
+        mut selection: Selection,
+    ) -> Result<()> {
+        if self.save(preferences, &mut selection)? {
+            print_saved(preferences, &selection, self.verification)?;
+        }
+        Ok(())
+    }
+}
+
+fn setup_provider(preferences: &UserPreferences) -> Result<Prompt<()>> {
+    let mut ui = TerminalUi::new(preferences);
+    match run_flow(&mut ui, Draft::from(preferences.llm()))? {
+        FlowExit::Ready(selection) => ui.save_reviewed(preferences, selection)?,
+        FlowExit::Back => return Ok(Prompt::Back),
+        FlowExit::Done => (),
+    }
+    Ok(Prompt::Value(()))
+}
+
+fn setup_automatically(preferences: &UserPreferences) -> Result<Prompt<()>> {
+    let config = match ccp_tree::config::load_config_for_directory(&std::env::current_dir()?) {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("{}", escape_controls(&error.to_string()));
+            return Ok(Prompt::Back);
+        }
+    };
+    let draft = Draft::from(&config.llm);
+    if let Some(provider) = draft.provider {
+        if draft.model.is_some() && draft.endpoint.is_some() {
+            println!(
+                "Provider already configured: {}. Use Configure manually to change it.",
+                provider.label()
+            );
+        } else {
+            println!("Provider settings are incomplete. Use Configure manually to finish setup.");
+        }
+        return Ok(Prompt::Back);
+    }
+
+    let endpoint = Ollama::DEFAULT_ENDPOINT;
+    println!("Checking for installed Ollama models at {endpoint}.");
+    let models = match discover_models(ProviderKind::Ollama, endpoint, None, Duration::from_secs(3))
+    {
+        Ok(models) => models,
+        Err(error) => {
+            println!(
+                "Could not list local Ollama models: {}",
+                escape_controls(&error.to_string())
+            );
+            println!("Start Ollama and retry, or choose Configure manually.");
+            return Ok(Prompt::Back);
+        }
+    };
+    let model = match models.as_slice() {
+        [] => {
+            println!("Ollama has no installed models available for setup. Install a model or choose Configure manually.");
+            return Ok(Prompt::Back);
+        }
+        [model] => model.clone(),
+        _ => match map_prompt(Select::new("Choose an installed Ollama model", models).prompt())? {
+            Prompt::Value(model) => model,
+            Prompt::Back => return Ok(Prompt::Back),
+            Prompt::Cancel => return Ok(Prompt::Cancel),
+        },
+    };
+
+    let selection = Selection {
+        provider: ProviderKind::Ollama,
+        endpoint: endpoint.to_owned(),
+        api_key_env: None,
+        keyring_id: None,
+        model,
+        advanced: Advanced::from(preferences.llm()),
+    };
+    let mut ui = TerminalUi::new(preferences);
+    ui.verification = "listed";
+    println!("For local inference, start Ollama with OLLAMA_NO_CLOUD=1.");
+    ui.print_review(&selection);
+    match map_prompt(
+        Confirm::new("Save these settings?")
+            .with_default(false)
+            .prompt(),
+    )? {
+        Prompt::Value(true) => {
+            ui.save_reviewed(preferences, selection)?;
+            Ok(Prompt::Value(()))
+        }
+        Prompt::Value(false) | Prompt::Back => Ok(Prompt::Back),
+        Prompt::Cancel => Ok(Prompt::Cancel),
+    }
+}
+
+fn setup_search(preferences: &UserPreferences) -> Result<Prompt<()>> {
     let root = std::env::current_dir()?;
     let config = ccp_tree::config::load_config_for_directory(&root)?;
     crate::doctor::report(&root, &config);
     if !cfg!(feature = "semantic-fastembed") {
-        return Ok(());
+        return Ok(Prompt::Value(()));
     }
     println!("Search paths are saved in your global [search] preferences. Older CCP versions may reject this section.");
     let saved = &config.search;
@@ -874,21 +967,23 @@ fn setup_search(preferences: &UserPreferences) -> Result<()> {
         .map(|path| path.to_string_lossy())
         .filter(|path| !path.chars().any(char::is_control))
         .unwrap_or_default();
-    let Prompt::Value(model_dir) = map_prompt(
+    let model_dir = match map_prompt(
         Text::new("Pinned model directory (blank uses default)")
             .with_initial_value(&initial_model)
             .prompt(),
-    )?
-    else {
-        return Ok(());
+    )? {
+        Prompt::Value(value) => value,
+        Prompt::Back => return Ok(Prompt::Back),
+        Prompt::Cancel => return Ok(Prompt::Cancel),
     };
-    let Prompt::Value(runtime) = map_prompt(
+    let runtime = match map_prompt(
         Text::new("ONNX Runtime library path (blank clears)")
             .with_initial_value(&initial_runtime)
             .prompt(),
-    )?
-    else {
-        return Ok(());
+    )? {
+        Prompt::Value(value) => value,
+        Prompt::Back => return Ok(Prompt::Back),
+        Prompt::Cancel => return Ok(Prompt::Cancel),
     };
     let absolute = |text: String| -> Result<Option<PathBuf>> {
         anyhow::ensure!(
@@ -921,16 +1016,21 @@ fn setup_search(preferences: &UserPreferences) -> Result<()> {
         let path = path.map(|path| escape_controls(&path.display().to_string()));
         println!("{label}: {}", path.as_deref().unwrap_or(fallback));
     }
-    if let Prompt::Value(true) = map_prompt(
+    match map_prompt(
         Confirm::new("Save these search paths?")
             .with_default(false)
             .prompt(),
     )? {
-        preferences.save_search(&search)?;
-        let config = ccp_tree::config::load_config_for_directory(&root)?;
-        crate::doctor::report(&root, &config);
+        Prompt::Value(true) => {
+            preferences.save_search(&search)?;
+            let config = ccp_tree::config::load_config_for_directory(&root)?;
+            crate::doctor::report(&root, &config);
+        }
+        Prompt::Back => return Ok(Prompt::Back),
+        Prompt::Cancel => return Ok(Prompt::Cancel),
+        Prompt::Value(false) => (),
     }
-    Ok(())
+    Ok(Prompt::Value(()))
 }
 
 fn print_saved(
@@ -1015,10 +1115,6 @@ mod tests {
     }
 
     impl SetupUi for FakeUi {
-        fn menu(&mut self, _current: Option<ProviderKind>) -> Result<Prompt<MenuChoice>> {
-            unreachable!()
-        }
-
         fn provider(
             &mut self,
             _current: Option<ProviderKind>,

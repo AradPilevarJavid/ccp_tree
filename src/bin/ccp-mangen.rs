@@ -71,7 +71,7 @@ SEE ALSO:
 fn command_notes(name: &str) -> Option<&'static str> {
     match name {
         "setup" => Some(
-            "Interactive terminal setup only. Run ccp setup llm to save provider settings in ~/.ccprc after review. Model discovery and fixed-prompt verification require separate consent. Environment variables and OS keyring credentials are supported. Run ccp setup search to configure global [search] model_dir and runtime paths. Esc goes back, Ctrl-C cancels, and redirected streams are refused. Remote explanations still require --allow-remote on each invocation.",
+            "The menu offers Set up automatically (Recommended), Configure manually, and Skip for now. Automatic setup lists installed models from the default local Ollama service and asks before saving. Manual setup opens the provider and search wizards, also available as ccp setup llm and ccp setup search. Manual model discovery and fixed-prompt verification require separate consent. Environment variables and OS keyring credentials are supported. Esc goes back, Ctrl-C cancels, and redirected streams are refused. Remote explanations still require --allow-remote on each invocation.",
         ),
         "doctor" => Some(
             "Read-only offline checks for provider settings, credentials, pinned embedding files, runtime presence, the saved index, and vector consistency. Runtime compatibility and working tree freshness are unknown without loading or scanning. Exit 0 for healthy or intentionally unconfigured features, 1 for a failed configured check, or 2 for usage errors.",

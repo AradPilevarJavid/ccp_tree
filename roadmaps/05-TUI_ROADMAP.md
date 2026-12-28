@@ -65,7 +65,7 @@ an interactive chat interface out of this release.
 
 | Command | What the user gets |
 | --- | --- |
-| `ccp setup` | Choose **Connect a model**, **Set up local search**, or **Exit**. Show current status beside each choice. |
+| `ccp setup` | Choose **Set up automatically (Recommended)**, **Configure manually**, or **Skip for now**. Automatic setup proposes an installed model from default local Ollama and requires confirmation. Manual setup shows the current provider and search status before opening either wizard. |
 | `ccp setup llm` | Open the provider wizard directly. Reopen it to change or verify settings. |
 | `ccp setup search` | Check local prerequisites and configure paths for semantic search. |
 | `ccp doctor` | Print a read-only, offline summary with a specific fix for each failed check. |
@@ -74,7 +74,7 @@ Keep bare `ccp` writing snapshots to stdout. Never launch setup from a normal
 command. When a provider is missing, include `ccp setup llm` in the existing
 error. Keep CLI flags and hand-edited configuration usable independently.
 
-### First run
+### Manual provider setup
 
 1. **Choose a provider.** Offer OpenAI-compatible HTTPS, local Ollama and
    Skip. Show the current choice on repeat runs. Skip leaves settings intact.

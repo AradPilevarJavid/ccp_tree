@@ -25,6 +25,9 @@ DOWN = b"\x1b[B"
 ENTER = b"\r"
 ESCAPE = b"\x1b"
 CTRL_C = b"\x03"
+AUTO_SETUP = "Set up automatically (Recommended)"
+MANUAL_SETUP = "Configure manually"
+SKIP_SETUP = "Skip for now"
 
 
 class Terminal:
@@ -150,7 +153,8 @@ def local_after_failed_connection(binary, directory):
         port.bind(("127.0.0.1", 0))
         endpoint = f"http://127.0.0.1:{port.getsockname()[1]}"
         with Terminal(binary, directory, ["setup"]) as terminal:
-            terminal.answer("CCP setup")
+            terminal.answer(MANUAL_SETUP, DOWN + ENTER)
+            terminal.answer("Connect a model (not configured)")
             terminal.answer("Choose a provider", DOWN + ENTER)
             terminal.answer("Base endpoint URL", ESCAPE)
             terminal.answer("Choose a provider", DOWN + ENTER)
@@ -213,7 +217,7 @@ def advanced(binary, directory):
 
 def search_paths(binary, directory):
     with Terminal(binary, directory, ["setup"]) as terminal:
-        terminal.expect("CCP setup")
+        terminal.answer(MANUAL_SETUP, DOWN + ENTER)
         terminal.expect("Connect a model (not configured)")
         probe = directory / "probe"
         probe.mkdir()
@@ -242,6 +246,94 @@ def search_paths(binary, directory):
             "model_dir": str(directory / "models"),
             "runtime": str(directory / "runtime.so"),
         }, search
+
+
+def skip_from_main_menu(binary, directory):
+    home = directory / "home"
+    home.mkdir()
+    config = home / ".ccprc"
+    config.write_text("[malformed\n", encoding="utf-8")
+    with Terminal(binary, directory, ["setup"]) as terminal:
+        terminal.expect(AUTO_SETUP)
+        terminal.expect(MANUAL_SETUP)
+        terminal.answer(SKIP_SETUP, DOWN * 2 + ENTER)
+        terminal.finish()
+    assert config.read_text(encoding="utf-8") == "[malformed\n"
+
+
+def back_from_manual_menu(binary, directory):
+    with Terminal(binary, directory, ["setup"]) as terminal:
+        terminal.answer(MANUAL_SETUP, DOWN + ENTER)
+        terminal.expect("Connect a model")
+        terminal.answer("Set up local search", ESCAPE)
+        terminal.answer(SKIP_SETUP, DOWN * 2 + ENTER)
+        terminal.finish()
+        assert not terminal.config.exists()
+
+
+def automatic_setup(binary, directory):
+    fixture_address = ("127.0.0.1", 11434)
+    with socket.socket() as unavailable:
+        try:
+            unavailable.bind(fixture_address)
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise
+            print("automatic_setup: fixture port occupied, skipping local service checks", flush=True)
+            return False
+        with Terminal(binary, directory, ["setup"]) as terminal:
+            terminal.answer(SKIP_SETUP)  # Enter chooses the highlighted default.
+            terminal.expect("Could not list local Ollama models")
+            terminal.answer(SKIP_SETUP, DOWN * 2 + ENTER)
+            terminal.finish()
+            assert not terminal.config.exists()
+
+    class ModelLists(FixtureOllama):
+        def do_GET(self):
+            assert self.path == "/api/tags"
+            self.respond({"models": [{"name": model} for model in next(self.server.model_lists)]})
+
+    with http.server.HTTPServer(fixture_address, ModelLists) as server:
+        server.model_lists = iter([[], ["fixture-model"], ["another-model", "fixture-model"]])
+        process = multiprocessing.get_context("fork").Process(target=server.serve_forever)
+        process.start()
+        try:
+            with Terminal(binary, directory, ["setup"]) as terminal:
+                terminal.answer(AUTO_SETUP)
+                terminal.expect("Ollama has no installed models")
+                terminal.answer(SKIP_SETUP, DOWN * 2 + ENTER)
+                terminal.finish()
+                assert not terminal.config.exists()
+
+            with Terminal(binary, directory, ["setup"]) as terminal:
+                terminal.answer(AUTO_SETUP)
+                terminal.expect("Model: fixture-model")
+                terminal.answer("Save these settings?")
+                terminal.answer(SKIP_SETUP, DOWN * 2 + ENTER)
+                terminal.finish()
+                assert not terminal.config.exists()
+
+            with Terminal(binary, directory, ["setup"]) as terminal:
+                terminal.answer(AUTO_SETUP)
+                terminal.answer("Choose an installed Ollama model", DOWN + ENTER)
+                terminal.expect("Model: fixture-model")
+                terminal.answer("Save these settings?", b"y" + ENTER)
+                terminal.finish()
+                with terminal.config.open("rb") as config:
+                    assert tomllib.load(config)["llm"] == {
+                        "provider": "ollama",
+                        "endpoint": "http://127.0.0.1:11434",
+                        "model": "fixture-model",
+                    }
+
+            with Terminal(binary, directory, ["setup"]) as terminal:
+                terminal.answer(AUTO_SETUP)
+                terminal.expect("Provider already configured: Local Ollama")
+                terminal.answer(SKIP_SETUP, DOWN * 2 + ENTER)
+                terminal.finish()
+        finally:
+            process.terminate()
+            process.join(timeout=10)
 
 
 def masked_cancel(binary, directory):
@@ -347,10 +439,13 @@ def full_workflow(binary, directory, model_dir, runtime):
 
 def main():
     binary = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    for scenario in (remote, local_after_failed_connection, cancel, advanced, search_paths, masked_cancel, eof):
+    for scenario in (
+        remote, local_after_failed_connection, cancel, advanced, search_paths,
+        skip_from_main_menu, back_from_manual_menu, automatic_setup, masked_cancel, eof,
+    ):
         with tempfile.TemporaryDirectory(prefix="ccp-setup-pty-") as directory:
-            scenario(binary, pathlib.Path(directory))
-        print(f"{scenario.__name__}: passed", flush=True)
+            if scenario(binary, pathlib.Path(directory)) is not False:
+                print(f"{scenario.__name__}: passed", flush=True)
     if len(sys.argv) == 4:
         with tempfile.TemporaryDirectory(prefix="ccp-setup-full-") as directory:
             full_workflow(binary, pathlib.Path(directory), pathlib.Path(sys.argv[2]).resolve(strict=True), pathlib.Path(sys.argv[3]).resolve(strict=True))

@@ -121,7 +121,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Configure providers and local search through an interactive terminal wizard
+    /// Set up local Ollama automatically or configure providers and search manually
     Setup(SetupCommand),
     /// Diagnose provider and local search readiness without changing files
     Doctor(DoctorCommand),
