@@ -422,9 +422,12 @@ run `ccp setup llm` to open the provider wizard directly. It accepts a manually
 entered model for any of the providers below. Hosted providers have editable HTTPS endpoint and credential variable defaults. Ollama requires a literal loopback URL. Esc goes back one step; Ctrl-C cancels. Selecting **Skip**
 leaves the current settings intact. Redirected input or output is refused.
 
-The wizard edits only the reviewed provider, endpoint, model, and
-credential reference in `~/.ccprc`. It preserves comments and unrelated
-settings, checks for intervening edits, and saves through a private temporary
+The wizard edits the reviewed provider, endpoint, model, and credential
+reference in `~/.ccprc`. Choose **Advanced** on the review screen to change
+the request timeout, retrieved chunk limit, or context token budget. Leave a
+field blank to clear its user-level override. After saving, the wizard checks
+local search readiness and suggests the next command. It preserves comments
+and unrelated settings, checks for intervening edits, and saves through a private temporary
 file after confirmation. Model discovery and a fixed chat verification request are optional and require confirmation. Verification may incur provider charges. Choose an environment variable or a masked key stored in the OS keyring. Keys are never written to TOML. For an environment credential, set the named variable; for local Ollama, start its daemon with
 `OLLAMA_NO_CLOUD=1`. Reopen the wizard to replace a credential or switch to an environment variable. Saving the replacement removes the previous managed keyring entry. To remove a provider completely, first remove any managed credential through your platform keyring using the service `ccp:<endpoint>` and the account `keyring_id` recorded in the user configuration. Then remove the `[llm]` section from your user file. Linux kernel keyring entries can expire. Use environment variables if keyring storage is unavailable. A malformed or
 symlinked user config must be repaired manually before setup can save it.

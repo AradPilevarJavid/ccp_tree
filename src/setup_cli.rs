@@ -21,6 +21,7 @@ struct Draft {
     api_key_env: Option<String>,
     keyring_id: Option<String>,
     model: Option<String>,
+    advanced: Advanced,
 }
 
 impl From<&LlmOptions> for Draft {
@@ -43,6 +44,7 @@ impl From<&LlmOptions> for Draft {
             api_key_env: llm.api_key_env.clone(),
             keyring_id: llm.keyring_id.clone(),
             model: model.cloned(),
+            advanced: Advanced::from(llm),
         }
     }
 }
@@ -54,12 +56,52 @@ pub(super) struct Selection {
     pub(super) api_key_env: Option<String>,
     pub(super) keyring_id: Option<String>,
     pub(super) model: String,
+    pub(super) advanced: Advanced,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Advanced {
+    pub(super) timeout_secs: Option<u64>,
+    pub(super) limit: Option<usize>,
+    pub(super) context_tokens: Option<usize>,
+}
+
+impl From<&LlmOptions> for Advanced {
+    fn from(llm: &LlmOptions) -> Self {
+        Self {
+            timeout_secs: llm.timeout_secs,
+            limit: llm.limit,
+            context_tokens: llm.context_tokens,
+        }
+    }
+}
+
+impl Advanced {
+    fn validate(self) -> Result<()> {
+        LlmOptions {
+            timeout_secs: self.timeout_secs,
+            limit: self.limit,
+            context_tokens: self.context_tokens,
+            ..LlmOptions::default()
+        }
+        .validate()
+    }
 }
 
 enum Prompt<T> {
     Value(T),
     Back,
     Cancel,
+}
+
+impl<T> Prompt<T> {
+    fn map<U>(self, f: impl FnOnce(T) -> U) -> Prompt<U> {
+        match self {
+            Self::Value(value) => Prompt::Value(f(value)),
+            Self::Back => Prompt::Back,
+            Self::Cancel => Prompt::Cancel,
+        }
+    }
 }
 
 enum Credential {
@@ -102,7 +144,7 @@ trait SetupUi {
     fn model(&mut self, draft: &Draft) -> Result<Prompt<String>> {
         self.text("Model name", draft.model.as_deref().unwrap_or(""))
     }
-    fn confirm(&mut self, selection: &Selection) -> Result<Prompt<bool>>;
+    fn confirm(&mut self, selection: &mut Selection) -> Result<Prompt<bool>>;
     fn invalid(&mut self, message: &str);
 }
 
@@ -111,6 +153,7 @@ struct TerminalUi {
     verification: &'static str,
     listed: Option<(String, String)>,
     staged_key: Option<(String, String, String)>,
+    search_status: &'static str,
 }
 
 enum CredentialSaveError {
@@ -141,6 +184,88 @@ fn save_new_credential(
 }
 
 impl TerminalUi {
+    fn advanced_value<T: std::str::FromStr + ToString + Copy>(
+        &mut self,
+        label: &str,
+        current: Option<T>,
+        validate: impl Fn(Option<T>) -> Result<()>,
+    ) -> Result<Prompt<Option<T>>> {
+        let mut input = current.map(|value| value.to_string()).unwrap_or_default();
+        loop {
+            input = match self.text(label, &input)? {
+                Prompt::Value(input) => input,
+                Prompt::Back => return Ok(Prompt::Back),
+                Prompt::Cancel => return Ok(Prompt::Cancel),
+            };
+            let result =
+                if input.trim().is_empty() {
+                    Ok(None)
+                } else {
+                    input.trim().parse().map(Some).map_err(|_| {
+                        anyhow::anyhow!("Enter a whole number or leave the field blank")
+                    })
+                };
+            match result.and_then(|value| validate(value).map(|()| value)) {
+                Ok(value) => return Ok(Prompt::Value(value)),
+                Err(error) => self.invalid(&error.to_string()),
+            }
+        }
+    }
+
+    fn edit_advanced(&mut self, current: &mut Advanced) -> Result<Prompt<()>> {
+        let mut draft = *current;
+        for field in 0..3 {
+            let result = match field {
+                0 => self
+                    .advanced_value(
+                        "Timeout in seconds (blank clears)",
+                        draft.timeout_secs,
+                        |value| {
+                            Advanced {
+                                timeout_secs: value,
+                                ..draft
+                            }
+                            .validate()
+                        },
+                    )?
+                    .map(|value| draft.timeout_secs = value),
+                1 => self
+                    .advanced_value(
+                        "Maximum retrieved chunks (blank clears)",
+                        draft.limit,
+                        |value| {
+                            Advanced {
+                                limit: value,
+                                ..draft
+                            }
+                            .validate()
+                        },
+                    )?
+                    .map(|value| draft.limit = value),
+                _ => self
+                    .advanced_value(
+                        "Context token budget (blank clears)",
+                        draft.context_tokens,
+                        |value| {
+                            Advanced {
+                                context_tokens: value,
+                                ..draft
+                            }
+                            .validate()
+                        },
+                    )?
+                    .map(|value| draft.context_tokens = value),
+            };
+            match result {
+                Prompt::Value(()) => {}
+                Prompt::Back => return Ok(Prompt::Back),
+                Prompt::Cancel => return Ok(Prompt::Cancel),
+            }
+        }
+        *current = draft;
+        Ok(Prompt::Value(()))
+    }
+
     fn key(&self, endpoint: &str, variable: Option<&str>, id: Option<&str>) -> Result<String> {
         if let Some((staged_endpoint, staged_id, key)) = &self.staged_key {
             if endpoint == staged_endpoint && id == Some(staged_id) {
@@ -181,6 +306,17 @@ impl TerminalUi {
                             selection.api_key_env = Some(name);
                             selection.keyring_id = None;
                             self.verification = "not tested";
+                            self.print_review(selection);
+                            if !matches!(
+                                map_prompt(
+                                    Confirm::new("Save with this environment variable?")
+                                        .with_default(false)
+                                        .prompt(),
+                                )?,
+                                Prompt::Value(true)
+                            ) {
+                                return Ok(false);
+                            }
                         }
                         _ => return Ok(false),
                     }
@@ -210,17 +346,18 @@ fn map_prompt<T>(result: inquire::error::InquireResult<T>) -> Result<Prompt<T>> 
 
 impl SetupUi for TerminalUi {
     fn menu(&mut self, current: Option<ProviderKind>) -> Result<Prompt<MenuChoice>> {
-        println!("Provider: {}", provider_label(current));
+        let provider = format!("Connect a model ({})", provider_label(current));
+        let search = format!("Set up local search ({})", self.search_status);
         let result = map_prompt(
             Select::new(
                 "CCP setup",
-                vec!["Connect a model", "Set up local search", "Exit"],
+                vec![provider.as_str(), search.as_str(), "Exit"],
             )
             .prompt(),
         )?;
         Ok(match result {
-            Prompt::Value("Connect a model") => Prompt::Value(MenuChoice::Provider),
-            Prompt::Value("Set up local search") => Prompt::Value(MenuChoice::Search),
+            Prompt::Value(choice) if choice == provider => Prompt::Value(MenuChoice::Provider),
+            Prompt::Value(choice) if choice == search => Prompt::Value(MenuChoice::Search),
             Prompt::Value(_) => Prompt::Value(MenuChoice::Exit),
             Prompt::Back | Prompt::Cancel => Prompt::Cancel,
         })
@@ -262,6 +399,21 @@ impl SetupUi for TerminalUi {
     }
 
     fn credential(&mut self, draft: &Draft) -> Result<Prompt<Credential>> {
+        if let Some(name) = draft
+            .api_key_env
+            .as_deref()
+            .or_else(|| draft.provider.and_then(ProviderKind::default_key_env))
+            .filter(|name| validate_api_key_env(name).is_ok())
+        {
+            println!(
+                "{name}: {}",
+                if std::env::var_os(name).is_some_and(|value| !value.is_empty()) {
+                    "available"
+                } else {
+                    "not set"
+                }
+            );
+        }
         let mut choices = vec!["Environment variable", "Enter key for OS keyring"];
         if draft.keyring_id.is_some() {
             choices.insert(0, "Keep existing keyring credential");
@@ -357,7 +509,7 @@ impl SetupUi for TerminalUi {
         self.text("Model name", draft.model.as_deref().unwrap_or(""))
     }
 
-    fn confirm(&mut self, selection: &Selection) -> Result<Prompt<bool>> {
+    fn confirm(&mut self, selection: &mut Selection) -> Result<Prompt<bool>> {
         self.verification = if self.listed.as_ref().is_some_and(|(endpoint, model)| {
             endpoint == &selection.endpoint && model == &selection.model
         }) {
@@ -441,6 +593,34 @@ impl SetupUi for TerminalUi {
                 Prompt::Cancel => return Ok(Prompt::Cancel),
             }
         }
+        loop {
+            self.print_review(selection);
+            match map_prompt(
+                Select::new(
+                    "Save these settings?",
+                    vec!["Back to model", "Save settings", "Advanced"],
+                )
+                .prompt(),
+            )? {
+                Prompt::Value("Save settings") => return Ok(Prompt::Value(true)),
+                Prompt::Value("Advanced") => {
+                    if matches!(self.edit_advanced(&mut selection.advanced)?, Prompt::Cancel) {
+                        return Ok(Prompt::Cancel);
+                    }
+                }
+                Prompt::Cancel => return Ok(Prompt::Cancel),
+                _ => return Ok(Prompt::Back),
+            }
+        }
+    }
+
+    fn invalid(&mut self, message: &str) {
+        eprintln!("{message}");
+    }
+}
+
+impl TerminalUi {
+    fn print_review(&self, selection: &Selection) {
         println!("\nReview provider settings:");
         println!("  Provider: {}", provider_label(Some(selection.provider)));
         println!("  Endpoint: {}", escape_controls(&selection.endpoint));
@@ -461,15 +641,28 @@ impl SetupUi for TerminalUi {
             "  File: {}",
             escape_controls(&self.path.display().to_string())
         );
-        map_prompt(
-            Confirm::new("Save these settings? (No returns to the model step)")
-                .with_default(false)
-                .prompt(),
-        )
-    }
-
-    fn invalid(&mut self, message: &str) {
-        eprintln!("{message}");
+        for (name, value) in [
+            (
+                "Timeout (seconds)",
+                selection
+                    .advanced
+                    .timeout_secs
+                    .map(|value| value.to_string()),
+            ),
+            (
+                "Retrieved chunks",
+                selection.advanced.limit.map(|value| value.to_string()),
+            ),
+            (
+                "Context budget (tokens)",
+                selection
+                    .advanced
+                    .context_tokens
+                    .map(|value| value.to_string()),
+            ),
+        ] {
+            println!("  {name}: {}", value.as_deref().unwrap_or("inherit"));
+        }
     }
 }
 
@@ -582,7 +775,7 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                 }
             }
             Step::Review => {
-                let selection = Selection {
+                let mut selection = Selection {
                     provider: draft.provider.expect("provider step precedes review"),
                     endpoint: draft
                         .endpoint
@@ -591,8 +784,11 @@ fn run_flow(ui: &mut impl SetupUi, mut draft: Draft) -> Result<FlowExit> {
                     api_key_env: draft.api_key_env.clone(),
                     keyring_id: draft.keyring_id.clone(),
                     model: draft.model.clone().expect("model step precedes review"),
+                    advanced: draft.advanced,
                 };
-                match ui.confirm(&selection)? {
+                let answer = ui.confirm(&mut selection)?;
+                draft.advanced = selection.advanced;
+                match answer {
                     Prompt::Value(true) => return Ok(FlowExit::Ready(selection)),
                     Prompt::Value(false) | Prompt::Back => Step::Model,
                     Prompt::Cancel => return Ok(FlowExit::Done),
@@ -612,19 +808,18 @@ pub(super) fn run(command: &SetupCommand) -> Result<()> {
         verification: "not tested",
         listed: None,
         staged_key: None,
+        search_status: if !cfg!(feature = "semantic-fastembed") {
+            "lexical only"
+        } else if preferences.search().runtime.is_some() {
+            "runtime path saved"
+        } else {
+            "runtime path needed"
+        },
     };
     if matches!(command.action, Some(SetupAction::Search)) {
         return setup_search(&preferences);
     }
     let draft = Draft::from(preferences.llm());
-    println!(
-        "Local search: {}",
-        if preferences.search().runtime.is_some() {
-            "paths configured"
-        } else {
-            "not configured"
-        }
-    );
     if matches!(command.action, Some(SetupAction::Llm)) {
         if let FlowExit::Ready(mut selection) = run_flow(&mut ui, draft)? {
             if !ui.save(&preferences, &mut selection)? {
@@ -710,10 +905,22 @@ fn setup_search(preferences: &UserPreferences) -> Result<()> {
         model_dir: absolute(model_dir)?,
         runtime: absolute(runtime)?,
     };
-    println!(
-        "Preferences: {}",
-        escape_controls(&preferences.path().display().to_string())
-    );
+    for (label, path, fallback) in [
+        (
+            "Model directory",
+            search.model_dir.as_deref(),
+            "default model cache",
+        ),
+        (
+            "ONNX Runtime",
+            search.runtime.as_deref(),
+            "clear saved runtime path",
+        ),
+        ("Preferences", Some(preferences.path()), ""),
+    ] {
+        let path = path.map(|path| escape_controls(&path.display().to_string()));
+        println!("{label}: {}", path.as_deref().unwrap_or(fallback));
+    }
     if let Prompt::Value(true) = map_prompt(
         Confirm::new("Save these search paths?")
             .with_default(false)
@@ -747,11 +954,27 @@ fn print_saved(
         escape_controls(&preferences.path().display().to_string())
     );
     if let Some(name) = &selection.api_key_env {
-        if std::env::var_os(name).is_none() {
+        if std::env::var_os(name).is_none_or(|value| value.is_empty()) {
             println!("Set {name} in your environment before explaining code.");
         }
     }
-    println!("Next: ccp doctor (or ccp setup search to configure local embeddings).");
+    let readiness = (|| -> Result<_> {
+        let root = std::env::current_dir()?;
+        let config = ccp_tree::config::load_config_for_directory(&root)?;
+        Ok((root, config))
+    })();
+    match readiness {
+        Ok((root, config)) => {
+            crate::doctor::report(&root, &config);
+        }
+        Err(error) => {
+            println!(
+                "Repository readiness unavailable: {}",
+                escape_controls(&error.to_string())
+            );
+            println!("Next: ccp doctor");
+        }
+    }
     Ok(())
 }
 
@@ -818,7 +1041,7 @@ mod tests {
             })
         }
 
-        fn confirm(&mut self, _selection: &Selection) -> Result<Prompt<bool>> {
+        fn confirm(&mut self, _selection: &mut Selection) -> Result<Prompt<bool>> {
             Ok(match self.next() {
                 Answer::Confirm(value) => Prompt::Value(value),
                 Answer::Back => Prompt::Back,
@@ -909,6 +1132,7 @@ mod tests {
             api_key_env: Some("OLD_KEY".into()),
             keyring_id: None,
             model: Some("remote-model".into()),
+            advanced: Advanced::default(),
         };
         let FlowExit::Ready(selection) = run_flow(&mut ui, draft).unwrap() else {
             panic!("expected a completed selection");
@@ -938,6 +1162,7 @@ mod tests {
                 api_key_env: Some("OLD_KEY".into()),
                 keyring_id: None,
                 model: Some("old-model".into()),
+                advanced: Advanced::default(),
             };
             let FlowExit::Ready(selection) = run_flow(&mut ui, draft).unwrap() else {
                 panic!("expected a completed selection");

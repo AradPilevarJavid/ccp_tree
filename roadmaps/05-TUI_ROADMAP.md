@@ -8,10 +8,10 @@ CCP will remain a local-first Rust toolkit for repository context, reversible pr
 
 | Order | Roadmap | First usable outcome |
 | --- | --- | --- |
-| 1 | [Shared core and service contracts](roadmaps/01-shared-core.md) | Existing CLI and new adapters share typed, tested operations; no behavior regression. |
-| 2 | [Local MCP server](roadmaps/02-mcp-server.md) | An agent can securely discover a repository, pack context and retrieve relevant source through MCP. |
-| 3 | [Graphical .tree editor](roadmaps/03-tree-editor.md) | A desktop user can edit, validate, preview and materialize a blueprint without the terminal. |
-| 4 | [Web platform](roadmaps/04-web-platform.md) | Browser users can edit blueprints and pack public GitHub repositories without installing CCP. |
+| 1 | [Shared core and service contracts](01-shared-core.md) | Existing CLI and new adapters share typed, tested operations; no behavior regression. |
+| 2 | [Local MCP server](02-mcp-server.md) | An agent can securely discover a repository, pack context and retrieve relevant source through MCP. |
+| 3 | [Graphical .tree editor](03-tree-editor.md) | A desktop user can edit, validate, preview and materialize a blueprint without the terminal. |
+| 4 | [Web platform](04-web-platform.md) | Browser users can edit blueprints and pack public GitHub repositories without installing CCP. |
 
 Each roadmap is independently testable and has explicit non-goals and a release gate. Complete core contracts before implementing adapters. Ship MCP independently; the editor and hosted web service must not block it. The editor's reusable frontend becomes part of the web app. No version numbers or deployment deadlines are promised yet.
 
@@ -39,7 +39,7 @@ flowchart TD
 - Local-first by default: no remote calls, model downloads, source upload, or credential transfer without explicit purpose and authorization. Hosted public repository processing is a separate trust boundary.
 - Use bounded workspaces, safe path handling, explicit consent for writes, secret-aware export, deterministic outputs, cancellation and resource limits.
 - Keep heavyweight dependencies optional or in separate adapter crates. Preserve GPL-3.0-or-later licensing and review dependency notices.
-- Implement in small branches/commits. Record real test commands and results, not merely checklist completion. Update this index and the relevant milestone only after acceptance is met. Follow [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- Implement in small branches/commits. Record real test commands and results, not merely checklist completion. Update this index and the relevant milestone only after acceptance is met. Follow [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md).
 - References for inspiration, not dependencies or UI templates: [Repomix](https://github.com/yamadashy/repomix), [its MCP documentation](https://repomix.com/guide/mcp-server), and [its web app](https://repomix.com/). Prefer CCP's indexed retrieval and reversible blueprints over copying another project's implementation.
 
 ### Completed work and future backlog
@@ -49,7 +49,7 @@ The guided terminal setup plan and its original validation record are retained b
 ## Guided terminal setup
 
 **Status** · All four milestones implemented. The baseline is
-[v2.0.0](CHANGELOG.md). See the [README](README.md) for command usage.
+[v2.0.0](../CHANGELOG.md). See the [README](../README.md) for command usage.
 
 A developer with an OpenAI-compatible endpoint and a key should be able to
 configure CCP without editing TOML, find out whether the current repository
@@ -111,8 +111,8 @@ for a remote provider. Omit the flag for Ollama. Never execute the example.
 **Outcome** · A user can configure either provider manually and safely
 reopen the wizard. This is the first usable release slice.
 
-- [x] Add setup routing in [src/cli.rs](src/cli.rs) and
-      [src/main.rs](src/main.rs). Skip update checks. Initially expose
+- [x] Add setup routing in [src/cli.rs](../src/cli.rs) and
+      [src/main.rs](../src/main.rs). Skip update checks. Initially expose
       only the provider flow. Add the search choice in milestone 3.
 - [x] Use a small Rust prompt library such as `inquire` for selections,
       text input and confirmation. Keep draft state, validation and
@@ -123,7 +123,7 @@ reopen the wizard. This is the first usable release slice.
       endpoint, credentials or model invalidates the relevant test result.
 - [x] Read the user file separately from merged project settings. Never
       copy repository defaults into global preferences. Reuse validation in
-      [src/config.rs](src/config.rs) and the existing provider constructors
+      [src/config.rs](../src/config.rs) and the existing provider constructors
       where applicable. Keep CLI > global > project > built-in precedence.
 - [x] Use `toml_edit` to update only the reviewed fields in `~/.ccprc`.
       Preserve comments, unrelated sections and existing advanced settings.
@@ -142,7 +142,7 @@ each step and simulate a failed write. The original file must remain intact.
 provider without a listing endpoint remains usable.
 
 - [x] Share endpoint validation and request construction with
-      [src/explain_cli.rs](src/explain_cli.rs) and the LLM clients. Preserve
+      [src/explain_cli.rs](../src/explain_cli.rs) and the LLM clients. Preserve
       HTTPS for remote providers, literal loopback for Ollama, disabled
       redirects and disabled environment proxies. Preserve base paths such
       as `/v1` when appending API routes.
@@ -186,7 +186,7 @@ first missing prerequisite without guessing which subsystem failed.
       shared by index, search and explain. Explicit flags win. Never load a
       native library selected by a repository file. Explain any schema change
       before writing settings that older CCP versions cannot read.
-- [x] Link to the [asset instructions](README.md#local-semantic-retrieval)
+- [x] Link to the [asset instructions](../README.md#local-semantic-retrieval)
       when required files are absent. Leave downloads and indexing explicit.
       For lexical-only builds, show the supported keyword workflow and
       identify which features require a different build.
@@ -225,7 +225,7 @@ continue to behave as before.
 - [x] Update the README quick start, commented `.ccprc`, generated manual
       pages, changelog and dependency notices. Include lockfile updates.
       Document credential replacement, removal and offline setup.
-- [x] Run the [contribution checks](CONTRIBUTING.md) and the additional
+- [x] Run the [contribution checks](../CONTRIBUTING.md) and the additional
       lexical-only test suite below. Record the platforms actually tested.
 
 ```bash
@@ -244,6 +244,16 @@ remaining macOS and Windows limitations before release.
 
 ### Validation record
 
+- Linux (Arch, x86_64): `cargo fmt --all -- --check`,
+  `cargo clippy --locked --all-targets --all-features -- -D warnings`,
+  `cargo test --locked --all-targets --all-features`,
+  `cargo test --locked --all-targets --no-default-features`, and
+  `bash scripts/smoke-clean-install.sh` passed after completing the Advanced
+  review and post-save readiness guidance.
+- Linux (Arch, x86_64): the pseudo-terminal suite also passed the Advanced
+  validation and cancellation scenarios and confirmed that search paths were
+  displayed before saving. The optional semantic gate was not rerun because
+  the pinned model files were unavailable.
 - Windows: formatting, all-feature Clippy, all-target/all-feature tests and
   lexical-only tests passed.
 - Ubuntu WSL: lexical-only and semantic-feature tests passed. The clean lexical

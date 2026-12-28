@@ -1,4 +1,4 @@
-use crate::setup_cli::Selection;
+use crate::setup_cli::{Advanced, Selection};
 use anyhow::{bail, Context, Result};
 use ccp_tree::{
     cli::{LlmOptions, LocalModelArgs},
@@ -105,6 +105,38 @@ impl UserPreferences {
             table.remove("keyring_id");
         } else if let Some(table) = document["llm"].as_inline_table_mut() {
             table.remove("keyring_id");
+        }
+        let saved = Advanced::from(&self.llm);
+        let edited = selection.advanced;
+        let table = document["llm"]
+            .as_table_like_mut()
+            .context("Invalid LLM settings")?;
+        for (field, before, after) in [
+            ("timeout_secs", saved.timeout_secs, edited.timeout_secs),
+            (
+                "limit",
+                saved.limit.map(|value| value as u64),
+                edited.limit.map(|value| value as u64),
+            ),
+            (
+                "context_tokens",
+                saved.context_tokens.map(|value| value as u64),
+                edited.context_tokens.map(|value| value as u64),
+            ),
+        ] {
+            if before == after {
+                continue;
+            }
+            if let Some(after) = after {
+                let number = i64::try_from(after)?;
+                let mut updated = toml_edit::Value::from(number);
+                if let Some(previous) = table.get(field).and_then(Item::as_value) {
+                    *updated.decor_mut() = previous.decor().clone();
+                }
+                table.insert(field, Item::Value(updated));
+            } else {
+                table.remove(field);
+            }
         }
         self.persist(document, before_persist)
     }
@@ -213,6 +245,7 @@ mod tests {
             api_key_env: Some("TEST_API_KEY".into()),
             keyring_id: None,
             model: "example-model".into(),
+            advanced: Advanced::default(),
         }
     }
 
@@ -247,7 +280,9 @@ mod tests {
         )
         .unwrap();
         let preferences = UserPreferences::load_at(&path).unwrap();
-        preferences.save(&remote()).unwrap();
+        let mut selection = remote();
+        selection.advanced = Advanced::from(preferences.llm());
+        preferences.save(&selection).unwrap();
         let saved = fs::read_to_string(&path).unwrap();
         assert!(saved.contains("# keep this comment"));
         assert!(saved.contains("# keep this too"));
@@ -275,6 +310,7 @@ mod tests {
                 api_key_env: Some(key.into()),
                 keyring_id: None,
                 model: "fixture".into(),
+                advanced: Advanced::default(),
             };
             UserPreferences::load_at(&path)
                 .unwrap()
@@ -334,6 +370,7 @@ mod tests {
                 api_key_env: None,
                 keyring_id: None,
                 model: "local-model".into(),
+                advanced: Advanced::from(preferences.llm()),
             })
             .unwrap();
         let saved = fs::read_to_string(&path).unwrap();

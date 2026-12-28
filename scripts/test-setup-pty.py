@@ -132,8 +132,10 @@ def remote(binary, directory):
         terminal.answer("Request model list")
         terminal.answer("Model name", "m\u00f8del-example".encode() + ENTER)
         terminal.answer("Send a fixed model test prompt")
-        terminal.answer("Save these settings?", b"y" + ENTER)
+        terminal.answer("Save these settings?", DOWN + ENTER)
         terminal.finish()
+        terminal.expect("Next: ccp setup search")
+        assert b"Next: ccp index --embeddings" not in terminal.output
         with terminal.config.open("rb") as config:
             llm = tomllib.load(config)["llm"]
         assert llm == {"provider": "openai-compatible", "endpoint": endpoint, "model": "m\u00f8del-example", "api_key_env": "OPENAI_API_KEY"}, llm
@@ -154,7 +156,7 @@ def local_after_failed_connection(binary, directory):
             terminal.expect("Cannot reach the LLM provider")
             terminal.answer("Model name", b"local-model" + ENTER)
             terminal.answer("Send a fixed model test prompt")
-            terminal.answer("Save these settings?", b"y" + ENTER)
+            terminal.answer("Save these settings?", DOWN + ENTER)
             terminal.finish()
             with terminal.config.open("rb") as config:
                 llm = tomllib.load(config)["llm"]
@@ -167,6 +169,64 @@ def cancel(binary, directory):
         terminal.answer("Base endpoint URL", CTRL_C)
         terminal.finish()
         assert not terminal.config.exists()
+
+
+def advanced(binary, directory):
+    home = directory / "home"
+    home.mkdir()
+    config = home / ".ccprc"
+    original = (
+        "# Keep this comment\n"
+        "llm = { provider = 'ollama', model = 'fixture-model', "
+        "timeout_secs = 30, limit = 5 }\n"
+    )
+    config.write_text(original, encoding="utf-8")
+    for save in (False, True):
+        with Terminal(binary, directory, ["setup", "llm"]) as terminal:
+            terminal.answer("Choose a provider", DOWN + ENTER)
+            terminal.answer("Base endpoint URL")
+            terminal.answer("Request model list")
+            terminal.answer("Model name")
+            terminal.answer("Send a fixed model test prompt")
+            terminal.answer("Save these settings?", DOWN * 2 + ENTER)
+            terminal.answer("Timeout in seconds", b"\x7f" * 2 + b"0" + ENTER)
+            terminal.expect("LLM timeout must be between 1 and 600 seconds")
+            terminal.answer("Timeout in seconds", b"\x7f" + b"45" + ENTER)
+            terminal.answer("Maximum retrieved chunks", b"\x7f" + ENTER)
+            terminal.answer("Context token budget", b"1024" + ENTER)
+            terminal.expect("Timeout (seconds): 45")
+            terminal.expect("Retrieved chunks: inherit")
+            terminal.expect("Context budget (tokens): 1024")
+            terminal.answer("Save these settings?", DOWN + ENTER if save else CTRL_C)
+            terminal.finish()
+        if not save:
+            assert config.read_text(encoding="utf-8") == original
+    content = config.read_text(encoding="utf-8")
+    assert content.startswith("# Keep this comment\n")
+    llm = tomllib.loads(content)["llm"]
+    assert llm["timeout_secs"] == 45 and llm["context_tokens"] == 1024, llm
+    assert "limit" not in llm, llm
+
+
+def search_paths(binary, directory):
+    with Terminal(binary, directory, ["setup"]) as terminal:
+        terminal.expect("CCP setup")
+        terminal.expect("Connect a model (not configured)")
+        terminal.answer("Set up local search (runtime path needed)", DOWN + ENTER)
+        default = terminal.cache / "ccp/models/jina-embeddings-v2-base-code/516f4baf13dec4ddddda8631e019b5737c8bc250"
+        terminal.answer("Pinned model directory", b"\x7f" * len(str(default)) + b"models" + ENTER)
+        terminal.answer("ONNX Runtime library path", b"runtime.so" + ENTER)
+        terminal.expect(f"Model directory: {directory / 'models'}")
+        terminal.expect(f"ONNX Runtime: {directory / 'runtime.so'}")
+        assert not terminal.config.exists()
+        terminal.answer("Save these search paths?", b"y" + ENTER)
+        terminal.finish()
+        with terminal.config.open("rb") as config:
+            search = tomllib.load(config)["search"]
+        assert search == {
+            "model_dir": str(directory / "models"),
+            "runtime": str(directory / "runtime.so"),
+        }, search
 
 
 def masked_cancel(binary, directory):
@@ -241,7 +301,7 @@ def full_workflow(binary, directory, model_dir, runtime):
                 terminal.answer("Choose model", DOWN + ENTER)
                 terminal.answer("Send a fixed model test prompt", b"y" + ENTER)
                 terminal.expect("Verification: verified")
-                terminal.answer("Save these settings?", b"y" + ENTER)
+                terminal.answer("Save these settings?", DOWN + ENTER)
                 terminal.finish()
             with Terminal(binary, directory, ["setup", "search"]) as terminal:
                 default = terminal.cache / "ccp/models/jina-embeddings-v2-base-code/516f4baf13dec4ddddda8631e019b5737c8bc250"
@@ -272,7 +332,7 @@ def full_workflow(binary, directory, model_dir, runtime):
 
 def main():
     binary = pathlib.Path(sys.argv[1]).resolve(strict=True)
-    for scenario in (remote, local_after_failed_connection, cancel, masked_cancel, eof):
+    for scenario in (remote, local_after_failed_connection, cancel, advanced, search_paths, masked_cancel, eof):
         with tempfile.TemporaryDirectory(prefix="ccp-setup-pty-") as directory:
             scenario(binary, pathlib.Path(directory))
         print(f"{scenario.__name__}: passed", flush=True)

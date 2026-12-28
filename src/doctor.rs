@@ -6,6 +6,8 @@ use ccp_tree::{
 };
 use std::path::Path;
 
+use crate::escape_controls;
+
 pub(super) fn run(root: &Path) -> Result<()> {
     let config = load_config_for_directory(root)?;
     ensure!(
@@ -64,7 +66,7 @@ pub(super) fn report(root: &Path, config: &Config) -> bool {
     let mut healthy = true;
     let provider_ready = provider_status(config);
     if let Err(error) = &provider_ready {
-        println!("Provider: {error}");
+        println!("Provider: {}", escape_controls(&error.to_string()));
         healthy = false;
     }
     let location = IndexLocation::resolve(root, config.index_dir.as_deref());
@@ -85,12 +87,12 @@ pub(super) fn report(root: &Path, config: &Config) -> bool {
                 );
             }
             Err(error) => {
-                println!("Index: {error:#}");
+                println!("Index: {}", escape_controls(&format!("{error:#}")));
                 healthy = false;
             }
         },
         Err(error) => {
-            println!("Index: {error:#}");
+            println!("Index: {}", escape_controls(&format!("{error:#}")));
             healthy = false;
         }
     }
@@ -120,7 +122,10 @@ pub(super) fn report(root: &Path, config: &Config) -> bool {
         match assets {
             Ok(()) => println!("Embedding assets: pinned files verified"),
             Err(error) => {
-                println!("Embedding assets: {error:#}; see README local semantic retrieval");
+                println!(
+                    "Embedding assets: {}; see README local semantic retrieval",
+                    escape_controls(&format!("{error:#}"))
+                );
                 if configured {
                     healthy = false;
                 }
@@ -146,7 +151,7 @@ pub(super) fn report(root: &Path, config: &Config) -> bool {
                 .expect("index was read")
                 .embedding_status(&FastEmbedProvider::model_info())
             {
-                println!("Vectors: {error:#}");
+                println!("Vectors: {}", escape_controls(&format!("{error:#}")));
                 if configured {
                     healthy = false;
                 }
@@ -174,8 +179,10 @@ pub(super) fn report(root: &Path, config: &Config) -> bool {
                     None => println!("Example: ccp search \"configuration\""),
                 }
             }
-        } else {
+        } else if configured {
             println!("Next: ccp setup search");
+        } else if !indexed {
+            println!("Next: ccp index, then ccp search \"config\" --lexical-only");
         }
     }
     healthy
