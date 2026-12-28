@@ -2,7 +2,7 @@
 
 [Roadmap index](05-TUI_ROADMAP.md) · Prerequisite: [shared core](01-shared-core.md) (pure blueprint validation/serialization and safe planning) · Next: [web platform](04-web-platform.md)
 
-**Status:** implemented and verified on Linux with a real Thunar session on Wayland. The web platform remains a separate roadmap.
+**Status** · Unfinished. The Linux implementation passed a Thunar smoke test on Wayland. A human maintainer still needs to review and polish the workflow before Roadmap 03 is complete.
 
 ## Command contract
 
@@ -75,6 +75,7 @@ An exact known token copied within the session can be interpreted as a duplicate
 - [x] Exercise the workflow on Arch Linux with Wayland and Thunar. Record the verified operations and offer a terminal-only workflow via `--no-open`. Windows and macOS are outside this Linux release.
 - [x] Run normal and lexical-only CI tests with no model downloads or credentials. Verify standard CLI install/package paths, launcher behavior and old command output/semantics; review dependencies and notices.
 - [x] Document command examples, placeholder semantics, privacy, save/recovery choices and known limitations in README/help only after implementation passes acceptance. Record reproducible test commands and results.
+- [ ] Have a human maintainer review and polish the end-to-end editing experience before closing this roadmap.
 
 **Release gate:** validated blueprint -> native file manager -> edit/move/copy/new/delete -> confirmed semantic round-trip, including preserved text and omitted markers, passes real desktop smoke and critical safety tests. All legacy CLI features remain compatible. No standalone desktop GUI required.
 
