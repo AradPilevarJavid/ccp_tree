@@ -19,6 +19,9 @@ EXAMPLES:
   ccp reverse ./my-project -o my-project.tree
       Save a reusable .tree blueprint.
 
+  ccp edit my-project.tree
+      Edit a blueprint in a private workspace on Linux, then preview and save.
+
   ccp create ./new-project --template rust
       Create a project from a built-in template.
 
@@ -65,7 +68,7 @@ CONFIGURATION:
 
 SEE ALSO:
   ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-doctor(1), ccp-mcp(1), ccp-clean(1),
-  ccp-generate(1), ccp-create(1), ccp-reverse(1), ccp-templates(1), ccp-launcher(1),
+  ccp-generate(1), ccp-create(1), ccp-reverse(1), ccp-edit(1), ccp-templates(1), ccp-launcher(1),
   ccp-update(1)"#;
 
 fn command_notes(name: &str) -> Option<&'static str> {
@@ -78,6 +81,9 @@ fn command_notes(name: &str) -> Option<&'static str> {
         ),
         "mcp" => Some(
             "Requires a Unix build installed with cargo install ccp_tree --locked --features mcp. Start the command from an MCP client. It uses stdio and exits when the client closes its input. ROOT and any optional model, runtime, and cache locations must be absolute paths. The server uses workspace ignore rules and blocks recognized credentials. Clients decide how returned source is used or shared. The index directory must already exist outside the workspace. Only --allow-index enables index writes, which stay in that directory.",
+        ),
+        "edit" => Some(
+            "Linux only. Opens a private temporary workspace through xdg-open. Use --no-open to print the workspace path for manual editing. By default, moving and copying placeholder files preserves their original blueprint content. Use --with-content to edit supported UTF-8 text, or --structure-only to export names and directories after explicit confirmation. Type preview to review changes, save to replace the original, save-as to create a new file, or discard to exit. Closing the file manager leaves the session open. If the original changes, save to a new path or discard.",
         ),
         "index" => Some(
             "The index is stored under the user cache unless --index-dir or index_dir in .ccprc is set. Local configuration comes from ROOT. Unchanged source is reused unless --rebuild is set. Retry after other writers finish. For a corrupt or incompatible index, preserve it and rebuild in a fresh --index-dir.\n\nWith --embeddings or --reembed, supply the provisioned local model and --runtime; the lexical update commits first. Indexing never contacts an LLM or downloads models.",

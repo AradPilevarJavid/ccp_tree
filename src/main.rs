@@ -29,6 +29,8 @@ use std::process::Command as ProcessCommand;
 
 mod clean_cli;
 mod doctor;
+#[cfg(target_os = "linux")]
+mod edit_cli;
 #[cfg(feature = "semantic-fastembed")]
 mod explain_cli;
 mod setup_cli;
@@ -53,6 +55,15 @@ fn main() -> Result<()> {
     }
     if let Some(Command::Doctor(command)) = &cli.command {
         return doctor::run(&command.root);
+    }
+    if let Some(Command::Edit(command)) = &cli.command {
+        #[cfg(target_os = "linux")]
+        return edit_cli::run(command);
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = command;
+            anyhow::bail!("ccp edit is currently available on Linux");
+        }
     }
     if let Some(Command::Mcp(command)) = &cli.command {
         #[cfg(all(feature = "mcp", unix))]
@@ -93,8 +104,8 @@ fn main() -> Result<()> {
     }
     match cli.command {
         Some(Command::Update) => run_update(),
-        Some(Command::Setup(_) | Command::Doctor(_) | Command::Mcp(_)) => {
-            unreachable!("setup, doctor and MCP return before config is loaded")
+        Some(Command::Setup(_) | Command::Doctor(_) | Command::Mcp(_) | Command::Edit(_)) => {
+            unreachable!("setup, doctor, MCP and edit return before config is loaded")
         }
         Some(Command::Index(command)) => run_index(command),
         Some(Command::Search(command)) => run_search(command),

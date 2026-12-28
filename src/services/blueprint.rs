@@ -22,8 +22,8 @@ use std::{
 };
 
 const MAX_DEPTH: usize = 64;
-const MAX_ENTRIES: usize = 10_000;
-const MAX_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_ENTRIES: usize = 10_000;
+pub(crate) const MAX_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "value")]
@@ -308,7 +308,7 @@ fn valid_name(name: &str) -> bool {
         && !reserved
 }
 
-fn valid_path(path: &Path) -> bool {
+pub(crate) fn valid_path(path: &Path) -> bool {
     validate_relative(path).is_ok()
         && path.components().count() <= MAX_DEPTH
         && path

@@ -54,6 +54,8 @@ model, and never send source code to a remote service.
 ### Blueprints and scaffolding
 
 - **Reverse mode** – emit a `.tree` definition that can be rebuilt later.
+- **Native editing on Linux** – move, rename, copy, or remove blueprint entries
+  with your file manager using `ccp edit`.
 - **Generate / Create** – create files from a `.tree` file, inline text, or a
   template.
 - **Built-in templates** – C, C++, Rust, Go, Java, Python, Ruby, Data Science,
@@ -566,6 +568,65 @@ ccp reverse /path/to/project        # specific folder
 ccp reverse -o template.tree        # write to file
 ccp reverse --no-content            # omit file contents
 ```
+
+### Edit a blueprint with your file manager
+
+```bash
+ccp edit project.tree
+ccp edit project.tree --with-content
+ccp edit project.tree --structure-only
+```
+
+On Linux, `ccp edit` opens an owner-private temporary hierarchy with your
+default file manager. Rename, move, copy, add, or delete entries there, then
+type `preview` in the terminal. Type `save` to replace the original or
+`save-as` to write a new file. Both ask you to confirm the exact preview.
+Type `discard` to end the session. If the file manager fails to open or you
+are working headless, use the printed workspace path. Pass `--no-open` to
+open it yourself.
+
+| Mode | What you edit |
+| --- | --- |
+| Default | Small placeholder files. Moving or copying one keeps its original content in the eventual blueprint. Create new empty or UTF-8 text files to add entries. |
+| `--with-content` | Actual UTF-8 text, with placeholders for omitted binary or oversized files. |
+| `--structure-only` | Names and directories. The export intentionally omits content and requires an additional confirmation. Use `save-as` to retain the original. |
+
+Keep placeholders intact. If one is damaged or comes from another session,
+remove or correct it before previewing. When a missing placeholder coincides
+with additions or moves, review the missing identities and explicitly approve
+their removal. Keep the terminal session open if a save fails. You can preview
+again or save to a new path, including when the source changed in another
+process. Links, special files, case collisions, and invalid blueprint paths
+are rejected. New text files use UTF-8 with LF line endings.
+
+Saving, discarding, and closing the input clean up the private workspace.
+Closing the file manager leaves the terminal session open. If the editor
+process is killed abruptly, remove its printed `ccp-edit-…` directory after
+recovering any files you need. In the default mode, original payloads stay in the
+blueprint and the running editor's memory. File managers and text editors may
+cache content opened through `--with-content`.
+
+#### Optional Linux Open With entry
+
+From a source checkout, register the file type and editor for the current user.
+These commands add an Open With option where the file manager supports it.
+
+```sh
+xdg-mime install --mode user examples/linux/ccp-tree.xml
+xdg-desktop-menu install --mode user examples/linux/ccp-tree-edit.desktop
+```
+
+To remove the registration, run the uninstall commands.
+
+```sh
+xdg-desktop-menu uninstall --mode user examples/linux/ccp-tree-edit.desktop
+xdg-mime uninstall --mode user examples/linux/ccp-tree.xml
+```
+
+The launcher needs `ccp` on the desktop session's `PATH` and a file manager that
+can open a terminal application. On desktops without that support, run
+`ccp edit project.tree` from a terminal. To scaffold into a chosen directory,
+use `ccp generate DEST --input project.tree`.
 
 ### Generate / Create – materialise a `.tree` definition
 

@@ -93,7 +93,7 @@ class Terminal:
         self.expect(label)
         self.send(keys)
 
-    def finish(self):
+    def finish(self, check_cache=True):
         deadline = time.monotonic() + 25
         while self.process.poll() is None and time.monotonic() < deadline:
             self.read(0.2)
@@ -105,7 +105,8 @@ class Terminal:
         assert not cursor or cursor[-1].endswith(b"h"), "cursor left hidden"
         colors = re.findall(rb"\x1b\[([0-9;]*)m", self.output)
         assert all(not any(30 <= int(part) <= 38 or 40 <= int(part) <= 48 or 90 <= int(part) <= 107 for part in value.split(b";") if part) for value in colors), colors
-        assert not self.cache.exists(), "setup unexpectedly created a search cache"
+        if check_cache:
+            assert not self.cache.exists(), "setup unexpectedly created a search cache"
 
     def close_input(self):
         os.close(self.master)

@@ -1,6 +1,8 @@
 pub mod clean;
 pub mod cli;
 pub mod config;
+#[cfg(target_os = "linux")]
+pub mod edit;
 pub mod exclude;
 pub mod explain;
 pub mod file;

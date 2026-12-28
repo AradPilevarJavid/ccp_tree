@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Edit CCP Blueprint
+Comment=Preview and save blueprint changes with CCP
+Exec=ccp edit -- %f
+TryExec=ccp
+Terminal=true
+NoDisplay=true
+Icon=text-x-generic
+MimeType=application/x-ccp-tree;

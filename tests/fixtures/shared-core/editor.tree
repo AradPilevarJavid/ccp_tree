@@ -1,0 +1,10 @@
+# A portable editor round-trip fixture.
+src/
+  main.rs:|
+    // سلام 🦀
+    fn main() {}
+  empty.txt
+empty/
+binary.dat: <binary file; content omitted>
+large.log: <file too large; content omitted>
+obsolete.md: remove this

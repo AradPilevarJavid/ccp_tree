@@ -143,6 +143,8 @@ pub enum Command {
     Create(GenerateCommand),
     /// Output a reusable .tree definition for a directory
     Reverse(ReverseCommand),
+    /// Edit a .tree blueprint in a private workspace using a Linux file manager
+    Edit(EditCommand),
     /// List built-in and custom .tree templates
     Templates(TemplatesCommand),
     /// Remove generated build artifacts with ecosystem-aware safety checks
@@ -442,6 +444,24 @@ pub struct LauncherCommand {
     /// Replace an existing CCP launcher file in the target directory
     #[arg(long)]
     pub force: bool,
+}
+
+#[derive(Parser)]
+pub struct EditCommand {
+    /// Input .tree blueprint
+    pub blueprint: PathBuf,
+
+    /// Stage supported text so it can be edited in place
+    #[arg(long, conflicts_with = "structure_only")]
+    pub with_content: bool,
+
+    /// Export the edited hierarchy without file content
+    #[arg(long)]
+    pub structure_only: bool,
+
+    /// Print the workspace path without opening a file manager
+    #[arg(long)]
+    pub no_open: bool,
 }
 
 #[derive(Parser)]

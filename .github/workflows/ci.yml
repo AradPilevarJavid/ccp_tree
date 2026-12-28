@@ -108,6 +108,10 @@ jobs:
         if: ${{ !inputs.source_ref || hashFiles('source/scripts/test-setup-pty.py') != '' }}
         run: python3 scripts/test-setup-pty.py target/debug/ccp
 
+      - name: Exercise blueprint editing in a pseudo-terminal
+        if: ${{ !inputs.source_ref || hashFiles('source/scripts/test-edit-pty.py') != '' }}
+        run: python3 scripts/test-edit-pty.py target/debug/ccp
+
       - name: Run Clippy
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
 
