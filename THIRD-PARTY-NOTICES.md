@@ -44,3 +44,7 @@ configuration formatting, `tempfile` for same-directory atomic saves, and
 The shared workspace service uses the existing `rustix` dependency directly
 on Unix for descriptor-relative file opens. It is available under MIT,
 Apache-2.0, or Apache-2.0 with LLVM exception terms.
+
+The optional MCP server uses the official Rust MCP SDK (`rmcp`, Apache-2.0),
+Tokio (MIT), and Schemars (MIT or Apache-2.0). The SDK handles MCP protocol
+negotiation and stdio framing. See the [Rust SDK source and license](https://github.com/modelcontextprotocol/rust-sdk).

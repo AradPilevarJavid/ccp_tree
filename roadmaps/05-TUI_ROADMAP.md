@@ -2,7 +2,7 @@
 
 ## Active direction — CCP beyond the CLI
 
-**Status:** shared core implemented and validated locally; MCP, native blueprint editing, and the web platform remain planned. Baseline: `c79b2bd01eb4f16b134426c62525f056cee2aedf` (guided terminal setup completed in source; see validation record below). The interface milestones are tracked in the linked roadmaps.
+**Status:** Shared core and the local MCP server are implemented and verified on Linux. Native blueprint editing and the web platform remain planned. Baseline: `c79b2bd01eb4f16b134426c62525f056cee2aedf` (guided terminal setup completed in source; see validation record below). The interface milestones are tracked in the linked roadmaps.
 
 CCP will remain a local-first Rust toolkit for repository context, reversible project blueprints, and hybrid code retrieval. Extend its reach to AI agents, desktop users, and browsers without replacing the CLI or duplicating its engine.
 

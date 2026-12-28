@@ -125,6 +125,8 @@ pub enum Command {
     Setup(SetupCommand),
     /// Diagnose provider and local search readiness without changing files
     Doctor(DoctorCommand),
+    /// Serve project context to a local MCP client over stdio
+    Mcp(McpCommand),
     /// Create, update, or inspect a local code index
     Index(IndexCommand),
     /// Search the local code index (hybrid by default)
@@ -166,6 +168,29 @@ pub struct DoctorCommand {
     /// Repository to diagnose
     #[arg(default_value = ".")]
     pub root: PathBuf,
+}
+
+#[derive(Parser)]
+pub struct McpCommand {
+    /// Absolute path to the approved project directory
+    #[arg(long)]
+    pub root: PathBuf,
+
+    /// Absolute path to an existing trusted index directory outside the project
+    #[arg(long)]
+    pub index_dir: Option<PathBuf>,
+
+    /// Allow clients to create or update a policy-scoped index in the approved directory
+    #[arg(long, requires = "index_dir")]
+    pub allow_index: bool,
+
+    /// Absolute path to the provisioned local embedding model directory
+    #[arg(long, requires_all = ["runtime", "index_dir"])]
+    pub model_dir: Option<PathBuf>,
+
+    /// Absolute path to the provisioned ONNX Runtime library
+    #[arg(long, requires_all = ["model_dir", "index_dir"])]
+    pub runtime: Option<PathBuf>,
 }
 
 #[derive(Parser)]

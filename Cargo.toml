@@ -42,6 +42,9 @@ tree-sitter-rust = "0.24.2"
 tree-sitter-typescript = "0.23.2"
 ureq = { version = "2.12", default-features = false, features = ["json", "tls"] }
 url = "2.5"
+rmcp = { version = "=3.17.1", optional = true, default-features = false, features = ["server", "transport-io"] }
+schemars = { version = "1", optional = true }
+tokio = { version = "1", optional = true, features = ["rt", "macros", "sync", "time"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1", features = ["fs"] }
@@ -67,6 +70,7 @@ path = "src/bin/ccp-mangen.rs"
 default = ["clipboard", "semantic-fastembed"]
 clipboard = ["dep:arboard"]
 semantic-fastembed = ["dep:fastembed", "dep:ort"]
+mcp = ["dep:rmcp", "dep:schemars", "dep:tokio"]
 
 [[example]]
 name = "semantic_search"

@@ -91,6 +91,7 @@ impl Workspace {
                         || name.eq_ignore_ascii_case(".ccprc")
                         || name.eq_ignore_ascii_case(".env")
                         || name.to_ascii_lowercase().starts_with(".env.")
+                        || crate::secret::candidate_kinds(name).next().is_some()
                 })
                 || should_exclude(ancestor, directory, &self.deny)
             {
@@ -180,6 +181,19 @@ pub(crate) fn approved_directory(path: &Path) -> Result<PathBuf> {
     path.canonicalize().map_err(|error| {
         ServiceError::with_cause(ErrorKind::Io, "Cannot resolve approved directory", error)
     })
+}
+
+pub(crate) fn single_link(metadata: &fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        metadata.nlink() == 1
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        true
+    }
 }
 
 /// Reject aliases and special nodes, including intermediate directories.

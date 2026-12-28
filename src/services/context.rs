@@ -66,7 +66,7 @@ pub struct Omission {
     pub reason: OmissionReason,
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OmissionReason {
     Binary,
@@ -262,7 +262,9 @@ fn check_ignore_files(dir: &Path, names: &[&str]) -> bool {
     names
         .iter()
         .all(|name| match fs::symlink_metadata(dir.join(name)) {
-            Ok(meta) => meta.is_file() && meta.len() <= MAX_FILE_BYTES,
+            Ok(meta) => {
+                meta.is_file() && meta.len() <= MAX_FILE_BYTES && super::policy::single_link(&meta)
+            }
             Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         })
 }
@@ -416,6 +418,9 @@ pub(crate) fn scoped_inspection(
     let opened = file.metadata().map_err(|error| {
         ServiceError::with_cause(ErrorKind::Io, "Cannot inspect workspace file", error)
     })?;
+    if !super::policy::single_link(&opened) {
+        return Err(denied());
+    }
     if opened.len() > max {
         return Err(limit());
     }
@@ -649,21 +654,8 @@ pub fn read(
     {
         return Err(denied());
     }
-    let (InspectedFile::Text(text), _) =
-        scoped_inspection(workspace, path, options.max_size.min(MAX_FILE_BYTES))?
-    else {
-        return Err(ServiceError::new(
-            ErrorKind::InvalidRequest,
-            "Workspace file is not text",
-        ));
-    };
-    let (filtered, warnings) = filter_text(path, &text, workspace.secret_policy());
-    let text = filtered.ok_or_else(|| {
-        ServiceError::new(
-            ErrorKind::DeniedPath,
-            "Source contains candidates for credentials",
-        )
-    })?;
+    let (text, warnings) = read_visible_text(workspace, options, path)?;
+    cancellation.check()?;
     let mut lines = text.split_inclusive('\n').skip(start_line - 1).peekable();
     if lines.peek().is_none() {
         return Err(invalid());
@@ -688,4 +680,29 @@ pub fn read(
         has_more: lines.next().is_some(),
         warnings,
     })
+}
+
+/// Read a file already admitted by the scoped walk and inspect its full text
+/// before returning any excerpt.
+pub(crate) fn read_visible_text(
+    workspace: &Workspace,
+    options: &WalkOptions,
+    path: &Path,
+) -> Result<(String, Vec<SecretFinding>)> {
+    let (InspectedFile::Text(text), _) =
+        scoped_inspection(workspace, path, options.max_size.min(MAX_FILE_BYTES))?
+    else {
+        return Err(ServiceError::new(
+            ErrorKind::InvalidRequest,
+            "Workspace file is not text",
+        ));
+    };
+    let (filtered, warnings) = filter_text(path, &text, workspace.secret_policy());
+    let text = filtered.ok_or_else(|| {
+        ServiceError::new(
+            ErrorKind::DeniedPath,
+            "Source contains candidates for credentials",
+        )
+    })?;
+    Ok((text, warnings))
 }

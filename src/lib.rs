@@ -7,6 +7,8 @@ pub mod file;
 pub mod git;
 pub mod launcher;
 pub mod llm;
+#[cfg(all(feature = "mcp", unix))]
+pub mod mcp;
 pub mod parser;
 pub mod render;
 pub mod scaffold;

@@ -72,7 +72,7 @@ pub struct RankedResults {
 }
 
 impl SearchRequest {
-    fn options(&self) -> SearchOptions {
+    pub(crate) fn options(&self) -> SearchOptions {
         SearchOptions {
             path: self.path.clone(),
             limit: self.limit,
@@ -204,7 +204,7 @@ pub fn unsupported() -> ServiceError {
 
 #[cfg(feature = "semantic-fastembed")]
 pub struct LocalProvider<'a> {
-    paths: &'a ModelPaths,
+    paths: std::borrow::Cow<'a, ModelPaths>,
     model: EmbeddingModel,
     loaded: Option<FastEmbedProvider>,
 }
@@ -213,7 +213,19 @@ pub struct LocalProvider<'a> {
 impl<'a> LocalProvider<'a> {
     pub fn new(paths: &'a ModelPaths) -> Self {
         Self {
-            paths,
+            paths: std::borrow::Cow::Borrowed(paths),
+            model: FastEmbedProvider::model_info(),
+            loaded: None,
+        }
+    }
+}
+
+#[cfg(feature = "semantic-fastembed")]
+#[cfg(all(feature = "mcp", unix))]
+impl LocalProvider<'static> {
+    pub(crate) fn owned(paths: ModelPaths) -> Self {
+        Self {
+            paths: std::borrow::Cow::Owned(paths),
             model: FastEmbedProvider::model_info(),
             loaded: None,
         }
@@ -335,6 +347,16 @@ pub struct WorkspaceIndex {
 }
 
 impl WorkspaceIndex {
+    #[cfg(all(feature = "mcp", unix))]
+    pub(crate) fn location(&self) -> &IndexLocation {
+        &self.location
+    }
+
+    #[cfg(all(feature = "mcp", unix))]
+    pub(crate) fn set_write_budget(&mut self, bytes: i64) {
+        self.location.set_write_budget(bytes);
+    }
+
     pub fn open(workspace: Workspace, cache: &Path, request: IndexRequest) -> Result<Self> {
         use crate::search::{chunker::ChunkOptions, scanner::ScanOptions};
         let chunk = ChunkOptions::new(request.max_chunk_bytes).map_err(|error| {
@@ -432,7 +454,10 @@ impl WorkspaceIndex {
                     progress(path);
                     Ok(chunked)
                 },
-                || Ok(cancellation.check()?),
+                || {
+                    cancellation.check()?;
+                    Ok(self.workspace.check_root()?)
+                },
             )
             .map(SyncReport::from)
             .map_err(index_write_error)
@@ -461,7 +486,11 @@ impl WorkspaceIndex {
             let text = match scoped_inspection(&self.workspace, &path, self.walk.max_size) {
                 Ok((InspectedFile::Text(text), _)) => text,
                 Ok(_) => continue,
-                Err(error) if error.kind == ErrorKind::LimitExceeded => continue,
+                Err(error)
+                    if matches!(error.kind, ErrorKind::LimitExceeded | ErrorKind::DeniedPath) =>
+                {
+                    continue
+                }
                 Err(error) => return Err(error),
             };
             total += text.len() as u64;
@@ -527,21 +556,30 @@ impl WorkspaceIndex {
         cancellation: &Cancellation,
     ) -> Result<EmbeddingReport> {
         cancellation.check()?;
-        self.check_cache()?;
         #[cfg(feature = "semantic-fastembed")]
         {
-            self.check_model_paths(model)?;
-            self.location
-                .synchronize_embeddings_checked(&mut LocalProvider::new(model), update, || {
-                    Ok(cancellation.check()?)
-                })
-                .map_err(not_ready)
+            self.embed_with_provider(&mut LocalProvider::new(model), update, cancellation)
         }
         #[cfg(not(feature = "semantic-fastembed"))]
         {
+            self.check_cache()?;
             let _ = (model, update);
             Err(unsupported())
         }
+    }
+
+    #[cfg(feature = "semantic-fastembed")]
+    pub(crate) fn embed_with_provider(
+        &self,
+        provider: &mut LocalProvider<'_>,
+        update: EmbeddingUpdate,
+        cancellation: &Cancellation,
+    ) -> Result<EmbeddingReport> {
+        self.check_cache()?;
+        self.check_model_paths(&provider.paths)?;
+        self.location
+            .synchronize_embeddings_checked(provider, update, || Ok(cancellation.check()?))
+            .map_err(not_ready)
     }
 
     pub fn search(

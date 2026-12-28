@@ -40,6 +40,9 @@ EXAMPLES:
   ccp doctor
       Diagnose provider and search readiness offline.
 
+  ccp mcp --root /absolute/path/to/project
+      Serve project context over stdio in a Unix build with the mcp feature.
+
   ccp clean ./my-project --dry-run
       Preview auto-detected generated-artifact cleanup without changing files.
 
@@ -61,7 +64,7 @@ CONFIGURATION:
   local settings, and explicit command-line arguments take priority over both.
 
 SEE ALSO:
-  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-doctor(1), ccp-clean(1),
+  ccp-index(1), ccp-search(1), ccp-explain(1), ccp-setup(1), ccp-doctor(1), ccp-mcp(1), ccp-clean(1),
   ccp-generate(1), ccp-create(1), ccp-reverse(1), ccp-templates(1), ccp-launcher(1),
   ccp-update(1)"#;
 
@@ -72,6 +75,9 @@ fn command_notes(name: &str) -> Option<&'static str> {
         ),
         "doctor" => Some(
             "Read-only offline checks for provider settings, credentials, pinned embedding files, runtime presence, the saved index, and vector consistency. Runtime compatibility and working tree freshness are unknown without loading or scanning. Exit 0 for healthy or intentionally unconfigured features, 1 for a failed configured check, or 2 for usage errors.",
+        ),
+        "mcp" => Some(
+            "Requires a Unix build installed with cargo install ccp_tree --locked --features mcp. Start the command from an MCP client. It uses stdio and exits when the client closes its input. ROOT and any optional model, runtime, and cache locations must be absolute paths. The server uses workspace ignore rules and blocks recognized credentials. Clients decide how returned source is used or shared. The index directory must already exist outside the workspace. Only --allow-index enables index writes, which stay in that directory.",
         ),
         "index" => Some(
             "The index is stored under the user cache unless --index-dir or index_dir in .ccprc is set. Local configuration comes from ROOT. Unchanged source is reused unless --rebuild is set. Retry after other writers finish. For a corrupt or incompatible index, preserve it and rebuild in a fresh --index-dir.\n\nWith --embeddings or --reembed, supply the provisioned local model and --runtime; the lexical update commits first. Indexing never contacts an LLM or downloads models.",

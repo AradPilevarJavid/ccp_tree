@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add an opt-in local MCP server for filtered repository browsing, source reads,
+  snapshot and blueprint artifacts, blueprint validation, and indexed code
+  retrieval over stdio. Index writes require explicit startup approval.
+
 ## [2.1.0] - 2026-12-25
 
 ### Added

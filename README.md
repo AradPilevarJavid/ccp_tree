@@ -14,6 +14,7 @@
 - build a **local code index** and search it with BM25, local semantic embeddings,
   or hybrid retrieval,
 - optionally ask a configured **LLM** to explain retrieved code.
+- serve read-only project context to local agents over **MCP**.
 
 Run `ccp setup` in a terminal to save provider settings without editing TOML.
 
@@ -444,6 +445,52 @@ The `ccp_tree::services` modules expose typed snapshots, scoped source reads,
 indexed retrieval, offline readiness, and blueprint preview and apply for Rust
 adapters. See the [shared core contracts](examples/shared-core.md) for request
 and response types, workspace policy, and API boundaries.
+
+## Local MCP server
+
+Build CCP on Unix with the optional MCP feature. To install from this checkout,
+use `cargo install --path . --locked --features mcp`. For a lexical-only build,
+add `--no-default-features`.
+
+The client starts `ccp mcp --root /absolute/path/to/project` as a stdio server.
+For Codex, add this entry to its `config.toml`. Use the absolute path to the
+installed binary if it is outside the client's search path.
+
+```toml
+[mcp_servers.ccp]
+command = "ccp"
+args = ["mcp", "--root", "/absolute/path/to/project"]
+```
+
+Try `repository_structure` to locate files, `repository_stats` to estimate
+their size, and `read_file` to read exact source lines. Use `snapshot` with
+`"format": "markdown"` to create a session artifact. Pass its
+`artifact.artifact_id` to `read_snapshot` or `search_snapshot`. Use
+`reverse_tree` for a reusable blueprint and `validate_tree` to check a
+blueprint without creating files. Artifacts expire after 15 minutes and
+disappear when the server process exits.
+
+To enable indexed search, add `--index-dir /absolute/path/to/cache` to the
+server arguments. Choose an existing trusted directory outside the project.
+Use the same directory as `ccp index --index-dir` to read an existing CLI
+index. To let the client index through MCP, also pass `--allow-index` and
+call `index_repository`. This writes a policy-scoped index in the approved
+cache. Subsequent sessions prefer that index when it exists. Search checks
+source eligibility and verifies the current file contents before returning
+ranked excerpts. Reindex after editing files to refresh ranking and coverage.
+
+For semantic or hybrid search, start a build with `semantic-fastembed` and pass
+`--model-dir` and `--runtime` with the absolute paths to the provisioned
+[local model and ONNX Runtime](#local-semantic-retrieval). Use a CLI index
+built with `ccp index --embeddings` or call `index_repository` with
+`"embeddings": true` to generate vectors in the approved MCP cache.
+
+The server reads workspace ignore rules and blocks recognized credentials.
+Detection is incomplete. Give the client only a project you want it to read.
+The connected client receives the returned source and can send it to a remote
+model. CCP's path checks coexist with the permissions and isolation of the
+local OS. The [MCP roadmap](roadmaps/02-mcp-server.md) records the tool contract,
+limits, and verified clients.
 
 ## Quick Start
 

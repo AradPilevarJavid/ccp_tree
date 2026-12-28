@@ -54,6 +54,15 @@ fn main() -> Result<()> {
     if let Some(Command::Doctor(command)) = &cli.command {
         return doctor::run(&command.root);
     }
+    if let Some(Command::Mcp(command)) = &cli.command {
+        #[cfg(all(feature = "mcp", unix))]
+        return ccp_tree::mcp::run(command);
+        #[cfg(not(all(feature = "mcp", unix)))]
+        {
+            let _ = command;
+            anyhow::bail!("MCP requires a Unix build with the mcp feature enabled");
+        }
+    }
     let config = match &cli.command {
         Some(Command::Index(command)) => {
             ccp_tree::config::load_config_for_directory(&command.root)?
@@ -84,8 +93,8 @@ fn main() -> Result<()> {
     }
     match cli.command {
         Some(Command::Update) => run_update(),
-        Some(Command::Setup(_) | Command::Doctor(_)) => {
-            unreachable!("setup and doctor return before config is loaded")
+        Some(Command::Setup(_) | Command::Doctor(_) | Command::Mcp(_)) => {
+            unreachable!("setup, doctor and MCP return before config is loaded")
         }
         Some(Command::Index(command)) => run_index(command),
         Some(Command::Search(command)) => run_search(command),

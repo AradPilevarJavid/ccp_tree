@@ -95,6 +95,10 @@ jobs:
       - name: Test without default features
         run: cargo test --locked --all-targets --no-default-features
 
+      - name: Test MCP without an embedding backend
+        if: ${{ !inputs.source_ref || hashFiles('source/tests/mcp_cli.rs') != '' }}
+        run: cargo test --locked --no-default-features --features mcp --test mcp_cli
+
       # Ensure the pseudo-terminal test exercises the lexical-only CLI,
       # independent of Cargo's test-target artifact selection.
       - name: Build lexical-only CLI

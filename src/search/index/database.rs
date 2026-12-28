@@ -16,6 +16,7 @@ pub struct IndexLocation {
     id: String,
     database: PathBuf,
     default_location: bool,
+    write_budget: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,6 +54,7 @@ impl IndexLocation {
             database: base.join(&id).join("index.db"),
             id,
             default_location: index_dir.is_none(),
+            write_budget: None,
         };
         location.check_location()?;
         Ok(location)
@@ -64,6 +66,24 @@ impl IndexLocation {
 
     pub fn database_path(&self) -> &Path {
         &self.database
+    }
+
+    #[cfg(all(feature = "mcp", unix))]
+    pub(crate) fn set_write_budget(&mut self, bytes: i64) {
+        self.write_budget = Some(bytes);
+    }
+
+    #[cfg(all(feature = "mcp", unix))]
+    pub(crate) fn matches_source(&self, path: &Path, source: &str) -> Result<bool> {
+        let connection = self.connect(false)?;
+        self.validate(&connection)?;
+        let hash = digest(&SHA256, source.as_bytes());
+        let matches = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM files WHERE repository_id = ?1 AND path = ?2 AND content_hash = ?3)",
+            params![self.id, path.as_os_str().as_encoded_bytes(), hash.as_ref()],
+            |row| row.get(0),
+        )?;
+        Ok(matches)
     }
 
     /// Initialize a missing index without scanning. Existing indexes are validated.
@@ -136,6 +156,19 @@ impl IndexLocation {
             )
         })?;
         connection.busy_timeout(Duration::from_secs(2))?;
+        if let Some(bytes) = self.write_budget.filter(|_| writable) {
+            let page_size: i64 =
+                connection.pragma_query_value(None, "page_size", |row| row.get(0))?;
+            ensure!(page_size > 0, "Invalid index page size");
+            let max_pages = bytes / page_size;
+            let limit: i64 =
+                connection
+                    .pragma_update_and_check(None, "max_page_count", max_pages, |row| row.get(0))?;
+            ensure!(
+                limit <= max_pages,
+                "Index exceeds the database write budget"
+            );
+        }
         connection
             .pragma_update(None, "foreign_keys", "ON")
             .context(
