@@ -40,7 +40,8 @@ model, and never send source code to a remote service.
   without file contents.
 - **Raw output** (`--raw`) – concatenated file contents without Markdown or tree.
 - **Line and token counts** – `-l` / `--lines` prints the line count and exits;
-  `-t` / `--tokens` counts `o200k_base` tokens and exits.
+  `-l -v` (`-lv`) prints lines per language; `-t` / `--tokens` counts `o200k_base`
+  tokens and exits.
 - **Content limits** – `--max-chars`, `--head`, `--tail`, and `-r` (from the end).
 - **Filtering** – `.gitignore` / `.ignore`, default exclusions, hidden files,
   custom globs, file-type filtering, and size limits.
@@ -818,7 +819,7 @@ for scripts, dashboards, and other tools that already speak JSON:
 | `--head <LINES>` | Include only the first number of lines from each file. |
 | `--tail <LINES>` | Include only the last number of lines from each file; conflicts with `--head`. |
 | `-t`, `--tokens` | Count `o200k_base` tokens and exit. |
-| `-l`, `--lines` | Output only the number of lines of code and exit. |
+| `-l`, `--lines` | Output only the number of lines of code and exit. With `-v`, show a per-language breakdown. |
 | `--structure`, `-s` | Output only the directory tree (Markdown). |
 | `--raw` | Output raw file contents only; cannot be combined with `-s`. |
 | `-r` | Apply character limits from the end of each file; requires `--max-chars`. |
@@ -833,8 +834,9 @@ for scripts, dashboards, and other tools that already speak JSON:
 | `-c`, `--clipboard` | Copy output to clipboard (requires the `clipboard` feature). |
 | `--no-clipboard` | Do not copy to clipboard, overriding `.ccprc` (requires the `clipboard` feature). |
 
-Verbose mode is available for supported subcommands such as `ccp create`; it
-cannot be used with the root `ccp` command.
+Verbose mode is available for supported subcommands such as `ccp create`. With
+the root `ccp` command, it is accepted only together with `-l` / `--lines`, where
+`ccp -lv` prints the line count for each language.
 
 #### `ccp reverse` options
 

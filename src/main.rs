@@ -11,8 +11,9 @@ use ccp_tree::{
         Cli, Command, GenerateCommand, IndexCommand, LauncherCommand, ReverseCommand,
         SearchCommand, TemplatesCommand,
     },
-    create_launcher, create_tree, detect_git_metadata, estimate_tokens, fmt_colored_tree,
-    list_templates, load_template, nodes_to_entries, parse_tree_definition,
+    compute_language_line_stats, create_launcher, create_tree, detect_git_metadata,
+    estimate_tokens, fmt_colored_tree, format_count, list_templates, load_template,
+    nodes_to_entries, parse_tree_definition,
     services::context::{capture_local, line_stats, render_local, Format, SnapshotOptions},
     ContentOptions, GenerateOptions, SecretFinding, Snapshot, WalkOptions,
 };
@@ -274,6 +275,27 @@ fn print_source_preview(text: &str) {
     println!("   {display}{continuation}");
 }
 
+fn print_lines_by_language(snapshot: &Snapshot, max_size: u64, options: &ContentOptions) {
+    let counts = compute_language_line_stats(snapshot, max_size, options);
+    let total: usize = counts.iter().map(|entry| entry.lines).sum();
+    let width = counts
+        .iter()
+        .map(|entry| entry.language.len())
+        .chain(std::iter::once("Total".len()))
+        .max()
+        .unwrap_or(0);
+
+    println!("Lines by language:");
+    for entry in &counts {
+        println!(
+            "  {:<width$}  {:>9}",
+            entry.language,
+            format_count(entry.lines),
+        );
+    }
+    println!("  {:<width$}  {:>9}", "Total", format_count(total));
+}
+
 fn cli_model_paths(args: &ccp_tree::cli::LocalModelArgs) -> ModelPaths {
     #[cfg(feature = "semantic-fastembed")]
     let default_directory =
@@ -299,9 +321,12 @@ fn escape_controls(text: &str) -> String {
 }
 
 fn validate_root_options(cli: &Cli, matches: &clap::ArgMatches) -> Result<()> {
-    if cli.command.is_none() && matches.value_source("verbose") == Some(ValueSource::CommandLine) {
+    if cli.command.is_none()
+        && matches.value_source("verbose") == Some(ValueSource::CommandLine)
+        && !cli.lines
+    {
         anyhow::bail!(
-            "the -v/--verbose option cannot be used with the root command; \
+            "the -v/--verbose option cannot be used with the root command unless -l/--lines is given; \
              verbose mode is available only for supported subcommands such as `ccp create`"
         );
     }
@@ -415,8 +440,12 @@ fn run_copy(cli: Cli) -> Result<()> {
         from_end: cli.from_end,
     };
     if cli.lines {
-        let stats = line_stats(&scan, cli.max_size, &content_options);
-        println!("{}", stats.lines);
+        if cli.verbose {
+            print_lines_by_language(&scan, cli.max_size, &content_options);
+        } else {
+            let stats = line_stats(&scan, cli.max_size, &content_options);
+            println!("{}", stats.lines);
+        }
         return Ok(());
     }
     let skips_content_export = cli.tokens || cli.structure || cli.reverse && cli.no_content;
@@ -874,8 +903,20 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "the -v/--verbose option cannot be used with the root command; verbose mode is available only for supported subcommands such as `ccp create`"
+            "the -v/--verbose option cannot be used with the root command unless -l/--lines is given; verbose mode is available only for supported subcommands such as `ccp create`"
         );
+    }
+
+    #[test]
+    fn root_verbose_option_with_lines_is_valid() {
+        let matches = Cli::command()
+            .try_get_matches_from(["ccp", "-lv"])
+            .expect("-lv should parse");
+        let cli = Cli::from_arg_matches(&matches).expect("CLI should be constructed");
+
+        assert!(cli.lines);
+        assert!(cli.verbose);
+        validate_root_options(&cli, &matches).expect("root -l -v should be valid");
     }
 
     #[test]

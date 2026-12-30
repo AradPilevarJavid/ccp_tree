@@ -52,8 +52,9 @@ pub use render::{
 pub use scaffold::{create_tree, GenerateEvent, GenerateOptions};
 pub use secret::{scan_snapshot_for_secrets, scan_snapshot_for_secrets_with_cache, SecretFinding};
 pub use stats::{
-    compute_stats, compute_stats_with_cache, compute_stats_with_options, estimate_tokens,
-    ProjectStats,
+    compute_language_line_stats, compute_language_line_stats_with_cache, compute_stats,
+    compute_stats_with_cache, compute_stats_with_options, estimate_tokens, format_count,
+    language_name, LanguageLineCount, ProjectStats,
 };
 pub use template::{list_templates, load_template, AvailableTemplate, TemplateSource};
 pub use tree::{

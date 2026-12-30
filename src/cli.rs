@@ -74,7 +74,7 @@ pub struct Cli {
     #[arg(short = 't', long = "tokens")]
     pub tokens: bool,
 
-    /// Output only the number of lines of code and exit
+    /// Output only the number of lines of code and exit; with -v, show lines per language
     #[arg(short = 'l', long = "lines")]
     pub lines: bool,
 

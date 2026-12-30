@@ -1,6 +1,14 @@
 use crate::file::{ContentOptions, FileInspectionCache, InspectedFile};
 use crate::tree::{collect_files, count_dirs, Snapshot};
+use std::collections::BTreeMap;
+use std::path::Path;
 use tiktoken_rs::o200k_base_singleton;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct LanguageLineCount {
+    pub language: &'static str,
+    pub lines: usize,
+}
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ProjectStats {
@@ -58,11 +66,122 @@ pub fn compute_stats_with_cache(
     }
 }
 
+pub fn language_name(path: &Path) -> &'static str {
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    if file_name.eq_ignore_ascii_case("dockerfile") {
+        return "Dockerfile";
+    }
+    if file_name.eq_ignore_ascii_case("makefile") || file_name.eq_ignore_ascii_case("gnumakefile") {
+        return "Makefile";
+    }
+    if file_name.eq_ignore_ascii_case("cmakelists.txt") {
+        return "CMake";
+    }
+
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_ascii_lowercase);
+    match extension.as_deref() {
+        Some("rs") => "Rust",
+        Some("py") | Some("pyi") => "Python",
+        Some("js") | Some("mjs") | Some("cjs") | Some("jsx") => "JavaScript",
+        Some("ts") | Some("mts") | Some("cts") => "TypeScript",
+        Some("tsx") => "TypeScript",
+        Some("c") | Some("h") => "C",
+        Some("cpp") | Some("cc") | Some("cxx") | Some("hpp") | Some("hh") | Some("hxx") => "C++",
+        Some("cs") => "C#",
+        Some("go") => "Go",
+        Some("java") => "Java",
+        Some("kt") | Some("kts") => "Kotlin",
+        Some("swift") => "Swift",
+        Some("rb") => "Ruby",
+        Some("php") => "PHP",
+        Some("sh") | Some("bash") | Some("zsh") => "Shell",
+        Some("ps1") => "PowerShell",
+        Some("html") | Some("htm") => "HTML",
+        Some("css") | Some("scss") | Some("sass") => "CSS",
+        Some("vue") => "Vue",
+        Some("svelte") => "Svelte",
+        Some("json") | Some("jsonc") => "JSON",
+        Some("toml") => "TOML",
+        Some("yaml") | Some("yml") => "YAML",
+        Some("xml") => "XML",
+        Some("md") | Some("markdown") => "Markdown",
+        Some("txt") => "Text",
+        Some("sql") => "SQL",
+        Some("lua") => "Lua",
+        Some("dart") => "Dart",
+        Some("r") => "R",
+        Some("scala") => "Scala",
+        Some("ex") | Some("exs") => "Elixir",
+        Some("erl") | Some("hrl") => "Erlang",
+        Some("hs") => "Haskell",
+        Some("clj") | Some("cljs") | Some("cljc") => "Clojure",
+        Some("zig") => "Zig",
+        Some("nim") => "Nim",
+        Some("jl") => "Julia",
+        Some("tex") => "LaTeX",
+        Some("proto") => "Protocol Buffers",
+        Some("groovy") | Some("gradle") => "Groovy",
+        Some("ini") | Some("cfg") => "INI",
+        Some("ipynb") => "Jupyter Notebook",
+        _ => "Other",
+    }
+}
+
+/// Count text lines per language for an existing snapshot.
+pub fn compute_language_line_stats(
+    snapshot: &Snapshot,
+    max_size: u64,
+    options: &ContentOptions,
+) -> Vec<LanguageLineCount> {
+    compute_language_line_stats_with_cache(
+        snapshot,
+        max_size,
+        options,
+        &mut FileInspectionCache::new(),
+    )
+}
+
+pub fn compute_language_line_stats_with_cache(
+    snapshot: &Snapshot,
+    max_size: u64,
+    options: &ContentOptions,
+    cache: &mut FileInspectionCache,
+) -> Vec<LanguageLineCount> {
+    let file_paths = collect_files(&snapshot.tree, &snapshot.root);
+    let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
+
+    for path in &file_paths {
+        if let Ok((InspectedFile::Text(text), _)) = cache.inspect_with_size(path, max_size, options)
+        {
+            *counts.entry(language_name(path)).or_insert(0) += text.lines().count();
+        }
+    }
+
+    let mut result = counts
+        .into_iter()
+        .filter(|(_, lines)| *lines > 0)
+        .map(|(language, lines)| LanguageLineCount { language, lines })
+        .collect::<Vec<_>>();
+    result.sort_by(|left, right| {
+        right
+            .lines
+            .cmp(&left.lines)
+            .then_with(|| left.language.cmp(right.language))
+    });
+    result
+}
+
 pub fn estimate_tokens(text: &str) -> usize {
     o200k_base_singleton().count_ordinary(text)
 }
 
-pub(crate) fn format_count<T: std::fmt::Display>(value: T) -> String {
+pub fn format_count<T: std::fmt::Display>(value: T) -> String {
     let digits = value.to_string();
     let mut formatted = String::new();
     for (index, character) in digits.chars().rev().enumerate() {
@@ -246,5 +365,75 @@ mod tests {
         );
 
         fs::remove_dir_all(root).expect("test root should be removed");
+    }
+
+    #[test]
+    fn language_line_stats_group_text_lines_by_language() {
+        let root =
+            std::env::temp_dir().join(format!("ccp-language-stats-test-{}", std::process::id()));
+        let src_dir = root.join("src");
+        fs::create_dir_all(&src_dir).expect("test src dir should be created");
+        fs::write(root.join("README.md"), "# Title\n\nBody\n").expect("readme should be written");
+        fs::write(src_dir.join("main.rs"), "fn main() {}\n// note\n")
+            .expect("Rust file should be written");
+        fs::write(src_dir.join("lib.rs"), "pub fn x() {}\n").expect("Rust file should be written");
+        fs::write(src_dir.join("script.py"), "print('hi')\n")
+            .expect("Python file should be written");
+        fs::write(root.join("image.bin"), [0, 159, 146, 150]).expect("binary should be written");
+        fs::write(root.join("empty.rs"), "").expect("empty file should be written");
+
+        let mut tree = BTreeMap::new();
+        insert_entry(&mut tree, &[String::from("README.md")], false);
+        insert_entry(&mut tree, &[String::from("image.bin")], false);
+        insert_entry(&mut tree, &[String::from("empty.rs")], false);
+        insert_entry(
+            &mut tree,
+            &[String::from("src"), String::from("main.rs")],
+            false,
+        );
+        insert_entry(
+            &mut tree,
+            &[String::from("src"), String::from("lib.rs")],
+            false,
+        );
+        insert_entry(
+            &mut tree,
+            &[String::from("src"), String::from("script.py")],
+            false,
+        );
+        let snapshot = Snapshot { root, tree };
+
+        let counts = compute_language_line_stats(&snapshot, 1_000, &ContentOptions::default());
+
+        assert_eq!(
+            counts,
+            vec![
+                LanguageLineCount {
+                    language: "Markdown",
+                    lines: 3,
+                },
+                LanguageLineCount {
+                    language: "Rust",
+                    lines: 3,
+                },
+                LanguageLineCount {
+                    language: "Python",
+                    lines: 1,
+                },
+            ]
+        );
+
+        fs::remove_dir_all(&snapshot.root).expect("test root should be removed");
+    }
+
+    #[test]
+    fn language_name_handles_special_file_names_and_fallbacks() {
+        assert_eq!(language_name(Path::new("Dockerfile")), "Dockerfile");
+        assert_eq!(language_name(Path::new("Makefile")), "Makefile");
+        assert_eq!(language_name(Path::new("CMakeLists.txt")), "CMake");
+        assert_eq!(language_name(Path::new("src/main.rs")), "Rust");
+        assert_eq!(language_name(Path::new("data.json")), "JSON");
+        assert_eq!(language_name(Path::new("unknown.xyz")), "Other");
+        assert_eq!(language_name(Path::new("LICENSE")), "Other");
     }
 }
